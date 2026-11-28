@@ -20,7 +20,7 @@ Dernière vérification : 2026-11-27, session Claude Code (app desktop, onglet C
 | LiquipediaDB | Clé absente | `LPDB_API_KEY` absente ; pour la v0.1, API MediaWiki de Liquipedia (ADR-024) | variables d'environnement |
 | Claude in Chrome | Disponible | 1 navigateur connecté (Windows, cette machine) ; usage uniquement avec accord explicite | `list_connected_browsers` |
 | WebSearch / WebFetch | OK | WebSearch dans la session ; WebFetch via les sous-agents | — |
-| GitHub | Dépôt connu | https://github.com/Milooze/Esport-Manager (remote à ajouter en phase 3) ; `gh` absent ; push HTTPS par Git Credential Manager, connexion GitHub au premier envoi | réponse de l'utilisateur (Q12) |
+| GitHub | OK | https://github.com/Milooze/Esport-Manager, public, remote `origin`, branche `main` poussée le 2026-11-28 ; `gh` absent ; push HTTPS par Git Credential Manager | `git ls-remote origin` |
 
 ## Système
 
@@ -75,7 +75,7 @@ Avant la phase 3 :
 1. ~~Espace sur C:~~ : éditeurs installés sur D: (`unity install-path --set D:\Unity\Editors`, 2026-11-28). Le cache de téléchargement reste sur C: (`AppData\Roaming\UnityHub\downloads`, environ 6 Go libres) : le vider après une installation (`unity cache`).
 2. ~~Identité git~~ : configurée le 2026-11-28.
 3. ~~Plugin Unity~~ : installé le 2026-11-28.
-4. Dépôt GitHub https://github.com/Milooze/Esport-Manager : **public** au 2026-11-28 (il répond à `git ls-remote` sans authentification) ; premier push suspendu à l'accord de l'utilisateur.
+4. ~~Dépôt GitHub~~ : https://github.com/Milooze/Esport-Manager, **public** par choix de l'utilisateur (2026-11-28) ; premier commit poussé sur `main`. Le push passe par Git Credential Manager, à lancer depuis un onglet du Terminal.
 5. Les éditeurs Unity se lancent depuis un onglet du Terminal : lancés par l'outil de Claude, ils peuvent échouer sur la licence (code 198). `unity status` et `unity command` marchent depuis l'outil.
 
 Non bloquant pour les phases 1 et 2 : LiquipediaDB (phase 4), Higgsfield (phase 6), Meshy (optionnel).
