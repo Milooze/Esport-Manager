@@ -1,0 +1,76 @@
+{
+  "id": "cs-1999-beta",
+  "label": "Counter-Strike, bêtas et versions 1.x (1999-2003)",
+  "gameVersion": "Cs1x",
+  "validFrom": "1999-06-19",
+  "economy": {
+    "startMoney": 800,
+    "maxMoney": 16000,
+    "lossBonusLadder": [1500],
+    "lossBonusAfterWin": "Reset",
+    "startingLossCount": 0,
+    "winRewards": [
+      { "condition": "Elimination", "amount": 3500 },
+      { "condition": "BombDetonated", "amount": 3500 },
+      { "condition": "BombDefused", "amount": 3500 },
+      { "condition": "TimeExpired", "amount": 3500 }
+    ],
+    "plantBonusOnLoss": 0,
+    "planterReward": 0,
+    "defuserReward": 0,
+    "noLossBonusForTSurvivorsOnTimeExpiry": false,
+    "killRewards": [
+      { "category": "Pistol", "amount": 300 },
+      { "category": "Smg", "amount": 300 },
+      { "category": "Shotgun", "amount": 300 },
+      { "category": "Rifle", "amount": 300 },
+      { "category": "SniperRifle", "amount": 300 },
+      { "category": "MachineGun", "amount": 300 },
+      { "category": "Knife", "amount": 300 },
+      { "category": "Grenade", "amount": 300 }
+    ],
+    "overtimeStartMoney": 10000
+  },
+  "matchFormat": { "roundsPerHalf": 15, "overtimeEnabled": true, "overtimeRoundsPerHalf": 3, "switchSidesAtOvertimeStart": false },
+  "utility": { "molotovAvailable": false, "volumetricSmokes": false, "heClearsSmoke": false },
+  "items": [
+    { "id": "glock", "category": "Pistol", "price": 400, "magazineSize": 20, "buyableBy": "Terrorists" },
+    { "id": "usp", "category": "Pistol", "price": 500, "magazineSize": 12, "buyableBy": "CounterTerrorists" },
+    { "id": "deagle", "category": "Pistol", "price": 650, "magazineSize": 7 },
+    { "id": "mp5", "category": "Smg", "price": 1500, "magazineSize": 30 },
+    { "id": "ak47", "category": "Rifle", "price": 2500, "magazineSize": 30, "buyableBy": "Terrorists" },
+    { "id": "m4a1", "category": "Rifle", "price": 3100, "magazineSize": 30, "buyableBy": "CounterTerrorists" },
+    { "id": "scout", "category": "SniperRifle", "price": 2750, "magazineSize": 10 },
+    { "id": "awp", "category": "SniperRifle", "price": 4750, "magazineSize": 10 },
+    { "id": "knife", "category": "Knife", "price": 0, "magazineSize": 0 },
+    { "id": "he", "category": "Grenade", "price": 300, "magazineSize": 0 },
+    { "id": "flash", "category": "Grenade", "price": 200, "magazineSize": 0 },
+    { "id": "smoke", "category": "Grenade", "price": 300, "magazineSize": 0 },
+    { "id": "kevlar", "category": "Armor", "price": 650, "magazineSize": 0 },
+    { "id": "vesthelm", "category": "Armor", "price": 1000, "magazineSize": 0 },
+    { "id": "defuser", "category": "DefuseKit", "price": 200, "magazineSize": 0, "buyableBy": "CounterTerrorists" }
+  ],
+  "buyKits": [
+    { "type": "Pistol", "side": "Terrorists", "itemIds": ["kevlar"] },
+    { "type": "Pistol", "side": "CounterTerrorists", "itemIds": ["kevlar"] },
+    { "type": "Eco", "side": "Terrorists", "itemIds": [] },
+    { "type": "Eco", "side": "CounterTerrorists", "itemIds": [] },
+    { "type": "HalfBuy", "side": "Terrorists", "itemIds": ["deagle", "kevlar"] },
+    { "type": "HalfBuy", "side": "CounterTerrorists", "itemIds": ["deagle", "kevlar"] },
+    { "type": "ForceBuy", "side": "Terrorists", "itemIds": ["mp5", "kevlar"] },
+    { "type": "ForceBuy", "side": "CounterTerrorists", "itemIds": ["mp5", "kevlar"] },
+    { "type": "HeroBuy", "side": "Terrorists", "itemIds": ["awp", "kevlar"] },
+    { "type": "HeroBuy", "side": "CounterTerrorists", "itemIds": ["awp", "kevlar"] },
+    { "type": "FullBuy", "side": "Terrorists", "itemIds": ["ak47", "vesthelm", "flash", "he"] },
+    { "type": "FullBuy", "side": "CounterTerrorists", "itemIds": ["m4a1", "vesthelm", "defuser", "flash"] }
+  ],
+  "mapPool": [],
+  "provenance": {
+    "status": "Unverified",
+    "sources": [
+      "Research/histoire/1999-2003.md, note [^1] : Counter-Strike (video game) — Wikipédia (en) — https://en.wikipedia.org/wiki/Counter-Strike_(video_game) — consulté le 2026-11-27 (800 $ au départ, 3 500 $ par round gagné, 1 500 $ par round perdu, 300 $ par élimination, plafond de 16 000 $ ; version non précisée)",
+      "Research/economie/patchs-et-economie.md : synthèse datée de la recherche du 2026-11-28 (ADR-019), avec le niveau de confiance de chaque valeur"
+    ],
+    "notes": "Seuls l'argent de départ, le plafond et les primes de victoire, de défaite et d'élimination ont une source, sans version précise. La recherche du 2026-11-28 n'a trouvé aucun barème daté pour les bêtas et les versions 1.0 à 1.5 (question E2) : le bonus fixe de 1 500 $ reste une hypothèse, alors que le code de la 1.6 utilise l'échelle de 1 400 à 3 400 $. Date de la première bêta : 19 juin 1999 selon Wikipédia (ru, pl), 18 juin selon Wikipédia (en). Format : une piste (article de l'ESL d'août 2004) situe le passage de MR12 à MR15 à la CPL Winter 2004 ; non appliquée faute de seconde source. Prolongations, prix et chargeurs : valeurs provisoires. Pool de cartes : fixé par chaque organisateur."
+  }
+}

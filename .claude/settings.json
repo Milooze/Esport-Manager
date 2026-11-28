@@ -1,0 +1,22 @@
+{
+  "permissions": {
+    "deny": [
+      "WebFetch(domain:liquipedia.net)",
+      "WebFetch(domain:hltv.org)",
+      "WebFetch(domain:www.hltv.org)"
+    ]
+  },
+  "hooks": {
+    "SessionStart": [
+      {
+        "matcher": "compact",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "cat \"$CLAUDE_PROJECT_DIR/Docs/STATUS.md\""
+          }
+        ]
+      }
+    ]
+  }
+}

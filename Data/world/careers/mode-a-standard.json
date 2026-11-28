@@ -1,0 +1,42 @@
+{
+  "id": "mode-a-standard",
+  "startingCash": 1500,
+  "monthlyUpkeep": 150,
+  "entryCircuitId": "open-ladder",
+  "rosterSize": 5,
+  "rosterSkillMin": 6,
+  "rosterSkillMax": 11,
+  "flawChances": [
+    { "flaw": "TiltProne", "chance": 0.5 },
+    { "flaw": "InconsistentAim", "chance": 0.5 },
+    { "flaw": "Undisciplined", "chance": 0.35 },
+    { "flaw": "EgoClashes", "chance": 0.3 }
+  ],
+  "occupations": [
+    { "occupation": "Student", "share": 0.45 },
+    { "occupation": "PartTimeJob", "share": 0.35 },
+    { "occupation": "FullTimeJob", "share": 0.2 }
+  ],
+  "availability": {
+    "weeklyScrimHours": [
+      { "occupation": "FullTimePlayer", "hours": 40 },
+      { "occupation": "Student", "hours": 14 },
+      { "occupation": "PartTimeJob", "hours": 12 },
+      { "occupation": "FullTimeJob", "hours": 6 }
+    ]
+  },
+  "poaching": {
+    "baseMonthlyChance": 0.04,
+    "noContractMultiplier": 1.0,
+    "amateurContractMultiplier": 0.6,
+    "semiProContractMultiplier": 0.3,
+    "proContractMultiplier": 0.05,
+    "visibilityWeight": 2.0,
+    "maxMonthlyChance": 0.4
+  },
+  "provenance": {
+    "status": "Design",
+    "sources": [],
+    "notes": "Paramètres de game design du mode From Zero to Major (directive du 2026-11-27) : budget quasi nul, aucun sponsor, pas de gaming house, recrues à gros défauts, joueurs étudiants ou salariés, débauchage. À calibrer en phase 5. Monnaie : dollar US. Échelle d'attributs : 1 à 20."
+  }
+}

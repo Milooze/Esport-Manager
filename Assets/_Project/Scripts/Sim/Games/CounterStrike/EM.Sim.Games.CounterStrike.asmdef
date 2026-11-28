@@ -1,0 +1,16 @@
+{
+    "name": "EM.Sim.Games.CounterStrike",
+    "rootNamespace": "EM.Sim.Games.CounterStrike",
+    "references": [
+        "EM.Sim.Core"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": true
+}

@@ -1,0 +1,56 @@
+# Unity
+/[Ll]ibrary/
+/[Tt]emp/
+/[Oo]bj/
+/[Bb]uild/
+/[Bb]uilds/
+/[Ll]ogs/
+/[Uu]ser[Ss]ettings/
+/[Mm]emoryCaptures/
+/[Rr]ecordings/
+*.pidb.meta
+*.pdb.meta
+*.mdb.meta
+sysinfo.txt
+*.apk
+*.aab
+*.unitypackage
+*.app
+crashlytics-build.properties
+
+/[Aa]ssets/[Aa]ssetStoreTools*
+/[Aa]ssets/Plugins/Editor/JetBrains*
+ExportedObj/
+*.pidb
+*.booproj
+*.svd
+*.userprefs
+*.unityproj
+*.tmp
+mono_crash.*
+
+# Fichiers générés par les IDE
+.vs/
+.vscode/
+.idea/
+.consulo/
+*.csproj
+*.sln
+*.slnx
+*.suo
+*.user
+
+# Le harnais .NET hors Unity est versionné, pas ses sorties
+!/Tools/SimHarness/**/*.csproj
+/Tools/SimHarness/**/bin/
+/Tools/SimHarness/**/obj/
+
+# Projet
+/Data/_cache/
+/UserData/
+
+# Claude Code : réglages locaux
+.claude/settings.local.json
+
+# Captures de référence d un jeu commercial : checklist locale, jamais publiées (UI_BENCHMARK, ADR-009)
+/Screen inspiration/

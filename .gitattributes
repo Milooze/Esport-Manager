@@ -1,0 +1,44 @@
+# Fins de ligne normalisées dans le dépôt
+* text=auto
+
+# YAML d'Unity (sérialisation texte) : LF, fusion par UnityYAMLMerge si elle est configurée
+*.unity        text eol=lf merge=unityyamlmerge
+*.prefab       text eol=lf merge=unityyamlmerge
+*.asset        text eol=lf merge=unityyamlmerge
+*.meta         text eol=lf merge=unityyamlmerge
+*.mat          text eol=lf merge=unityyamlmerge
+*.anim         text eol=lf merge=unityyamlmerge
+*.controller   text eol=lf merge=unityyamlmerge
+*.overrideController text eol=lf merge=unityyamlmerge
+*.physicMaterial text eol=lf merge=unityyamlmerge
+*.lighting     text eol=lf merge=unityyamlmerge
+*.playable     text eol=lf merge=unityyamlmerge
+*.signal       text eol=lf merge=unityyamlmerge
+*.wlt          text eol=lf
+
+# Code et données
+*.cs           text diff=csharp
+*.uxml         text
+*.uss          text
+*.json         text
+*.md           text
+*.inputactions text
+*.asmdef       text
+
+# Binaires en Git LFS (images, sources graphiques, audio, modèles 3D, polices, vidéos)
+*.png          filter=lfs diff=lfs merge=lfs -text
+*.psd          filter=lfs diff=lfs merge=lfs -text
+*.wav          filter=lfs diff=lfs merge=lfs -text
+*.ogg          filter=lfs diff=lfs merge=lfs -text
+*.fbx          filter=lfs diff=lfs merge=lfs -text
+*.glb          filter=lfs diff=lfs merge=lfs -text
+*.jpg          filter=lfs diff=lfs merge=lfs -text
+*.jpeg         filter=lfs diff=lfs merge=lfs -text
+*.tga          filter=lfs diff=lfs merge=lfs -text
+*.tif          filter=lfs diff=lfs merge=lfs -text
+*.exr          filter=lfs diff=lfs merge=lfs -text
+*.mp3          filter=lfs diff=lfs merge=lfs -text
+*.blend        filter=lfs diff=lfs merge=lfs -text
+*.ttf          filter=lfs diff=lfs merge=lfs -text
+*.otf          filter=lfs diff=lfs merge=lfs -text
+*.mp4          filter=lfs diff=lfs merge=lfs -text

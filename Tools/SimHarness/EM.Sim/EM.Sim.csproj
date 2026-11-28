@@ -1,0 +1,25 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    Compile hors Unity le code de simulation et de données de Assets/_Project/Scripts, avec les contraintes
+    d'Unity 6 (netstandard2.1, C# 9). Unity compile les mêmes fichiers via les Assembly Definitions.
+  -->
+  <PropertyGroup>
+    <TargetFramework>netstandard2.1</TargetFramework>
+    <LangVersion>9.0</LangVersion>
+    <Nullable>disable</Nullable>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <AssemblyName>EM.Sim</AssemblyName>
+    <RootNamespace>EM</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Include="..\..\..\Assets\_Project\Scripts\Sim\**\*.cs" />
+    <Compile Include="..\..\..\Assets\_Project\Scripts\Data\**\*.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Newtonsoft.Json" Version="13.0.3" />
+  </ItemGroup>
+
+</Project>

@@ -1,0 +1,15 @@
+{
+  "id": "igl-agressif",
+  "minPlayersForFullBuy": 3,
+  "allowHeroBuy": true,
+  "buyBonusRoundAfterPistolWin": true,
+  "forceWhenOpponentOnMatchPoint": true,
+  "forceWhenLossBonusMaxed": true,
+  "saveBelowWinChance": 0.05,
+  "minEquipmentValueToSave": 4000,
+  "provenance": {
+    "status": "Design",
+    "sources": [],
+    "notes": "Profil d'IGL qui achète tôt et sauve rarement. Paramètres de game design, à calibrer en phase 5."
+  }
+}

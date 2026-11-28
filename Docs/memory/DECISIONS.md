@@ -1,0 +1,126 @@
+# Décisions (ADR)
+
+Format court : contexte, décision, conséquences. Les plus récentes en bas.
+
+## ADR-001 — Unity 6 et noyau de simulation en C# pur (2026-11-27)
+- **Contexte** : brief (`PROMPT_MAITRE.md`) et guide de mise en place.
+- **Décision** : Unity 6 (URP, UI Toolkit) pour l'interface ; simulation en C# pur, sans Unity, déterministe, découpée en Assembly Definitions `EM.<Module>`.
+- **Conséquences** : la simulation se teste et tourne hors éditeur (harnais .NET, futur runner headless).
+
+## ADR-002 — Documents de mémoire dans docs/memory (2026-11-27)
+- **Contexte** : la directive demande `docs/memory/DECISIONS.md`, `ARCHITECTURE.md` et `UI_BENCHMARK.md`.
+- **Décision** : ces trois documents vivent dans `Docs/memory/` (sous Windows, `docs` et `Docs` sont le même dossier). Les autres documents du brief (STATUS, TOOLS, GDD, BACKLOG…) restent dans `Docs/`. Les arbitrages demandés à l'utilisateur vont dans `QUESTIONS.md`, à la racine.
+- **Conséquences** : le futur `CLAUDE.md` pointera vers ces chemins.
+
+## ADR-003 — Deux modes de carrière dès la création de partie (2026-11-27)
+- **Contexte** : directive.
+- **Décision** : `CareerMode.FromZeroToMajor` (structure partie de zéro, budget quasi nul, aucun sponsor, pas de gaming house, recrues à défauts, joueurs étudiants ou salariés, débauchage) et `CareerMode.EstablishedTeam` (club en place avec son ADN, sa direction, ses fans et son budget de transferts). Un seul `CareerState` pour les deux ; les différences viennent des données (`ModeAProfile`, `ClubProfile`).
+- **Conséquences** : la création de partie commence par le choix du mode ; le mode B exige un club actif l'année du départ.
+
+## ADR-004 — Pyramide compétitive pilotée par les données, par période (2026-11-27)
+- **Contexte** : la directive décrit l'écosystème actuel (ladder et qualifications ouvertes, ligues Open, Intermediate, Main, Advanced, Tier 2-3 à points, qualifications, Major). L'écosystème réel a changé au fil des années.
+- **Décision** : une `EcosystemDefinition` par période et par région (paliers, circuits, passages), lue dans `Data/world/ecosystems`. `PyramidNavigator` calcule les prochaines étapes et le chemin vers le Major. Un palier Tier 1 est ajouté pour les équipes établies du mode B.
+- **Conséquences** : chaque ère aura son écosystème ; seul le moderne existe pour l'instant.
+
+## ADR-005 — Économie réelle round par round, datée par version (2026-11-27)
+- **Contexte** : directive : pas de rounds abstraits, l'économie exacte de Counter-Strike et son évolution de 1.6 à CS2.
+- **Décision** : un `CsRuleset` daté (économie, format, armes, paniers, pool, utilitaires) dans `Data/eras/rulesets`, choisi par `RulesetTimeline` à la date du match. Le moteur gère les paliers du bonus de défaite (remise à zéro ou décrément, compteur initial par mi-temps), les primes par condition de victoire et par arme, le bonus de pose, les primes du poseur et du désamorceur, le refus du bonus aux T survivants au temps écoulé, le plafond, MR15 ou MR12, les prolongations, la remise à zéro de l'argent à chaque mi-temps.
+- **Conséquences** : chaque patch sourcé devient une nouvelle règle datée, sans toucher au code.
+
+## ADR-006 — IGL virtuel déterministe et explicable (2026-11-27)
+- **Décision** : `BuyPlanner` applique des règles ordonnées (pistol ; dernier round avant la remise à zéro ; full buy ; round bonus ; balle de match adverse ; eco ou hero buy ; bonus au maximum ; demi-achat), paramétrées par une `BuyPolicy` d'IGL. Chaque décision porte sa raison. `SaveAdvisor` décide des saves en tenant compte du bonus de défaite perdu.
+- **Conséquences** : les consignes du manager et la discipline des joueurs moduleront ces décisions en phase 5.
+
+## ADR-007 — Valeurs non vérifiées marquées, jamais présentées comme des faits (2026-11-27)
+- **Contexte** : la recherche de la phase 1 a été interrompue ; plusieurs valeurs viennent de la mémoire ou de la directive.
+- **Décision** : `provenance.status = "Unverified"` sur ces fichiers, et la liste des points à vérifier dans `Research/questions-ouvertes.md`. Les tests vérifient la mécanique avec des valeurs de test, pas les valeurs historiques.
+- **Conséquences** : chaque règle passe en `Sourced` au fil de la recherche.
+
+## ADR-008 — Jeu de base neutre et packs de noms (2026-11-27)
+- **Contexte** : brief (phase 2, point A) : les marques et les noms réels appartiennent à des tiers.
+- **Décision** : identifiants et noms neutres dans `Data/` ; `NamePack` dans `UserData/packs/` (non versionné) pour les noms réels (FACEIT, ESEA, clubs…). Exception provisoire : noms d'armes et de cartes réels dans `Data/eras/` tant que l'usage du projet n'est pas tranché (QUESTIONS.md, Q1).
+- **Conséquences** : passage au neutre complet si une publication est décidée.
+
+## ADR-009 — Identité visuelle originale ; références = checklist fonctionnelle (2026-11-27)
+- **Contexte** : directive : les captures d'Esports Manager 2026 servent de checklist fonctionnelle ; leur rendu est daté.
+- **Décision** : aucune reprise de leur design. Identité propre : sombre, haute précision, typographie nette, animations fluides, dans l'esprit des habillages broadcast modernes sans en reprendre aucune charte. Détails dans `UI_BENCHMARK.md`.
+- **Conséquences** : la bible artistique de la phase 6 partira de `UI_BENCHMARK.md`.
+
+## ADR-010 — Harnais .NET hors Unity (2026-11-27)
+- **Décision** : `Tools/SimHarness` compile les mêmes fichiers que Unity, en netstandard2.1 et C# 9, et lance les tests NUnit avec `dotnet test` (SDK .NET 10 installé le 2026-11-27).
+- **Conséquences** : vérification sans l'éditeur ; les tests restent compatibles avec le Test Runner d'Unity.
+
+## ADR-011 — Recherche interrompue, reprise ère par ère (2026-11-27)
+- **Contexte** : quatre chercheurs en parallèle ont épuisé deux fois la limite d'usage (environ 4 millions de tokens) ; trois fichiers complets ont été conservés (Football Manager, concurrents, 1999-2003).
+- **Décision** : reprendre les six ères manquantes une par une, avec un périmètre borné, en commençant par ce qu'exigent l'économie et la pyramide (patchs, règles des Majors, circuits).
+- **Conséquences** : la fin de la phase 1 et la porte de la phase 2 sont décalées.
+
+---
+
+Les ADR-012 à 021 tranchent les questions Q1 à Q10 de `QUESTIONS.md`, sur la réponse « choisis » de l'utilisateur (2026-11-28) : chaque décision suit la recommandation qui y figurait.
+
+## ADR-012 — Q1 : jeu de base neutre, compatible publication (2026-11-28)
+- **Décision** : l'usage final reste ouvert, mais tout est construit pour qu'une publication reste possible. Les noms réels (circuits, clubs, joueurs, jeu, cartes, marques d'armes) ne s'affichent que par un pack de `UserData/`. Les identifiants techniques actuels (ex. `de_inferno`, `ak47`) restent pendant le développement ; avant toute publication, ils seront renommés et les cartes remplacées par des cartes originales. Cela clôt l'exception provisoire de l'ADR-008 pour l'affichage.
+- **Conséquences** : ajouter un nom neutre par défaut aux armes et aux cartes (backlog) ; l'interface n'affiche jamais un identifiant comme nom.
+
+## ADR-013 — Q2 : accès au Major réel et daté (2026-11-28)
+- **Décision** : modéliser l'accès au Major année par année, qualifications RMR tant qu'elles ont existé, invitations par classement régional ensuite, dès que les dates sont sourcées (question P4). En attendant, l'écosystème moderne garde un palier générique « qualifications du Major ».
+- **Conséquences** : `moderne-2023` sera découpé en écosystèmes datés après la recherche.
+
+## ADR-014 — Q3 : mode A à toutes les époques, pyramide moderne d'abord (2026-11-28)
+- **Décision** : le mode A sera jouable à toute époque, avec l'écosystème de l'ère. Seul l'écosystème moderne existe : tant que les autres ères ne sont pas construites, un départ en mode A n'est possible qu'à partir de 2023 (garde-fou déjà présent dans `CareerFactory`).
+- **Conséquences** : un écosystème par ère, à construire depuis `Research/histoire/`.
+
+## ADR-015 — Q4 : recrues du mode A générées (2026-11-28)
+- **Décision** : les rosters de départ du mode A sont des joueurs fictifs générés. Aucun défaut (tilt, ego, indiscipline) n'est prêté à une personne réelle ; les vrais joueurs n'apparaissent qu'avec des données documentées.
+- **Conséquences** : un générateur de joueurs (identité neutre, attributs, défauts, occupation) à écrire avec le modèle de joueur.
+
+## ADR-016 — Q5 : ADN des clubs réels documenté, sinon estimé et marqué (2026-11-28)
+- **Décision** : l'ADN d'un club réel (style, autorité de l'IGL, crise…) n'est renseigné que s'il est documenté par des sources datées ; sinon il est estimé et marqué `Estimated`, avec sa méthode. Les trois clubs fictifs servent de référence et de base de tests.
+- **Conséquences** : écrire la méthode d'estimation de l'ADN avant d'importer des clubs réels (phase 4).
+
+## ADR-017 — Q6 : dollar US partout (2026-11-28)
+- **Décision** : toutes les valeurs monétaires (économie in-game, cashprizes, salaires, budgets) sont en dollars US ; une conversion d'affichage pourra venir plus tard.
+
+## ADR-018 — Q7 : plafond d'argent à 16 000 $ (2026-11-28)
+- **Décision** : plafond à 16 000 $ dans toutes les versions tant qu'aucune source ne dit autre chose ; 10 000 $ reste l'argent de départ des prolongations de CS:GO, à sourcer (question E12).
+
+## ADR-019 — Q8 : recherche ciblée « patchs et économie » avant le moteur de round (2026-11-28)
+- **Décision** : une recherche bornée (requêtes plafonnées, un sujet à la fois, fichier écrit au fil de l'eau) répond aux questions E1 à E13 et P1 à P4 de `Research/questions-ouvertes.md`, puis transforme chaque patch sourcé en règle datée. Elle se fait dans une session neuve, après la remise à zéro de la limite d'usage, pour que les règles `deny` de `.claude/settings.json` soient chargées.
+- **Conséquences** : le moteur de round (phase 5) attend ces règles.
+
+## ADR-020 — Q9 : radar tactique 2D pour la v0.1 (2026-11-28)
+- **Décision** : la vue de match de la v0.1 est un radar tactique 2D vectoriel soigné (positions, utilitaires, éliminations, économie dans le HUD) ; l'architecture laisse la porte ouverte à une vue 3D plus tard. Cela répond aussi au point C de la phase 2 du brief.
+
+## ADR-021 — Q10 : interface vectorielle et procédurale, sans images générées (2026-11-28)
+- **Décision** : sans abonnement Higgsfield, aucune image générée pour l'instant. Interface vectorielle et procédurale (typographie, icônes, données, radar), polices sous licence libre (OFL). Budget de crédits : 0 (`Docs/TOOLS.md`).
+- **Conséquences** : la bible artistique de la phase 6 se construit avec ces moyens.
+
+## ADR-022 — Q15 : première version jouable sur l'ère moderne (2026-11-28)
+- **Contexte** : question Q15. Le brief proposait un départ en 1999-2000 ; la directive du 2026-11-27 décrit surtout l'écosystème actuel. Réponse de l'utilisateur : « Ère moderne d'abord ».
+- **Décision** : la v0.1 démarre dans l'ère CS2 (départ proposé : janvier 2026), avec les deux modes, la pyramide moderne et les règles CS2 (MR12). Périmètre proposé, à figer dans le GDD : Europe et Amérique du Nord, environ 40 équipes établies et 250 joueurs (fictifs dans le jeu de base, réels par le pack local), paliers inférieurs peuplés d'équipes générées, 2 à 3 saisons jouables. Ensuite, le jeu remonte le temps ère par ère (2020-2023, puis CS:GO, puis 1.6 et les débuts), ce qui garde l'objectif d'un monde historique depuis 1999.
+- **Conséquences** : la recherche priorise CS2 et l'écosystème 2023-2026 (patchs, accès au Major, ligues) ; au-delà de la date de départ, le monde suit la projection décrite dans `WORLD_MODEL.md` ; en v0.1, le mode « Histoire » se limite à l'état réel de départ et au calendrier déjà annoncé ; les rosters réels passent par l'API Liquipedia (Q14).
+
+## ADR-023 — Q16 : modèle d'évolution du monde validé (2026-11-28)
+- **Décision** : `Docs/memory/WORLD_MODEL.md` est validé par l'utilisateur (« oui, valide ») : paramètres annuels sourcés pour le passé et projetés pour le futur, frontière de niveau, arbre de technologies tactiques, économie à scénarios bornés, structures pilotées par l'économie, mode Histoire avec divergence.
+- **Conséquences** : la porte de la phase 2 est franchie (A : ADR-012 ; B : ADR-022 ; C : ADR-020 ; D : ce modèle). Prochaine étape : la phase 3.
+
+## ADR-024 — Q14 : API MediaWiki de Liquipedia pour la v0.1 (2026-11-28)
+- **Contexte** : pas de clé LiquipediaDB ; l'utilisateur demande si l'API MediaWiki suffit.
+- **Décision** : oui pour la v0.1, dont le volume est modeste (environ 40 équipes et 250 joueurs, soit quelques centaines de pages). Un script d'ingestion (`Tools/ingestion/`) lit le wikitext par l'API, jamais les pages HTML : une requête toutes les 2 s au plus, `action=parse` évité (1 toutes les 30 s au plus), gzip, client réutilisé, cache local systématique dans `Data/_cache/`, User-Agent qui identifie le projet avec un contact (Q17). Attribution CC-BY-SA 3.0 dans `Data/LICENSES.md` et dans les crédits ; les données réelles vont dans le pack local (ADR-012). LiquipediaDB reste l'option si le volume grandit (ères historiques) ou si Liquipedia le demande.
+- **Conséquences** : ces conditions viennent de résumés tiers ; l'agent ne peut pas lire la page officielle (`liquipedia.net/api-terms-of-use`, bloquée par les règles `deny`) : l'utilisateur la relit avant la première ingestion. Elles seront reprises dans le futur `CLAUDE.md`.
+
+## ADR-025 — Plafond du compteur de défaites (2026-11-28)
+- **Contexte** : la recherche du 2026-11-28 (`Research/economie/patchs-et-economie.md`, ligne du 2019-05-14) montre que, depuis le 14 mai 2019, le compteur de défaites est plafonné à 4 après chaque versement : une équipe au bonus maximal qui gagne un round ne touche plus que 2 900 $ à sa défaite suivante. Le moteur versait 3 400 $.
+- **Décision** : `EconomyRules.LossCountCapAfterPayout` (absent avant le 14 mai 2019, 4 ensuite) ; `LossBonusTracker` plafonne le compteur après chaque versement ; « bonus au maximum » veut désormais dire que la prochaine défaite paierait le palier maximal. Nouvelle règle datée `csgo-2019-05-14`, plafond ajouté aux règles suivantes ; 60 tests verts.
+- **Conséquences** : restent non reproduits, faute de besoin immédiat : le compteur sans plafond entre le 13 mars et le 14 mai 2019 (longues séries), et le bonus de la 1.6 commun aux deux camps.
+
+## ADR-026 — Q17 : contact de l'utilisateur dans le User-Agent Liquipedia (2026-11-28)
+- **Contexte** : les conditions de l'API demandent un User-Agent qui identifie le projet avec un moyen de joindre son auteur (ADR-024). Réponse de l'utilisateur : son e-mail.
+- **Décision** : les scripts d'ingestion envoient `EsportManager/0.1 (<contact>)`, le contact étant lu dans la variable d'environnement utilisateur `EM_LIQUIPEDIA_CONTACT`. L'utilisateur la définit lui-même : le garde-fou de confidentialité de Claude Code interdit à l'agent d'écrire l'adresse à côté d'une identification de logiciel. L'adresse n'apparaît dans aucun fichier ; les scripts refusent de démarrer si la variable manque.
+- **Conséquences** : à reprendre dans la règle de collecte du futur `CLAUDE.md` ; pour changer de contact, l'utilisateur modifie la variable.
+
+## ADR-027 — Projet Unity : 6.3 LTS, racine du dépôt, aucun service en ligne (2026-11-28)
+- **Contexte** : phase 3. Le skill `new-unity-project` propose la dernière version (6000.6.11f1, flux « Supported ») ; le skill `unity-cli` recommande la dernière LTS pour un projet de longue durée. La CLI refuse de créer un projet dans un dossier non vide.
+- **Décision** : Unity 6.3 LTS (6000.3.29f1), installé dans `D:\Unity\Editors` (C: n'a que quelques Go libres) ; modèle URP 3D (`com.unity.template.urp-blank`), PC de bureau seulement, sans lien Unity Cloud (`--no-cloud`), donc sans compte joueur, Remote Config ni Cloud Save. Projet créé dans un dossier temporaire puis fusionné à la racine (`Packages/`, `ProjectSettings/`, réglages URP et scène d'exemple) ; Newtonsoft ajouté par la commande `package add` de l'éditeur avant la fusion ; réglages URP et scène déplacés sous `Assets/_Project/` par l'éditeur. Contenu tutoriel du modèle (`Readme`, `TutorialInfo`) non repris. Les captures de « Screen inspiration » restent locales (ignorées par git).
+- **Conséquences** : passage à la prochaine LTS (6.7) à planifier après la v0.1 ; Cinemachine et le package Pipeline viennent de l'échafaudage par défaut de la CLI ; licence Unity Personal activée le 2026-11-28.

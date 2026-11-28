@@ -1,0 +1,15 @@
+{
+  "id": "igl-standard",
+  "minPlayersForFullBuy": 4,
+  "allowHeroBuy": true,
+  "buyBonusRoundAfterPistolWin": true,
+  "forceWhenOpponentOnMatchPoint": true,
+  "forceWhenLossBonusMaxed": true,
+  "saveBelowWinChance": 0.15,
+  "minEquipmentValueToSave": 2500,
+  "provenance": {
+    "status": "Design",
+    "sources": [],
+    "notes": "Profil d'IGL équilibré. Paramètres de game design, à calibrer en phase 5."
+  }
+}

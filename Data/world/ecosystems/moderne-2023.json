@@ -1,0 +1,52 @@
+{
+  "id": "moderne-2023",
+  "gameModuleId": "cs",
+  "validFrom": "2023-01-01",
+  "validUntil": "2025-01-01",
+  "regionIds": ["europe", "north-america", "south-america", "asia", "oceania"],
+  "tiers": [
+    { "id": "tier-open", "rank": 0, "defaultName": "Ladders et coupes ouvertes" },
+    { "id": "tier-amateur-open", "rank": 1, "defaultName": "Ligue amateur, division Open" },
+    { "id": "tier-amateur-intermediate", "rank": 2, "defaultName": "Ligue amateur, division Intermédiaire" },
+    { "id": "tier-amateur-main", "rank": 3, "defaultName": "Ligue amateur, division Main" },
+    { "id": "tier-semipro", "rank": 4, "defaultName": "Ligue semi-pro, division Advanced" },
+    { "id": "tier-2", "rank": 5, "defaultName": "Circuit Tier 2-3" },
+    { "id": "tier-1", "rank": 6, "defaultName": "Circuit Tier 1" },
+    { "id": "tier-major-qualifier", "rank": 7, "defaultName": "Qualifications du Major" },
+    { "id": "tier-major", "rank": 8, "defaultName": "Major" }
+  ],
+  "circuits": [
+    { "id": "open-ladder", "tierId": "tier-open", "defaultName": "Ladder en ligne (niveaux 1 à 10)", "format": "Ladder", "isOnline": true, "seasonsPerYear": 0, "awardsRankingPoints": false, "isMajor": false },
+    { "id": "open-cups", "tierId": "tier-open", "defaultName": "Coupes et qualifications ouvertes", "format": "Cup", "isOnline": true, "seasonsPerYear": 52, "awardsRankingPoints": false, "isMajor": false },
+    { "id": "league-open", "tierId": "tier-amateur-open", "defaultName": "Ligue amateur — Open", "format": "LeagueSeason", "isOnline": true, "seasonsPerYear": 4, "awardsRankingPoints": false, "isMajor": false },
+    { "id": "league-intermediate", "tierId": "tier-amateur-intermediate", "defaultName": "Ligue amateur — Intermédiaire", "format": "LeagueSeason", "isOnline": true, "seasonsPerYear": 4, "awardsRankingPoints": false, "isMajor": false },
+    { "id": "league-main", "tierId": "tier-amateur-main", "defaultName": "Ligue amateur — Main", "format": "LeagueSeason", "isOnline": true, "seasonsPerYear": 4, "awardsRankingPoints": false, "isMajor": false },
+    { "id": "league-advanced", "tierId": "tier-semipro", "defaultName": "Ligue semi-pro — Advanced", "format": "LeagueSeason", "isOnline": true, "seasonsPerYear": 4, "awardsRankingPoints": true, "isMajor": false },
+    { "id": "tier2-circuit", "tierId": "tier-2", "defaultName": "Circuit Tier 2-3 (événements à points de classement)", "format": "Event", "isOnline": false, "seasonsPerYear": 12, "awardsRankingPoints": true, "isMajor": false },
+    { "id": "tier1-circuit", "tierId": "tier-1", "defaultName": "Circuit Tier 1", "format": "Event", "isOnline": false, "seasonsPerYear": 10, "awardsRankingPoints": true, "isMajor": false },
+    { "id": "major-qualifier", "tierId": "tier-major-qualifier", "defaultName": "Qualifications régionales du Major", "format": "Qualifier", "isOnline": false, "seasonsPerYear": 2, "awardsRankingPoints": true, "isMajor": false },
+    { "id": "major", "tierId": "tier-major", "defaultName": "Major", "format": "Event", "isOnline": false, "seasonsPerYear": 2, "awardsRankingPoints": true, "isMajor": true }
+  ],
+  "links": [
+    { "fromCircuitId": "open-ladder", "toCircuitId": "open-cups", "rule": "RankingThreshold", "value": 10 },
+    { "fromCircuitId": "open-ladder", "toCircuitId": "league-open", "rule": "OpenRegistration", "value": 0 },
+    { "fromCircuitId": "league-open", "toCircuitId": "league-intermediate", "rule": "TopFinishers", "value": 8 },
+    { "fromCircuitId": "league-intermediate", "toCircuitId": "league-main", "rule": "TopFinishers", "value": 8 },
+    { "fromCircuitId": "league-main", "toCircuitId": "league-advanced", "rule": "TopFinishers", "value": 8 },
+    { "fromCircuitId": "league-advanced", "toCircuitId": "tier2-circuit", "rule": "TopFinishers", "value": 4 },
+    { "fromCircuitId": "open-cups", "toCircuitId": "tier2-circuit", "rule": "OpenRegistration", "value": 0 },
+    { "fromCircuitId": "tier2-circuit", "toCircuitId": "tier1-circuit", "rule": "RankingPosition", "value": 30 },
+    { "fromCircuitId": "tier2-circuit", "toCircuitId": "major-qualifier", "rule": "RankingPosition", "value": 32 },
+    { "fromCircuitId": "tier1-circuit", "toCircuitId": "major-qualifier", "rule": "RankingPosition", "value": 32 },
+    { "fromCircuitId": "major-qualifier", "toCircuitId": "major", "rule": "TopFinishers", "value": 24 }
+  ],
+  "provenance": {
+    "status": "Unverified",
+    "sources": [
+      "Research/ecosysteme/acces-au-major.md : accès au Major daté, recherche du 2026-11-28 (ADR-019)",
+      "Invitations aux RMR par classement à partir du BLAST Paris Major 2023 : Dot Esports — https://dotesports.com/counter-strike/news/new-csgo-ranking-invite-system-for-major-rmr-events-starting-with-blast-paris-2023 — consulté le 2026-11-28 (titre)",
+      "24 équipes qualifiées par les RMR (Shanghai 2024 : 14 d'Europe, 7 des Amériques, 3 d'Asie) : EarlyGame — https://earlygame.com/news/counter-strike-2/cs2-perfect-world-shanghai-major-team-list-finalized-as-rmrs-conclude — consulté le 2026-11-28 (résumé de recherche)"
+    ],
+    "notes": "Ère des RMR (tournois régionaux de qualification au Major), jusqu'au règlement de début 2025. Les invitations aux RMR suivent le classement de Valve à partir du cycle du BLAST Paris Major 2023 (Probable) ; 24 équipes se qualifient pour chaque Major (Confirmé pour Paris 2023 et Shanghai 2024 ; à Shanghai, 14 d'Europe, 7 des Amériques et 3 d'Asie : la valeur 24 du passage est un total, pas un quota par région). Seuils de classement vers les qualifications : estimations. Les paliers sous le Tier 2 (ladder, ligue Open, Intermédiaire, Main, Advanced), leurs saisons par an et leurs places de promotion restent des estimations de game design tirées de la directive du 2026-11-27 (questions P1 et P2 encore ouvertes). Le palier Tier 1 est ajouté pour les équipes établies du mode B. Les noms réels sont dans le pack UserData/packs/noms-reels.json."
+  }
+}

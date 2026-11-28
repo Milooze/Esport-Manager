@@ -1,0 +1,81 @@
+# TOOLS.md — Outils et capacités (phase 0)
+
+Dernière vérification : 2026-11-27, session Claude Code (app desktop, onglet Code, mode auto), dossier `D:\JEUX\CLAUDE`.
+
+## État des outils
+
+| Outil | État | Détail | Vérifié par |
+| --- | --- | --- | --- |
+| Claude Code | OK | 2.1.332, CLI dans `C:\Users\ALKAO\.local\bin\claude.exe` | `claude --version` |
+| Git | OK | 2.56.1.windows.1 (`D:\Claude\Miloozerie\Git`) ; helper d'identifiants : Git Credential Manager | `git --version`, `unity doctor` |
+| Git LFS | OK | 3.8.1 ; `git lfs install` fait, filtres dans `C:\Users\ALKAO\.gitconfig` | `git lfs version`, `git config --global --show-origin` |
+| Identité git | OK | `Milooze`, configurée le 2026-11-28 pour tous les dépôts de la machine | `git config --global` |
+| Node.js | OK | 26.13.1 LTS (winget) ; npm et npx 11.20.0 | `node -v`, `npx -v` dans un onglet Terminal |
+| Python | OK | 3.12.10, lanceur `py`, pip 26.2.1 | `python --version`, `py -0p` |
+| Unity CLI | OK | 1.1.0 (MSIX, winget) ; compte Unity connecté ; tous les contrôles de `unity doctor` passent | `unity --version`, `unity auth status`, `unity doctor` |
+| Éditeur Unity 6 | OK | 6.3 LTS (6000.3.29f1) dans `D:\Unity\Editors` (2026-11-28) ; licence Unity Personal active ; Software Terms acceptés par l'utilisateur | `unity install-path`, `unity license status`, `unity terms status` (onglet Terminal) |
+| Plugin Unity pour Claude Code | OK | Installé le 2026-11-28 par l'utilisateur depuis l'annuaire Anthropic (plugin synchronisé depuis claude.ai, donc absent de `claude plugin list`) ; skills `unity:*` disponibles dans la session, dont `unity:new-unity-project`, `unity:unity-cli`, `unity:unity-package-management`, `unity:ui-uitk` | liste des skills de la session |
+| Higgsfield | Non installé (volontaire) | Pas d'abonnement payant au 2026-11-27 (réponse de l'utilisateur) | — |
+| Meshy | Non configuré | `MESHY_API_KEY` absente ; optionnel (vue 3D seulement) | variables d'environnement |
+| LiquipediaDB | Clé absente | `LPDB_API_KEY` absente ; pour la v0.1, API MediaWiki de Liquipedia (ADR-024) | variables d'environnement |
+| Claude in Chrome | Disponible | 1 navigateur connecté (Windows, cette machine) ; usage uniquement avec accord explicite | `list_connected_browsers` |
+| WebSearch / WebFetch | OK | WebSearch dans la session ; WebFetch via les sous-agents | — |
+| GitHub | Dépôt connu | https://github.com/Milooze/Esport-Manager (remote à ajouter en phase 3) ; `gh` absent ; push HTTPS par Git Credential Manager, connexion GitHub au premier envoi | réponse de l'utilisateur (Q12) |
+
+## Système
+
+- Windows 11 Pro 10.0.26300 ; chemins longs activés (`unity doctor`).
+- Espace disque : **C: 8,9 Go libres** sur 124,8 Go ; D: 1 666 Go libres ; E: 137,7 Go libres.
+- Chemins Unity actuels (`unity env`) : éditeurs dans `C:\Program Files\Unity\Hub\Editor`, cache de téléchargement dans `C:\Users\ALKAO\AppData\Roaming\UnityHub\downloads`, configuration dans `C:\Users\ALKAO\AppData\Roaming\UnityHub\user-settings.json`.
+- Dossier du projet : `D:\JEUX\CLAUDE` (le guide proposait `C:\Dev\EsportManager` ; D: convient mieux vu l'espace libre sur C:). Chemin court, sans espace ni accent.
+- Stratégie d'exécution PowerShell : RemoteSigned (portée CurrentUser) depuis le 2026-11-27.
+
+## Plugin Unity : skills disponibles
+
+Source : fiche de l'annuaire Anthropic (version 0.1.9-beta, dépôt amont `github.com/unity-technologies/unity-agent-plugin`).
+
+- Utiles au projet : `new-unity-project`, `unity-cli`, `unity-package-management`, `ui-uitk`, `ui`, `localization`, `audio-setup-mixers`, `optimize-text-mesh-pro`, `urp-postprocessing`, `generate-editor-search-query`.
+- Autres : `2d-pixel-perfect`, `asset-transformer-toolkit`, `build-gtk`, `build-live-game`, `craft-game-floors`, `create-2d-physics`, `create-tile-palette-or-rule-tiles`, `implement-in-app-purchases`, `initialize-ai-navigation`, `levelplay-unity-integration`, `manage-sprite-atlas`, `migrate-birp-to-urp`, `optimize-audio`, `optimize-web`, `physics-3d-collision`, `setup-multiplayer-services`, `setup-vivox-voice-chat`, `shader-graph-create-custom-node`, `sprite-editor`, `sprite-segment-3x3grid`, `ui-imgui`, `ui-ugui`, `validate-urp-render-graph-renderer-feature`.
+- Les skills qui pilotent l'éditeur demandent la Unity CLI, le package Pipeline dans le projet (`unity pipeline install`) et l'éditeur ouvert ; `unity status` confirme le lien (guide de mise en place).
+- Solution de repli sans plugin : `unity skill install claude-code` installe les skills de la Unity CLI (dont `unity-cli` et `new-unity-project`) dans `~/.claude/skills/`. Elle modifie aussi la configuration de Claude : à faire par l'utilisateur ou avec son accord.
+- Le plugin n'est chargé qu'au démarrage d'une session : relancer Claude Code après l'installation.
+
+## Higgsfield et Meshy : capacités et budget
+
+- Modèles Higgsfield par type et soldes de crédits : inconnus tant que la CLI n'est pas installée.
+- Plafond de crédits par phase : **non défini, donc 0 crédit autorisé**. Toute génération attend un plafond fixé par l'utilisateur.
+
+| Phase | Plafond Higgsfield | Plafond Meshy |
+| --- | --- | --- |
+| Toutes | 0 (non défini) | 0 (non défini) |
+
+### Journal des générations
+
+| Date | Outil | Modèle | Crédits | Usage |
+| --- | --- | --- | --- | --- |
+| — | — | — | — | — |
+
+## Données
+
+- Liquipedia : pas de clé LiquipediaDB. L'API MediaWiki reste possible (1 requête toutes les 2 s, `action=parse` 1 toutes les 30 s) mais exige un User-Agent qui identifie le projet avec un contact : contact à fournir par l'utilisateur.
+- HLTV : aucune extraction automatisée, lecture ponctuelle seulement.
+- `.claude/settings.json` refuse WebFetch sur `liquipedia.net`, `hltv.org` et `www.hltv.org`. Ces règles ne sont chargées qu'à partir de la prochaine session ; d'ici là elles sont respectées par consigne, y compris par les sous-agents.
+
+## Particularités de l'environnement
+
+- L'outil PowerShell de Claude voit une copie virtualisée de HKCU : ses écritures n'atteignent pas les shells de l'utilisateur. Les réglages HKCU, et par prudence les fichiers de configuration sous AppData (dont la configuration Unity Hub), se font depuis un onglet Terminal, puis se vérifient dans cet onglet.
+- Les shells lancés par l'app avant une installation gardent un PATH périmé : recharger le PATH depuis le registre.
+- La Unity CLI envoie par défaut des statistiques d'usage et des rapports de plantage (réglable : `unity analytics`).
+- Accepter les conditions de l'éditeur Unity (`unity terms`) revient à l'utilisateur.
+
+## Vrais blocages
+
+Avant la phase 3 :
+
+1. ~~Espace sur C:~~ : éditeurs installés sur D: (`unity install-path --set D:\Unity\Editors`, 2026-11-28). Le cache de téléchargement reste sur C: (`AppData\Roaming\UnityHub\downloads`, environ 6 Go libres) : le vider après une installation (`unity cache`).
+2. ~~Identité git~~ : configurée le 2026-11-28.
+3. ~~Plugin Unity~~ : installé le 2026-11-28.
+4. Dépôt GitHub https://github.com/Milooze/Esport-Manager : **public** au 2026-11-28 (il répond à `git ls-remote` sans authentification) ; premier push suspendu à l'accord de l'utilisateur.
+5. Les éditeurs Unity se lancent depuis un onglet du Terminal : lancés par l'outil de Claude, ils peuvent échouer sur la licence (code 198). `unity status` et `unity command` marchent depuis l'outil.
+
+Non bloquant pour les phases 1 et 2 : LiquipediaDB (phase 4), Higgsfield (phase 6), Meshy (optionnel).

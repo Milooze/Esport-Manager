@@ -1,0 +1,53 @@
+{
+  "id": "moderne-2025-mrq",
+  "gameModuleId": "cs",
+  "validFrom": "2025-01-01",
+  "validUntil": "2025-06-11",
+  "regionIds": ["europe", "north-america", "south-america", "asia", "oceania"],
+  "tiers": [
+    { "id": "tier-open", "rank": 0, "defaultName": "Ladders et coupes ouvertes" },
+    { "id": "tier-amateur-open", "rank": 1, "defaultName": "Ligue amateur, division Open" },
+    { "id": "tier-amateur-intermediate", "rank": 2, "defaultName": "Ligue amateur, division Intermédiaire" },
+    { "id": "tier-amateur-main", "rank": 3, "defaultName": "Ligue amateur, division Main" },
+    { "id": "tier-semipro", "rank": 4, "defaultName": "Ligue semi-pro, division Advanced" },
+    { "id": "tier-2", "rank": 5, "defaultName": "Circuit Tier 2-3" },
+    { "id": "tier-1", "rank": 6, "defaultName": "Circuit Tier 1" },
+    { "id": "tier-major-qualifier", "rank": 7, "defaultName": "Qualifications du Major" },
+    { "id": "tier-major", "rank": 8, "defaultName": "Major" }
+  ],
+  "circuits": [
+    { "id": "open-ladder", "tierId": "tier-open", "defaultName": "Ladder en ligne (niveaux 1 à 10)", "format": "Ladder", "isOnline": true, "seasonsPerYear": 0, "awardsRankingPoints": false, "isMajor": false },
+    { "id": "open-cups", "tierId": "tier-open", "defaultName": "Coupes et qualifications ouvertes", "format": "Cup", "isOnline": true, "seasonsPerYear": 52, "awardsRankingPoints": false, "isMajor": false },
+    { "id": "league-open", "tierId": "tier-amateur-open", "defaultName": "Ligue amateur — Open", "format": "LeagueSeason", "isOnline": true, "seasonsPerYear": 4, "awardsRankingPoints": false, "isMajor": false },
+    { "id": "league-intermediate", "tierId": "tier-amateur-intermediate", "defaultName": "Ligue amateur — Intermédiaire", "format": "LeagueSeason", "isOnline": true, "seasonsPerYear": 4, "awardsRankingPoints": false, "isMajor": false },
+    { "id": "league-main", "tierId": "tier-amateur-main", "defaultName": "Ligue amateur — Main", "format": "LeagueSeason", "isOnline": true, "seasonsPerYear": 4, "awardsRankingPoints": false, "isMajor": false },
+    { "id": "league-advanced", "tierId": "tier-semipro", "defaultName": "Ligue semi-pro — Advanced", "format": "LeagueSeason", "isOnline": true, "seasonsPerYear": 4, "awardsRankingPoints": true, "isMajor": false },
+    { "id": "tier2-circuit", "tierId": "tier-2", "defaultName": "Circuit Tier 2-3 (événements à points de classement)", "format": "Event", "isOnline": false, "seasonsPerYear": 12, "awardsRankingPoints": true, "isMajor": false },
+    { "id": "tier1-circuit", "tierId": "tier-1", "defaultName": "Circuit Tier 1", "format": "Event", "isOnline": false, "seasonsPerYear": 10, "awardsRankingPoints": true, "isMajor": false },
+    { "id": "major-qualifier", "tierId": "tier-major-qualifier", "defaultName": "Qualifications régionales du Major (vers l'étape 1)", "format": "Qualifier", "isOnline": false, "seasonsPerYear": 2, "awardsRankingPoints": true, "isMajor": false },
+    { "id": "major", "tierId": "tier-major", "defaultName": "Major", "format": "Event", "isOnline": false, "seasonsPerYear": 2, "awardsRankingPoints": true, "isMajor": true }
+  ],
+  "links": [
+    { "fromCircuitId": "open-ladder", "toCircuitId": "open-cups", "rule": "RankingThreshold", "value": 10 },
+    { "fromCircuitId": "open-ladder", "toCircuitId": "league-open", "rule": "OpenRegistration", "value": 0 },
+    { "fromCircuitId": "league-open", "toCircuitId": "league-intermediate", "rule": "TopFinishers", "value": 8 },
+    { "fromCircuitId": "league-intermediate", "toCircuitId": "league-main", "rule": "TopFinishers", "value": 8 },
+    { "fromCircuitId": "league-main", "toCircuitId": "league-advanced", "rule": "TopFinishers", "value": 8 },
+    { "fromCircuitId": "league-advanced", "toCircuitId": "tier2-circuit", "rule": "TopFinishers", "value": 4 },
+    { "fromCircuitId": "open-cups", "toCircuitId": "tier2-circuit", "rule": "OpenRegistration", "value": 0 },
+    { "fromCircuitId": "tier2-circuit", "toCircuitId": "tier1-circuit", "rule": "RankingPosition", "value": 30 },
+    { "fromCircuitId": "tier2-circuit", "toCircuitId": "major-qualifier", "rule": "RankingPosition", "value": 32 },
+    { "fromCircuitId": "tier1-circuit", "toCircuitId": "major-qualifier", "rule": "RankingPosition", "value": 32 },
+    { "fromCircuitId": "major-qualifier", "toCircuitId": "major", "rule": "TopFinishers", "value": 16 },
+    { "fromCircuitId": "tier1-circuit", "toCircuitId": "major", "rule": "RankingPosition", "value": 16 }
+  ],
+  "provenance": {
+    "status": "Unverified",
+    "sources": [
+      "Research/ecosysteme/acces-au-major.md : accès au Major daté, recherche du 2026-11-28 (ADR-019)",
+      "Majors à 32 équipes et Major Regional Qualifiers : Esports.gg — https://esports.gg/news/counter-strike-2/major-regional-qualifiers-32-team-majors-outlined-in-major-rulebook-update/ ; Hotspawn — https://www.hotspawn.com/counter-strike/news/valve-new-major-format-mrq-rmr — consulté le 2026-11-28",
+      "StarLadder, annulation des MRQ du Major de Budapest (11 juin 2025) — https://starladder.com/en/news/important-update-mrqs-cancelled-for-starladder-budapest-major ; Bo3.gg — https://bo3.gg/news/valve-cancelled-mrq-starladder-budapest-major-2025 — consulté le 2026-11-28"
+    ],
+    "notes": "Ère des Major Regional Qualifiers (MRQ), du règlement révisé après le Major de Shanghai 2024 (« début 2025 », date du 1er janvier retenue) à l'annulation des MRQ le 11 juin 2025. Majors à 32 équipes : le classement régional de Valve (VRS) invite directement aux étapes 2 et 3 (8 + 8 places, d'où le passage du Tier 1 vers le Major en RankingPosition 16) et désigne les invités des MRQ, qui remplissent l'étape 1 de 16 équipes (Confirmé pour le principe, presse concordante ; répartition exacte par région non trouvée). Les paliers sous le Tier 2 (ladder, ligue Open, Intermédiaire, Main, Advanced), leurs saisons par an et leurs places de promotion restent des estimations de game design tirées de la directive du 2026-11-27 (questions P1 et P2 encore ouvertes). Le palier Tier 1 est ajouté pour les équipes établies du mode B. Les noms réels sont dans le pack UserData/packs/noms-reels.json."
+  }
+}

@@ -1,0 +1,50 @@
+{
+  "id": "moderne-2025-vrs",
+  "gameModuleId": "cs",
+  "validFrom": "2025-06-11",
+  "validUntil": null,
+  "regionIds": ["europe", "north-america", "south-america", "asia", "oceania"],
+  "tiers": [
+    { "id": "tier-open", "rank": 0, "defaultName": "Ladders et coupes ouvertes" },
+    { "id": "tier-amateur-open", "rank": 1, "defaultName": "Ligue amateur, division Open" },
+    { "id": "tier-amateur-intermediate", "rank": 2, "defaultName": "Ligue amateur, division Intermédiaire" },
+    { "id": "tier-amateur-main", "rank": 3, "defaultName": "Ligue amateur, division Main" },
+    { "id": "tier-semipro", "rank": 4, "defaultName": "Ligue semi-pro, division Advanced" },
+    { "id": "tier-2", "rank": 5, "defaultName": "Circuit Tier 2-3" },
+    { "id": "tier-1", "rank": 6, "defaultName": "Circuit Tier 1" },
+    { "id": "tier-major", "rank": 7, "defaultName": "Major" }
+  ],
+  "circuits": [
+    { "id": "open-ladder", "tierId": "tier-open", "defaultName": "Ladder en ligne (niveaux 1 à 10)", "format": "Ladder", "isOnline": true, "seasonsPerYear": 0, "awardsRankingPoints": false, "isMajor": false },
+    { "id": "open-cups", "tierId": "tier-open", "defaultName": "Coupes et qualifications ouvertes", "format": "Cup", "isOnline": true, "seasonsPerYear": 52, "awardsRankingPoints": false, "isMajor": false },
+    { "id": "league-open", "tierId": "tier-amateur-open", "defaultName": "Ligue amateur — Open", "format": "LeagueSeason", "isOnline": true, "seasonsPerYear": 4, "awardsRankingPoints": false, "isMajor": false },
+    { "id": "league-intermediate", "tierId": "tier-amateur-intermediate", "defaultName": "Ligue amateur — Intermédiaire", "format": "LeagueSeason", "isOnline": true, "seasonsPerYear": 4, "awardsRankingPoints": false, "isMajor": false },
+    { "id": "league-main", "tierId": "tier-amateur-main", "defaultName": "Ligue amateur — Main", "format": "LeagueSeason", "isOnline": true, "seasonsPerYear": 4, "awardsRankingPoints": false, "isMajor": false },
+    { "id": "league-advanced", "tierId": "tier-semipro", "defaultName": "Ligue semi-pro — Advanced", "format": "LeagueSeason", "isOnline": true, "seasonsPerYear": 4, "awardsRankingPoints": true, "isMajor": false },
+    { "id": "tier2-circuit", "tierId": "tier-2", "defaultName": "Circuit Tier 2-3 (événements à points de classement)", "format": "Event", "isOnline": false, "seasonsPerYear": 12, "awardsRankingPoints": true, "isMajor": false },
+    { "id": "tier1-circuit", "tierId": "tier-1", "defaultName": "Circuit Tier 1", "format": "Event", "isOnline": false, "seasonsPerYear": 10, "awardsRankingPoints": true, "isMajor": false },
+    { "id": "major", "tierId": "tier-major", "defaultName": "Major", "format": "Event", "isOnline": false, "seasonsPerYear": 2, "awardsRankingPoints": true, "isMajor": true }
+  ],
+  "links": [
+    { "fromCircuitId": "open-ladder", "toCircuitId": "open-cups", "rule": "RankingThreshold", "value": 10 },
+    { "fromCircuitId": "open-ladder", "toCircuitId": "league-open", "rule": "OpenRegistration", "value": 0 },
+    { "fromCircuitId": "league-open", "toCircuitId": "league-intermediate", "rule": "TopFinishers", "value": 8 },
+    { "fromCircuitId": "league-intermediate", "toCircuitId": "league-main", "rule": "TopFinishers", "value": 8 },
+    { "fromCircuitId": "league-main", "toCircuitId": "league-advanced", "rule": "TopFinishers", "value": 8 },
+    { "fromCircuitId": "league-advanced", "toCircuitId": "tier2-circuit", "rule": "TopFinishers", "value": 4 },
+    { "fromCircuitId": "open-cups", "toCircuitId": "tier2-circuit", "rule": "OpenRegistration", "value": 0 },
+    { "fromCircuitId": "tier2-circuit", "toCircuitId": "tier1-circuit", "rule": "RankingPosition", "value": 30 },
+    { "fromCircuitId": "tier1-circuit", "toCircuitId": "major", "rule": "RankingPosition", "value": 16 },
+    { "fromCircuitId": "tier2-circuit", "toCircuitId": "major", "rule": "RankingPosition", "value": 16 }
+  ],
+  "provenance": {
+    "status": "Unverified",
+    "sources": [
+      "Research/ecosysteme/acces-au-major.md : accès au Major daté, recherche du 2026-11-28 (ADR-019)",
+      "Valve, « The CS Major Supplemental Rulebook » — https://github.com/ValveSoftware/counter-strike_rules_and_regs/blob/main/major-supplemental-rulebook.md — consulté le 2026-11-28",
+      "Valve, « Tournament Operation Requirements » — https://github.com/ValveSoftware/counter-strike_rules_and_regs/blob/main/tournament-operation-requirements.md — consulté le 2026-11-28",
+      "StarLadder, annulation des MRQ du Major de Budapest (11 juin 2025) — https://starladder.com/en/news/important-update-mrqs-cancelled-for-starladder-budapest-major ; Bo3.gg — https://bo3.gg/news/valve-cancelled-mrq-starladder-budapest-major-2025 — consulté le 2026-11-28"
+    ],
+    "notes": "Ère des invitations directes : depuis l'annulation des MRQ le 11 juin 2025 (Major de Budapest, invitations du 8 octobre 2025), les 32 équipes d'un Major sont invitées d'après les listes régionales du VRS (16 pour l'étape 1, 8 pour l'étape 2, 8 pour l'étape 3), sans qualification, sauf un dernier qualificatif régional si les invitations ne suffisent pas (Confirmé, règlement de Valve). Les quotas par région dépendent des résultats du Major précédent (hiver 2025 : Europe 16, Amériques 10, Asie 6) : la valeur 16 des passages vers le Major est le quota européen de l'hiver 2025, pas une règle fixe. Depuis 2025, tout tournoi classé invite par le VRS, publié chaque mois ; un Tier 1 envoie au moins 20 invitations directes, un Tier 2 peut passer par des qualifications ouvertes (Confirmé, exigences de Valve). Les paliers sous le Tier 2 (ladder, ligue Open, Intermédiaire, Main, Advanced), leurs saisons par an et leurs places de promotion restent des estimations de game design tirées de la directive du 2026-11-27 (questions P1 et P2 encore ouvertes). Le palier Tier 1 est ajouté pour les équipes établies du mode B. Les noms réels sont dans le pack UserData/packs/noms-reels.json."
+  }
+}
