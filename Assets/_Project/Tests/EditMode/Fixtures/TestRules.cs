@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using EM.Sim.Core.Common;
 using EM.Sim.Games.CounterStrike;
 using EM.Sim.Games.CounterStrike.Economy;
 using EM.Sim.Games.CounterStrike.Rules;
@@ -90,7 +89,7 @@ namespace EM.Tests.Fixtures
                     Kit(BuyType.FullBuy, Side.Terrorists, "ak47", "vesthelm", "smoke", "flash", "he"),
                     Kit(BuyType.FullBuy, Side.CounterTerrorists, "m4a4", "vesthelm", "defuser", "smoke", "flash"),
                 },
-                Provenance = new Provenance { Status = ProvenanceStatus.Design, Notes = "Valeurs de test." },
+                Provenance = TestWorld.TestProvenance(),
             };
         }
 
@@ -104,6 +103,7 @@ namespace EM.Tests.Fixtures
             ForceWhenLossBonusMaxed = true,
             SaveBelowWinChance = 0.15,
             MinEquipmentValueToSave = 2500,
+            Provenance = TestWorld.TestProvenance(),
         };
 
         public static TeamEconomy Team(string id, Side side, EconomyRules rules) =>

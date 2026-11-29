@@ -13,7 +13,7 @@ namespace EM.Sim.Core.Competition
         public PyramidNavigator(EcosystemDefinition ecosystem)
         {
             if (ecosystem == null) throw new ArgumentNullException(nameof(ecosystem));
-            var errors = Validate(ecosystem);
+            var errors = ecosystem.Validate();
             if (errors.Count > 0)
             {
                 throw new InvalidOperationException("Écosystème invalide (" + ecosystem.Id + ") : " + string.Join(" ; ", errors));
@@ -70,39 +70,6 @@ namespace EM.Sim.Core.Competition
             }
 
             return Array.Empty<string>();
-        }
-
-        public static List<string> Validate(EcosystemDefinition ecosystem)
-        {
-            var errors = new List<string>();
-            var tierIds = new HashSet<string>();
-            foreach (var tier in ecosystem.Tiers)
-            {
-                if (!tierIds.Add(tier.Id)) errors.Add("palier en double : " + tier.Id);
-            }
-
-            var circuitIds = new HashSet<string>();
-            bool hasMajor = false;
-            foreach (var circuit in ecosystem.Circuits)
-            {
-                if (!circuitIds.Add(circuit.Id)) errors.Add("circuit en double : " + circuit.Id);
-                if (!tierIds.Contains(circuit.TierId)) errors.Add("palier inconnu pour " + circuit.Id + " : " + circuit.TierId);
-                hasMajor |= circuit.IsMajor;
-            }
-
-            if (!hasMajor) errors.Add("aucun circuit Major");
-
-            foreach (var link in ecosystem.Links)
-            {
-                if (!circuitIds.Contains(link.FromCircuitId)) errors.Add("passage depuis un circuit inconnu : " + link.FromCircuitId);
-                if (!circuitIds.Contains(link.ToCircuitId)) errors.Add("passage vers un circuit inconnu : " + link.ToCircuitId);
-                bool needsValue = link.Rule == ProgressionRule.TopFinishers
-                    || link.Rule == ProgressionRule.RankingThreshold
-                    || link.Rule == ProgressionRule.RankingPosition;
-                if (needsValue && link.Value <= 0) errors.Add("valeur manquante pour " + link.FromCircuitId + " → " + link.ToCircuitId);
-            }
-
-            return errors;
         }
 
         private static IReadOnlyList<string> BuildPath(Dictionary<string, string> previous, string end)

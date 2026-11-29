@@ -20,7 +20,7 @@ Schéma de référence : `Docs/DATA_SCHEMA.md`. Chargement : `EM.Data` (`GameDat
 
 ## Provenance (obligatoire)
 
-- Chaque fichier porte `provenance` : `status` (`Sourced`, `Estimated`, `Unverified`, `Design`), `sources` (une chaîne par source : titre, URL, « consulté le AAAA-MM-JJ »), `notes`.
+- Chaque fichier de `Data/` porte `provenance` : `status` (`Sourced`, `Estimated`, `Unverified`, `Design`), `sources` (une chaîne par source : titre, URL, « consulté le AAAA-MM-JJ »), `notes`. Un fichier sans provenance ou sans statut est signalé au chargement (`GameDataCatalog.Errors`) ; les packs de `UserData/` n'en ont pas encore (phase 4).
 - `Sourced` : chaque valeur factuelle a sa source. `Estimated` : la méthode est écrite dans `notes` (ou dans `Docs/memory/DECISIONS.md`). `Unverified` : valeur héritée ou de mémoire, à vérifier, jamais affichée comme un fait. `Design` : choix de jeu, pas un fait.
 - Un champ estimé dans une entité réelle porte `"estimated": true` et sa méthode ; un doute porte `"uncertain": true` et une entrée dans `Research/questions-ouvertes.md`.
 - Personnalité d'une personne réelle : seulement à partir de comportements publics documentés ; à défaut, valeurs neutres. Jamais de défaut inventé (ADR-015, ADR-016).

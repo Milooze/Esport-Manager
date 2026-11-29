@@ -78,7 +78,8 @@ namespace EM.Sim.Core.Teams
 
         private static void CheckUnit(double value, string label, List<string> errors)
         {
-            if (value < 0 || value > 1) errors.Add(label + " hors de [0, 1]");
+            // Écrit ainsi pour refuser aussi NaN.
+            if (!(value >= 0 && value <= 1)) errors.Add(label + " hors de [0, 1]");
         }
     }
 

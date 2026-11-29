@@ -1,12 +1,12 @@
 # Architecture — Esport Manager
 
-Mise à jour : 2026-11-29, fin de la phase 3 (assemblies de présentation, scènes, runner headless ; ADR-029). Décisions argumentées : [DECISIONS.md](DECISIONS.md). Interface : [UI_BENCHMARK.md](UI_BENCHMARK.md). Arbitrages en attente : [QUESTIONS.md](../../QUESTIONS.md).
+Mise à jour : 2026-11-29, fin de la phase 3 (assemblies de présentation, scènes, runner headless ; ADR-029), puis réglages Unity et provenance imposée (ADR-032). Décisions argumentées : [DECISIONS.md](DECISIONS.md). Interface : [UI_BENCHMARK.md](UI_BENCHMARK.md). Arbitrages en attente : [QUESTIONS.md](../../QUESTIONS.md).
 
 ## Principes
 
 - **Simulation en C# pur**, sans Unity, déterministe : une graine par sauvegarde (`DeterministicRng`), aucune horloge système. L'interface Unity 6 (UI Toolkit) affiche l'état et envoie des ordres ; elle ne contient aucune règle.
 - **Données d'abord** : aucun paramètre de gameplay dans le code. Tout vient de `Data/`, lu en mode strict (un champ JSON inconnu est une erreur).
-- **Provenance obligatoire** : chaque fichier de données porte `provenance.status` (`Sourced`, `Estimated`, `Unverified`, `Design`). Une valeur `Unverified` ne s'affiche jamais comme un fait.
+- **Provenance obligatoire** : chaque fichier de données porte `provenance.status` (`Sourced`, `Estimated`, `Unverified`, `Design`). Une valeur `Unverified` ne s'affiche jamais comme un fait. Chaque `Validate()` signale une provenance absente ou sans statut (`ProvenanceStatus.Unknown`), et `GameDataCatalog.Errors` le rapporte au chargement (ADR-032).
 - **Explicable** : chaque mécanique peut écrire dans un `DecisionLog` (« pourquoi une eco ? », « pourquoi cette perte de cohésion ? »).
 - **Jeu de base neutre + packs** : identifiants et noms neutres dans `Data/` ; noms réels (circuits, clubs, jeu) par `NamePack` dans `UserData/packs/`, jamais versionné. Exception provisoire (ADR-012, ADR-031) : identifiants et libellés réels des armes et des cartes dans `Data/eras/`, à neutraliser avant le premier build distribué (`Docs/BACKLOG.md`, P0) ; le dépôt source public n'est pas une publication du jeu.
 - **Toujours compilable** : `dotnet test Tools/SimHarness/EM.Sim.Tests` compile le code avec les contraintes d'Unity 6 (netstandard2.1, C# 9) et lance les tests.
@@ -22,7 +22,7 @@ Mise à jour : 2026-11-29, fin de la phase 3 (assemblies de présentation, scèn
 | `EM.UI` | `Assets/_Project/Scripts/UI` | Game, Core, CounterStrike | présentateurs des écrans UI Toolkit (phases 6 et 7) ; vide aujourd'hui |
 | `EM.DebugTools` | `Assets/_Project/Scripts/DebugTools` | Game, UI, Core, CounterStrike | menu F1 (phase 7) ; vide aujourd'hui |
 | `EM.Editor` | `Assets/_Project/Scripts/Editor` | toutes les assemblies du jeu ; plateforme Editor seulement | outils de l'éditeur ; vide aujourd'hui |
-| `EM.Tests.EditMode` | `Assets/_Project/Tests/EditMode` | Core, CounterStrike, Data + NUnit | 60 tests, exécutés aussi hors Unity |
+| `EM.Tests.EditMode` | `Assets/_Project/Tests/EditMode` | Core, CounterStrike, Data + NUnit, Newtonsoft.Json | 87 tests, exécutés aussi hors Unity |
 | Harnais | `Tools/SimHarness` | | `EM.Sim` (netstandard2.1, C# 9) compile Sim et Data ; `EM.Sim.Tests` (net10.0) lance les tests |
 | Runner | `Tools/runner` | `EM.Sim` (harnais) | `EM.Runner` (net10.0) : rapport de calibration dans `Docs/Calibration/` (skill `simuler-periode`) |
 
@@ -54,7 +54,7 @@ Mécaniques déjà codées :
 
 - `EcosystemDefinition` : paliers (`TierDefinition`, rang 0 = base), circuits (`CircuitDefinition` : ladder, ligue, coupe, qualification, événement), passages (`ProgressionLink` : `TopFinishers`, `RankingThreshold`, `RankingPosition`, `Invitation`, `OpenRegistration`). Un écosystème par période et par région.
 - Définis aujourd'hui (ADR-013, recherche du 2026-11-28) : `moderne-2023` (RMR, jusqu'au 1er janvier 2025), `moderne-2025-mrq` (Major Regional Qualifiers, jusqu'au 11 juin 2025) et `moderne-2025-vrs` (invitations au Major par le classement régional de Valve, sans qualification). Ladder et coupes ouvertes → ligue Open → Intermédiaire → Main → Advanced → circuit Tier 2-3 à points de classement → Tier 1 → qualifications du Major (avant juin 2025) → Major. Les noms réels (FACEIT, ESEA, ESL Challenger, CCT, RMR) sont dans le pack.
-- `PyramidNavigator` : valide l'écosystème, donne les prochaines étapes et le chemin le plus court vers le Major.
+- `EcosystemDefinition.Validate()` vérifie l'écosystème ; `PyramidNavigator` refuse un écosystème invalide, puis donne les prochaines étapes et le chemin le plus court vers le Major.
 - À faire : écosystèmes des ères 1999-2022, à tirer de `Research/histoire/` (ADR-014 ; question de recherche P5).
 
 ## Économie round par round (`EM.Sim.Games.CounterStrike`)
@@ -139,7 +139,8 @@ D:\JEUX\CLAUDE\                       racine du dépôt et du projet Unity
 
 ## Points d'attention
 
-- Phase 3 terminée (ADR-027, ADR-029) : projet Unity 6.3 LTS à la racine (URP, sans service en ligne), huit assemblies qui compilent, scènes `Boot`, `MainMenu`, `Game`, runner headless ; 60 tests verts dans Unity et hors Unity.
+- Phase 3 terminée (ADR-027, ADR-029) : projet Unity 6.3 LTS à la racine (URP, sans service lié au projet), huit assemblies qui compilent, scènes `Boot`, `MainMenu`, `Game`, runner headless. Depuis l'ADR-032 : packages et collecte vers Unity revus, provenance signalée au chargement, 87 tests verts dans Unity et hors Unity.
+- `submitAnalytics: 1` (statistiques matérielles) reste dans les réglages : l'éditeur 6000.3 n'offre aucune interface pour le couper, quelle que soit la licence, et son effet sur un build n'est pas mesuré (ADR-032, BACKLOG P1 n°13).
 - `EM.DebugTools` est compilé dans tous les builds : son exclusion des builds publiés (`defineConstraints`) se tranche avec le menu F1 (phase 7).
 - `SampleSceneProfile` (bloom, vignette, tonemapping, flou de mouvement du modèle URP) reste le profil de volume de `PC_RPAsset` et `Mobile_RPAsset` : à remplacer ou à renommer en phase 6.
 - Les tests de données retrouvent la racine du projet grâce à `PROMPT_MAITRE.md` : ne pas déplacer ce fichier sans mettre à jour `ProjectPaths.RootMarker`.

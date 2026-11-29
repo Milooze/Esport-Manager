@@ -149,6 +149,7 @@ namespace EM.Sim.Games.CounterStrike.Rules
                 if (!HasKit(BuyType.FullBuy, side)) errors.Add("panier full buy manquant pour " + side);
             }
 
+            errors.AddRange(Provenance.ValidateRequired(Provenance));
             return errors;
         }
     }

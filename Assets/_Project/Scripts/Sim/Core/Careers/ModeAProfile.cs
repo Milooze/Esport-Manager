@@ -44,21 +44,23 @@ namespace EM.Sim.Core.Careers
             if (string.IsNullOrWhiteSpace(EntryCircuitId)) errors.Add("circuit d'entrée manquant");
             if (RosterSize <= 0) errors.Add("taille de roster invalide");
             if (RosterSkillMin > RosterSkillMax) errors.Add("fourchette de niveau inversée");
+            // Comparaisons écrites pour refuser aussi NaN, qu'aucune comparaison ne situe dans l'intervalle.
             foreach (var flaw in FlawChances)
             {
-                if (flaw.Chance < 0 || flaw.Chance > 1) errors.Add("probabilité hors de [0, 1] pour le défaut " + flaw.Flaw);
+                if (!(flaw.Chance >= 0 && flaw.Chance <= 1)) errors.Add("probabilité hors de [0, 1] pour le défaut " + flaw.Flaw);
             }
 
             double total = 0;
             foreach (var share in Occupations)
             {
-                if (share.Share < 0) errors.Add("part négative pour " + share.Occupation);
+                if (!(share.Share >= 0)) errors.Add("part négative ou invalide pour " + share.Occupation);
                 total += share.Share;
             }
 
-            if (Occupations.Count > 0 && Math.Abs(total - 1.0) > ShareTolerance) errors.Add("les parts d'occupation ne font pas 100 %");
+            if (Occupations.Count > 0 && !(Math.Abs(total - 1.0) <= ShareTolerance)) errors.Add("les parts d'occupation ne font pas 100 %");
             if (Availability == null) errors.Add("disponibilités manquantes");
             if (Poaching == null) errors.Add("règles de débauchage manquantes");
+            errors.AddRange(Provenance.ValidateRequired(Provenance));
             return errors;
         }
     }

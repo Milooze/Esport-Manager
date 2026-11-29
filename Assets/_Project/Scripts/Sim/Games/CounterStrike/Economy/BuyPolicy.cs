@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using EM.Sim.Core.Common;
 
 namespace EM.Sim.Games.CounterStrike.Economy
@@ -27,5 +28,16 @@ namespace EM.Sim.Games.CounterStrike.Economy
         public int MinEquipmentValueToSave { get; set; }
 
         public Provenance Provenance { get; set; }
+
+        public List<string> Validate()
+        {
+            var errors = new List<string>();
+            if (string.IsNullOrWhiteSpace(Id)) errors.Add("identifiant manquant");
+
+            // Écrit ainsi pour refuser aussi NaN, qu'aucune comparaison ne situe dans l'intervalle.
+            if (!(SaveBelowWinChance >= 0 && SaveBelowWinChance <= 1)) errors.Add("seuil de save hors de [0, 1]");
+            errors.AddRange(Provenance.ValidateRequired(Provenance));
+            return errors;
+        }
     }
 }

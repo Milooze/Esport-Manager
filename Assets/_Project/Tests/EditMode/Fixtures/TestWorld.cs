@@ -1,5 +1,6 @@
 using System;
 using EM.Sim.Core.Careers;
+using EM.Sim.Core.Common;
 using EM.Sim.Core.Competition;
 using EM.Sim.Core.People;
 using EM.Sim.Core.Teams;
@@ -36,7 +37,11 @@ namespace EM.Tests.Fixtures
                 new ProgressionLink { FromCircuitId = "ladder", ToCircuitId = "tier2", Rule = ProgressionRule.OpenRegistration },
                 new ProgressionLink { FromCircuitId = "tier2", ToCircuitId = "major", Rule = ProgressionRule.RankingPosition, Value = 16 },
             },
+            Provenance = TestProvenance(),
         };
+
+        /// <summary>Provenance des fixtures : des valeurs de test, pas des affirmations historiques.</summary>
+        public static Provenance TestProvenance() => new Provenance { Status = ProvenanceStatus.Design, Notes = "Valeurs de test." };
 
         public static PoachingRules Poaching() => new PoachingRules
         {
@@ -75,6 +80,7 @@ namespace EM.Tests.Fixtures
                 },
             },
             Poaching = Poaching(),
+            Provenance = TestProvenance(),
         };
 
         public static ClubProfile Club() => new ClubProfile
@@ -103,6 +109,7 @@ namespace EM.Tests.Fixtures
                 MapBooks = { new MapBook { MapId = "map-a", Maturity = 0.9 } },
             },
             Expectations = new BoardExpectations { MinimumTierRank = 2, Patience = 0.5, FanPressure = 0.7 },
+            Provenance = TestProvenance(),
         };
 
         public static CareerStartConfig Config(CareerMode mode) => new CareerStartConfig

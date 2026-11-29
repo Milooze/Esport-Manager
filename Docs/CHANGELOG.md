@@ -2,6 +2,32 @@
 
 Format : une section par jalon, du plus récent au plus ancien.
 
+## Non publié — réglages Unity et provenance imposée (2026-11-29)
+
+### Ajouté
+- `ProvenanceStatus.Unknown` (valeur 0) et `Provenance.ValidateRequired` : chaque `Validate()` (`CsRuleset`, `ClubProfile`, `ModeAProfile`, `EcosystemDefinition`, `BuyPolicy`) signale une provenance absente, sans `status` ou hors de l'énumération, et `GameDataCatalog.Errors` le rapporte au chargement ; ADR-032.
+- `BuyPolicy.Validate()` (identifiant, `saveBelowWinChance` dans [0, 1], provenance), appelé par `GameDataCatalog`.
+- `EcosystemDefinition.Validate()`, qui reprend la validation de `PyramidNavigator`.
+- 27 tests EditMode (`DataValidationTests`) : fichier sans provenance ou sans statut dans chacun des cinq dossiers de `Data/`, statut écrit par un numéro, par une liste de noms ou par un nom inconnu, provenance de chaque type de données, seuil de save, ratios NaN.
+- Rapport `Docs/QA/2026-11-29-revue-reglages-provenance.md` (27 constats, 22 confirmés, 5 réfutés).
+
+### Modifié
+- Statuts de provenance renumérotés de 1 à 4 (`Sourced`, `Estimated`, `Unverified`, `Design`) ; `JsonDataLoader` n'accepte une énumération que par le nom d'une seule valeur définie (ni numéro, ni liste de noms).
+- Ratios de `ClubProfile`, `ModeAProfile` et `TeamDna` : NaN refusé, comme pour `BuyPolicy`.
+- `EM.Tests.EditMode` référence `Newtonsoft.Json.dll`, pour écrire dans les tests des copies modifiées des fichiers de `Data/`. Fixtures : provenance `Design` pour l'écosystème, le profil du mode A, le club et le profil d'achat.
+- Player Settings : `companyName` `EsportManager`, identifiant Standalone `com.esportmanager.game`, fenêtre redimensionnable de 1920 × 1080 en mode fenêtré ; le jeu démarre toujours en plein écran fenêtré à la résolution native.
+- `UnityConnectSettings` : valeur par défaut des diagnostics du moteur mise à 0 (`m_EngineDiagnosticsEnabled`) ; sans projet Unity Cloud lié, l'éditeur les tenait déjà pour coupés.
+- `Docs/DATA_SCHEMA.md` et `.claude/rules/data.md` (provenance des fichiers de `Data/`, énumérations), `Docs/BACKLOG.md`, `ARCHITECTURE.md`, rapport de revue de la phase 3 (A3, A4, A8, C2), `STATUS.md`.
+
+### Retiré
+- Packages `com.unity.collab-proxy`, `com.unity.multiplayer.center`, `com.unity.modules.unityanalytics`, `com.unity.visualscripting` et `com.unity.ai.navigation`. Restent 43 dépendances directes : `com.unity.cinemachine` 3.1.8, `com.unity.ide.rider` 3.1.0, `com.unity.ide.visualstudio` 2.0.26, `com.unity.inputsystem` 1.20.1, `com.unity.nuget.newtonsoft-json` 3.2.2, `com.unity.pipeline` 1.0.1, `com.unity.render-pipelines.universal` 17.3.0, `com.unity.test-framework` 1.6.0, `com.unity.timeline` 1.8.13, `com.unity.ugui` 2.0.0, et 33 modules moteur (`accessibility`, `adaptiveperformance`, `ai`, `androidjni`, `animation`, `assetbundle`, `audio`, `cloth`, `director`, `imageconversion`, `imgui`, `jsonserialize`, `particlesystem`, `physics`, `physics2d`, `screencapture`, `terrain`, `terrainphysics`, `tilemap`, `ui`, `uielements`, `umbra`, `unitywebrequest`, `unitywebrequestassetbundle`, `unitywebrequestaudio`, `unitywebrequesttexture`, `unitywebrequestwww`, `vectorgraphics`, `vehicles`, `video`, `vr`, `wind`, `xr`).
+- `PyramidNavigator.Validate`, remplacé par `EcosystemDefinition.Validate()`.
+
+### Vérifié
+- `dotnet test Tools/SimHarness/EM.Sim.Tests` : 87 tests verts. Unity : compilation sans erreur ni avertissement, 87 tests EditMode verts dans l'éditeur. Runner sur 3 ans et 5 graines : code 0, aucune erreur de données.
+- Revue adversariale (quatre critiques, quatre sceptiques) : les 22 constats confirmés sont corrigés.
+- Non vérifié : ce qu'un build envoie réellement à Unity. Les statistiques matérielles (`submitAnalytics: 1`) restent dans les réglages : l'éditeur 6000.3 n'offre aucune interface pour les couper, quelle que soit la licence (ADR-032).
+
 ## Non publié — revue de la phase 3 (2026-11-29)
 
 ### Ajouté

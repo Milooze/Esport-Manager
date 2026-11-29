@@ -47,8 +47,39 @@ namespace EM.Data.Json
                 DateParseHandling = DateParseHandling.DateTime,
                 DateTimeZoneHandling = DateTimeZoneHandling.Unspecified,
             };
-            settings.Converters.Add(new StringEnumConverter());
+            settings.Converters.Add(new StrictEnumConverter());
             return settings;
+        }
+
+        /// <summary>
+        /// Une énumération s'écrit par le nom d'une seule de ses valeurs. Refusés : un numéro, qui changerait de sens
+        /// quand une valeur s'insère (ProvenanceStatus.Unknown = 0 a décalé les autres statuts) ; une liste de noms
+        /// (« Sourced, Estimated »), que Newtonsoft combinerait par un OU binaire en une autre valeur ; une valeur non définie.
+        /// </summary>
+        private sealed class StrictEnumConverter : StringEnumConverter
+        {
+            public StrictEnumConverter()
+            {
+                AllowIntegerValues = false;
+            }
+
+            public override object ReadJson(JsonReader reader, Type objectType, object existingValue, JsonSerializer serializer)
+            {
+                Type enumType = Nullable.GetUnderlyingType(objectType) ?? objectType;
+                bool isFlags = enumType.IsDefined(typeof(FlagsAttribute), false);
+                if (!isFlags && reader.TokenType == JsonToken.String && ((string)reader.Value).IndexOf(',') >= 0)
+                {
+                    throw new JsonSerializationException("Une seule valeur de " + enumType.Name + " attendue, lu « " + reader.Value + " ». Path '" + reader.Path + "'.");
+                }
+
+                object value = base.ReadJson(reader, objectType, existingValue, serializer);
+                if (!isFlags && value != null && !Enum.IsDefined(enumType, value))
+                {
+                    throw new JsonSerializationException("Valeur inconnue de " + enumType.Name + " : " + value + ". Path '" + reader.Path + "'.");
+                }
+
+                return value;
+            }
         }
     }
 }

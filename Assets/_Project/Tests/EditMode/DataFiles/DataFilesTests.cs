@@ -15,7 +15,7 @@ namespace EM.Tests.DataFiles
         [OneTimeSetUp]
         public void LoadOnce() => _catalog = GameDataCatalog.Load(FindRoot());
 
-        private static string FindRoot()
+        internal static string FindRoot()
         {
             try
             {

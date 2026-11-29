@@ -45,7 +45,7 @@ namespace EM.Data
             catalog.Ecosystems = JsonDataLoader.LoadDirectory<EcosystemDefinition>(Path.Combine(data, "world", "ecosystems"));
             foreach (var ecosystem in catalog.Ecosystems)
             {
-                foreach (var error in PyramidNavigator.Validate(ecosystem)) catalog.Errors.Add("écosystème " + ecosystem.Id + " : " + error);
+                foreach (var error in ecosystem.Validate()) catalog.Errors.Add("écosystème " + ecosystem.Id + " : " + error);
             }
 
             catalog.ModeAProfiles = JsonDataLoader.LoadDirectory<ModeAProfile>(Path.Combine(data, "world", "careers"));
@@ -62,6 +62,10 @@ namespace EM.Data
 
             catalog.BuyPolicies = JsonDataLoader.LoadDirectory<BuyPolicy>(Path.Combine(data, "eras", "buy-policies"));
             if (catalog.BuyPolicies.Count == 0) catalog.Errors.Add("aucun profil d'achat d'IGL");
+            foreach (var policy in catalog.BuyPolicies)
+            {
+                foreach (var error in policy.Validate()) catalog.Errors.Add("profil d'achat " + policy.Id + " : " + error);
+            }
 
             catalog.Names = new DisplayNames();
             var packs = JsonDataLoader.LoadDirectory<NamePack>(Path.Combine(ProjectPaths.UserDataDirectory(projectRoot), "packs"));

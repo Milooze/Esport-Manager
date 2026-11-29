@@ -175,7 +175,7 @@ namespace EM.Runner
                 counts[provenance.Status] = count + 1;
             }
 
-            // Ordre de l'énumération (Sourced, Estimated, Unverified, Design), jamais celui du dictionnaire.
+            // Ordre de l'énumération (Unknown, Sourced, Estimated, Unverified, Design), jamais celui du dictionnaire.
             var parts = new List<string>();
             foreach (ProvenanceStatus status in Enum.GetValues(typeof(ProvenanceStatus)))
             {

@@ -10,9 +10,9 @@ Version du schéma : **0** (2026-11-28). Le chargement est strict (`JsonDataLoad
 | Dates | ISO 8601 `AAAA-MM-JJ` ; `validFrom` (inclus) / `validUntil` (exclu ; null = période ouverte) |
 | Argent | dollars US entiers (ADR-017) |
 | Échelles | attributs 1 à 20 ; ratios et probabilités entre 0 et 1 |
-| Énumérations | écrites par leur nom (`"Aggressive"`), jamais par leur numéro |
+| Énumérations | écrites par le nom d'une seule valeur (`"Aggressive"`), jamais par leur numéro ni par une liste de noms : le chargement refuse les deux |
 | Noms | `defaultName` neutre ; nom réel seulement par un `NamePack` de `UserData/packs/` |
-| Provenance | objet `provenance` obligatoire par convention (le chargement ne l'impose pas encore : `Docs/BACKLOG.md`, P0 n°2) : `status` (`Sourced`, `Estimated`, `Unverified`, `Design`), `sources` (chaînes : titre, URL, « consulté le AAAA-MM-JJ »), `notes` (méthode d'estimation, points à vérifier) |
+| Provenance | objet `provenance` obligatoire dans chaque fichier de `Data/` : `status` (`Sourced`, `Estimated`, `Unverified`, `Design`), `sources` (chaînes : titre, URL, « consulté le AAAA-MM-JJ »), `notes` (méthode d'estimation, points à vérifier). Chaque `Validate()` signale un fichier sans `provenance` ou sans `status` (`Unknown`, la valeur par défaut, qui ne s'écrit pas), et `GameDataCatalog.Errors` le rapporte au chargement. Les packs de noms (`NamePack`) n'en portent pas encore (phase 4) |
 
 ## Dossiers et types existants
 

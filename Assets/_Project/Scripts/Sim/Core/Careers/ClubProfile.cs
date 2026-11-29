@@ -52,7 +52,8 @@ namespace EM.Sim.Core.Careers
             if (Expectations == null) errors.Add("attentes de la direction manquantes");
             if (Dna == null) errors.Add("ADN manquant");
             else errors.AddRange(Dna.Validate());
-            if (Reputation < 0 || Reputation > 1) errors.Add("réputation hors de [0, 1]");
+            if (!(Reputation >= 0 && Reputation <= 1)) errors.Add("réputation hors de [0, 1]");
+            errors.AddRange(Provenance.ValidateRequired(Provenance));
             return errors;
         }
     }

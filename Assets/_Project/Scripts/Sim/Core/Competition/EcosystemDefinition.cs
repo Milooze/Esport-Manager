@@ -86,5 +86,40 @@ namespace EM.Sim.Core.Competition
         public Provenance Provenance { get; set; }
 
         public bool IsValidAt(DateTime date) => date >= ValidFrom && (ValidUntil == null || date < ValidUntil.Value);
+
+        /// <summary>Paliers et circuits uniques, références connues, au moins un Major, provenance renseignée.</summary>
+        public List<string> Validate()
+        {
+            var errors = new List<string>();
+            var tierIds = new HashSet<string>();
+            foreach (var tier in Tiers)
+            {
+                if (!tierIds.Add(tier.Id)) errors.Add("palier en double : " + tier.Id);
+            }
+
+            var circuitIds = new HashSet<string>();
+            bool hasMajor = false;
+            foreach (var circuit in Circuits)
+            {
+                if (!circuitIds.Add(circuit.Id)) errors.Add("circuit en double : " + circuit.Id);
+                if (!tierIds.Contains(circuit.TierId)) errors.Add("palier inconnu pour " + circuit.Id + " : " + circuit.TierId);
+                hasMajor |= circuit.IsMajor;
+            }
+
+            if (!hasMajor) errors.Add("aucun circuit Major");
+
+            foreach (var link in Links)
+            {
+                if (!circuitIds.Contains(link.FromCircuitId)) errors.Add("passage depuis un circuit inconnu : " + link.FromCircuitId);
+                if (!circuitIds.Contains(link.ToCircuitId)) errors.Add("passage vers un circuit inconnu : " + link.ToCircuitId);
+                bool needsValue = link.Rule == ProgressionRule.TopFinishers
+                    || link.Rule == ProgressionRule.RankingThreshold
+                    || link.Rule == ProgressionRule.RankingPosition;
+                if (needsValue && link.Value <= 0) errors.Add("valeur manquante pour " + link.FromCircuitId + " → " + link.ToCircuitId);
+            }
+
+            errors.AddRange(Provenance.ValidateRequired(Provenance));
+            return errors;
+        }
     }
 }

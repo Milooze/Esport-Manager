@@ -24,7 +24,7 @@ namespace EM.Tests.Simulation
             var ecosystem = TestWorld.Ecosystem();
             ecosystem.Circuits.RemoveAll(c => c.IsMajor);
             ecosystem.Links.Add(new ProgressionLink { FromCircuitId = "ghost", ToCircuitId = "league", Rule = ProgressionRule.TopFinishers, Value = 0 });
-            var errors = PyramidNavigator.Validate(ecosystem);
+            var errors = ecosystem.Validate();
             Assert.That(errors.Exists(e => e.Contains("Major")), Is.True);
             Assert.That(errors.Exists(e => e.Contains("ghost")), Is.True);
             Assert.That(errors.Exists(e => e.Contains("valeur manquante")), Is.True);
