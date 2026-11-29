@@ -40,13 +40,10 @@ mono_crash.*
 *.suo
 *.user
 
-# Le harnais .NET hors Unity et le runner sont versionnés, pas leurs sorties
-!/Tools/SimHarness/**/*.csproj
-/Tools/SimHarness/**/bin/
-/Tools/SimHarness/**/obj/
-!/Tools/runner/*.csproj
-/Tools/runner/bin/
-/Tools/runner/obj/
+# Les projets .NET de Tools/ (harnais, runner, puis validateurs et ingestion) sont versionnés, pas leurs sorties
+!/Tools/**/*.csproj
+/Tools/**/bin/
+/Tools/**/obj/
 
 # Projet
 /Data/_cache/
@@ -57,3 +54,6 @@ mono_crash.*
 
 # Captures de référence d un jeu commercial : checklist locale, jamais publiées (UI_BENCHMARK, ADR-009)
 /Screen inspiration/
+
+# Guide de mise en place : conversation personnelle, gardée en local (ADR-031)
+/Esport Manager CS — Guide de mise en place.md

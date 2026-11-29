@@ -8,7 +8,7 @@ Mise à jour : 2026-11-29, fin de la phase 3 (assemblies de présentation, scèn
 - **Données d'abord** : aucun paramètre de gameplay dans le code. Tout vient de `Data/`, lu en mode strict (un champ JSON inconnu est une erreur).
 - **Provenance obligatoire** : chaque fichier de données porte `provenance.status` (`Sourced`, `Estimated`, `Unverified`, `Design`). Une valeur `Unverified` ne s'affiche jamais comme un fait.
 - **Explicable** : chaque mécanique peut écrire dans un `DecisionLog` (« pourquoi une eco ? », « pourquoi cette perte de cohésion ? »).
-- **Jeu de base neutre + packs** : identifiants et noms neutres dans `Data/` ; noms réels (circuits, clubs, jeu) par `NamePack` dans `UserData/packs/`, jamais versionné. Exception provisoire : armes et cartes réelles dans `Data/eras/`, en attendant la décision sur l'usage du projet (QUESTIONS.md, Q1).
+- **Jeu de base neutre + packs** : identifiants et noms neutres dans `Data/` ; noms réels (circuits, clubs, jeu) par `NamePack` dans `UserData/packs/`, jamais versionné. Exception provisoire (ADR-012, ADR-031) : identifiants et libellés réels des armes et des cartes dans `Data/eras/`, à neutraliser avant le premier build distribué (`Docs/BACKLOG.md`, P0) ; le dépôt source public n'est pas une publication du jeu.
 - **Toujours compilable** : `dotnet test Tools/SimHarness/EM.Sim.Tests` compile le code avec les contraintes d'Unity 6 (netstandard2.1, C# 9) et lance les tests.
 
 ## Assemblies
@@ -55,7 +55,7 @@ Mécaniques déjà codées :
 - `EcosystemDefinition` : paliers (`TierDefinition`, rang 0 = base), circuits (`CircuitDefinition` : ladder, ligue, coupe, qualification, événement), passages (`ProgressionLink` : `TopFinishers`, `RankingThreshold`, `RankingPosition`, `Invitation`, `OpenRegistration`). Un écosystème par période et par région.
 - Définis aujourd'hui (ADR-013, recherche du 2026-11-28) : `moderne-2023` (RMR, jusqu'au 1er janvier 2025), `moderne-2025-mrq` (Major Regional Qualifiers, jusqu'au 11 juin 2025) et `moderne-2025-vrs` (invitations au Major par le classement régional de Valve, sans qualification). Ladder et coupes ouvertes → ligue Open → Intermédiaire → Main → Advanced → circuit Tier 2-3 à points de classement → Tier 1 → qualifications du Major (avant juin 2025) → Major. Les noms réels (FACEIT, ESEA, ESL Challenger, CCT, RMR) sont dans le pack.
 - `PyramidNavigator` : valide l'écosystème, donne les prochaines étapes et le chemin le plus court vers le Major.
-- À faire : écosystèmes des ères 1999-2022, à tirer de `Research/histoire/` (QUESTIONS.md, Q3).
+- À faire : écosystèmes des ères 1999-2022, à tirer de `Research/histoire/` (ADR-014 ; question de recherche P5).
 
 ## Économie round par round (`EM.Sim.Games.CounterStrike`)
 
@@ -143,3 +143,4 @@ D:\JEUX\CLAUDE\                       racine du dépôt et du projet Unity
 - `EM.DebugTools` est compilé dans tous les builds : son exclusion des builds publiés (`defineConstraints`) se tranche avec le menu F1 (phase 7).
 - `SampleSceneProfile` (bloom, vignette, tonemapping, flou de mouvement du modèle URP) reste le profil de volume de `PC_RPAsset` et `Mobile_RPAsset` : à remplacer ou à renommer en phase 6.
 - Les tests de données retrouvent la racine du projet grâce à `PROMPT_MAITRE.md` : ne pas déplacer ce fichier sans mettre à jour `ProjectPaths.RootMarker`.
+- Un build n'embarque ni `Data/` ni `PROMPT_MAITRE.md` : `ProjectPaths` y lèverait `DirectoryNotFoundException`. Les chemins à deux modes (dépôt en éditeur, `StreamingAssets` dans un build) sont au BACKLOG (P1 n°12).

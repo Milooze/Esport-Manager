@@ -39,4 +39,4 @@ Architecture : `Docs/memory/ARCHITECTURE.md`. Modèle du monde : `Docs/memory/WO
 
 - Chaque mécanique a ses tests EditMode (NUnit) dans `Assets/_Project/Tests/EditMode`, avec des valeurs de test (`TestRules`, `TestWorld`) et non des valeurs historiques non vérifiées.
 - Avant tout commit : `dotnet test Tools/SimHarness/EM.Sim.Tests` vert ; dans Unity, les mêmes tests passent dans le Test Runner (EditMode).
-- Le runner headless (phase 5) simule N années sur plusieurs graines et écrit `Docs/Calibration/<date>.md` (skill `simuler-periode`).
+- Le runner headless (`Tools/runner`, skill `simuler-periode`) écrit `Docs/Calibration/<AAAA-MM-JJ>-<sujet>.md`. Depuis la phase 3, il charge `Data/` et parcourt le calendrier sans simuler de saison ; avec le moteur de saison (phase 5), il simulera N années sur plusieurs graines et évaluera les critères chiffrés du GDD.

@@ -1,7 +1,7 @@
 ---
 name: designer-simulation
 description: Conception et équilibrage des systèmes de simulation (joueurs, équipes, matchs round par round, consignes, IA des clubs, économie, évolution du monde) et calibration par le runner headless. À utiliser pour concevoir une mécanique, régler ses paramètres ou analyser un rapport de calibration.
-tools: Read, Grep, Glob, Write, Edit, Bash, PowerShell
+tools: Read, Grep, Glob, Write, Edit, Bash, PowerShell, Skill
 model: inherit
 ---
 

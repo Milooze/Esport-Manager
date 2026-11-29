@@ -2,6 +2,29 @@
 
 Format : une section par jalon, du plus récent au plus ancien.
 
+## Non publié — revue de la phase 3 (2026-11-29)
+
+### Ajouté
+- Rapport `Docs/QA/2026-11-29-revue-phase-3.md` (45 constats, 31 confirmés) et ADR-030 ; ADR-031 (arbitrages Q18 à Q21).
+- Garde-fou `.claude/hooks/garde-sources.sh` (hook `PreToolUse` sur Bash et PowerShell) : refuse les requêtes réseau en ligne de commande vers `hltv.org` et `liquipedia.net` ; WebFetch refusé aussi sur `www.liquipedia.net`.
+- Questions Q18 à Q21, tranchées le jour même (`QUESTIONS.md`).
+
+### Modifié
+- `CLAUDE.md` : ScriptableObjects réservés à la présentation, runner minimal depuis la phase 3, carte du dépôt (« à venir », `hooks/`), garde-fou cité.
+- Agents `designer-ui` et `designer-simulation` : outil `Skill`. `ingenieur-donnees` renvoie à `data.md` pour Liquipedia. Skill `revue-realisme` : période projetée. Règle `sim.md` : runner et nom du rapport.
+- `.gitignore` : exceptions génériques pour les projets .NET de `Tools/`.
+- `Docs/GDD.md` : cibles à une borne, saison et intersaison définies, critères C3, C13, C14, C16 et C20 précisés, statut de l'écosystème de la v0.1.
+- `Docs/DATA_SCHEMA.md` : borne `validUntil` exclue, `killRewards` et `killRewardOverride`, noms exacts de `MapBook` et des multiplicateurs de débauchage, provenance pas encore imposée.
+- `Docs/BACKLOG.md` : provenance imposée (P0 n°2), `Data/LICENSES.md` (P0 n°3), données dans un build (P1 n°12), `LICENSES.md` des assets (P2 n°2), écosystèmes `Unverified`, sept types du schéma v1.
+- `Docs/TOOLS.md` : chemins personnels retirés, chemins Unity, espace disque daté, contact Liquipedia, règles deny, identité git à trancher. `ARCHITECTURE.md`, `QUESTIONS.md` (Q12) et `STATUS.md` : passages périmés.
+
+### Retiré
+- « Esport Manager CS — Guide de mise en place.md » du suivi git : copie locale gardée, fichier ignoré (ADR-031).
+
+### Vérifié
+- Commit `5be3fbf` de la session « Fin de la phase 3 » : 60 tests verts hors Unity ; runner sur 3 ans et 5 graines, code 0.
+- Hook : refuse curl, Invoke-WebRequest et requests vers les deux sites (code 2) ; laisse passer `git grep` et `dotnet test` (code 0).
+
 ## Non publié — fin de la phase 3 (2026-11-29)
 
 ### Ajouté

@@ -16,7 +16,7 @@ Schéma de référence : `Docs/DATA_SCHEMA.md`. Chargement : `EM.Data` (`GameDat
 - Lecture stricte : un champ inconnu est une erreur (`MissingMemberHandling.Error`). Tout nouveau champ passe d'abord par le type C# et par `Docs/DATA_SCHEMA.md`.
 - Dates au format ISO 8601 (`2026-01-15`) ; une règle ou un écosystème daté porte `validFrom` (et `validUntil` si la période est close).
 - Montants en dollars US entiers (ADR-017). Attributs de joueurs sur l'échelle 1 à 20 (WORLD_MODEL).
-- Identifiants techniques neutres. Aucun nom réel de club, de joueur, de circuit ou de marque dans `Data/` : ils passent par un `NamePack` de `UserData/packs/` (ADR-008, ADR-012). Exception temporaire : identifiants techniques d'armes et de cartes (`ak47`, `de_inferno`), à renommer avant toute publication.
+- Identifiants techniques neutres. Aucun nom réel de club, de joueur, de circuit ou de marque dans `Data/` : ils passent par un `NamePack` de `UserData/packs/` (ADR-008, ADR-012). Exception temporaire : identifiants et libellés réels d'armes et de cartes (`ak47`, `de_inferno`), à neutraliser avant le premier build distribué ; le dépôt source public n'est pas une publication du jeu (ADR-031).
 
 ## Provenance (obligatoire)
 

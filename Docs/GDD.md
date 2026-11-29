@@ -86,7 +86,7 @@ Détail fonctionnel par domaine : UI_BENCHMARK §3 et §5. La v0.1 contient :
 | --- | --- |
 | Ère | CS2 moderne, départ en janvier 2026, 2 à 3 saisons jouables |
 | Règles | CS2 datées (MR12, prolongations MR3, économie et pool de la date) |
-| Écosystème | `moderne-2025-vrs` (invitations au Major par le classement régional, depuis le 2025-06-11) |
+| Écosystème | `moderne-2025-vrs` (invitations au Major par le classement régional, depuis le 2025-06-11) ; `Unverified`, paliers sous le Tier 2 estimés (questions P1 et P2) |
 | Régions | Europe et Amérique du Nord |
 | Monde | environ 40 équipes établies et 250 joueurs (fictifs dans la base, réels par le pack local), paliers inférieurs peuplés d'équipes générées |
 | Modes | A et B ; Histoire (limité à l'état de départ et au calendrier annoncé) et Libre |
@@ -99,13 +99,13 @@ Critère de fin de la v0.1 (phase 8) : une partie complète de deux saisons, au 
 
 ## 9. Critères de calibration (phase 5)
 
-Mesurés par le runner headless (skill `simuler-periode`) sur 5 graines au moins, sur la période de la v0.1 (3 saisons depuis janvier 2026), sans intervention du joueur. Un critère est atteint quand la moyenne des graines est dans la cible et qu'aucune graine n'en sort de plus de 50 % de la largeur de la cible.
+Mesurés par le runner headless (skill `simuler-periode`) sur 5 graines au moins, sur la période de la v0.1 (3 saisons depuis janvier 2026), sans intervention du joueur. Un critère est atteint quand la moyenne des graines est dans la cible et qu'aucune graine n'en sort de plus de 50 % de la largeur de la cible ; pour une cible à une seule borne (C1, C2, C3, C18, C19, C21), chaque graine doit la respecter. Définitions (design) : une saison est une année civile ; l'intersaison est la pause de fin d'année (décembre et janvier) ; les paliers sont ceux de l'écosystème en vigueur.
 
 | # | Domaine | Mesure | Cible | Statut de la cible |
 | --- | --- | --- | --- | --- |
 | C1 | Technique | même graine et mêmes ordres → résultats identiques | 100 % des runs | design |
 | C2 | Technique | durée d'une carte simulée en headless | < 5 ms en moyenne | design (brief) |
-| C3 | Technique | 3 saisons du monde entier, une graine | < 120 s | design |
+| C3 | Technique | 3 saisons du monde de la v0.1 (Europe et Amérique du Nord, tous paliers), une graine | < 120 s | design |
 | C4 | Match | rounds par carte en MR12 (hors prolongations) | moyenne 19 à 23 | à sourcer |
 | C5 | Match | cartes allant en prolongation | 6 à 15 % | à sourcer |
 | C6 | Match | taux de victoire du camp CT par carte du pool | 44 à 58 % pour chaque carte | à sourcer |
@@ -115,14 +115,14 @@ Mesurés par le runner headless (skill `simuler-periode`) sur 5 graines au moins
 | C10 | Hiérarchie | victoires en BO3 d'une équipe classée 10 places ou plus en dessous | 15 à 30 % | à sourcer |
 | C11 | Hiérarchie | renouvellement du top 5 du classement d'une saison à l'autre | 1 à 3 équipes | à sourcer |
 | C12 | Carrières | âge médian des joueurs Tier 1 | 21 à 25 ans | à sourcer |
-| C13 | Carrières | âge médian de fin de carrière au plus haut niveau | 26 à 31 ans | à sourcer |
-| C14 | Économie | écart des salaires médians Tier 1 / Tier 2 / Tier 3 | ordres de grandeur de `Research/` (rapport ≥ 3 entre paliers voisins) | à sourcer |
+| C13 | Carrières | âge médian au dernier match Tier 1 des joueurs absents du Tier 1 toute la saison suivante (évalué à partir de 20 cas) | 26 à 31 ans | à sourcer |
+| C14 | Économie | rapport des salaires mensuels médians (USD, fin de saison) entre paliers voisins : Tier 1, circuit Tier 2-3, palier inférieur | ≥ 3 entre paliers voisins | à sourcer |
 | C15 | Économie | variation annuelle de la masse salariale du Tier 1 | −10 % à +10 % (scénario stagnation) | design |
-| C16 | Structures | organisations pro par région, d'une saison à l'autre | ±15 % au plus ; 1 à 4 créations et disparitions par région | à sourcer |
+| C16 | Structures | organisations pro par région, d'une saison à l'autre | ±15 % au plus ; par région et par saison, de 1 à 4 créations et de 1 à 4 disparitions | à sourcer |
 | C17 | Transferts | équipes Tier 1 qui changent au moins un titulaire par intersaison | 40 à 75 % | à sourcer |
 | C18 | Transferts | intersaisons avec au moins une cascade (A recrute chez B, qui recrute chez C) | 100 % | design |
 | C19 | Transferts | transferts dont la raison est écrite (contrat, ambition, conflit, argent, temps de jeu) | 100 %, et 0 transfert vers un palier inférieur sans raison | design |
-| C20 | Consignes | consignes refusées ou partielles, toutes équipes | 5 à 20 %, croissant avec l'ego et décroissant avec la discipline | design |
+| C20 | Consignes | consignes refusées ou partielles, toutes équipes | 5 à 20 % ; corrélation de rang (Spearman) du taux de refus avec l'ego > 0 et avec la discipline < 0 | design |
 | C21 | Consignes | refus expliqués dans le `DecisionLog` | 100 % | design |
 
 Les cibles « à sourcer » sont remplacées par des valeurs de `Research/` (avec source) avant la première revue de réalisme ; un écart persistant se documente en ADR.

@@ -1,7 +1,7 @@
 ---
 name: designer-ui
 description: Conception et réalisation des écrans en UI Toolkit (UXML, USS, présentateurs C# de EM.UI) selon la direction « Régie ». À utiliser pour maquetter, construire ou corriger un écran, un composant ou le thème.
-tools: Read, Grep, Glob, Write, Edit, Bash, PowerShell
+tools: Read, Grep, Glob, Write, Edit, Bash, PowerShell, Skill
 model: inherit
 ---
 

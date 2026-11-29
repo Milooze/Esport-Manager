@@ -10,7 +10,7 @@ Phase en cours et prochaine action : @Docs/STATUS.md
 - **Cible** : joueurs PC de jeux de gestion sportive et amateurs de CS. Niveau visé : un jeu crédible de studio indé sérieux. Profondeur de simulation d'abord, interface aboutie ensuite, jamais l'inverse.
 - **Périmètre** : solo, hors ligne, sauvegardes locales ; ni monétisation, ni Steamworks, ni services en ligne. Multi-jeux plus tard (`IGameModule`), seul Counter-Strike est implémenté.
 - **v0.1** (ADR-022) : ère moderne CS2, départ en janvier 2026, deux modes de carrière, Europe et Amérique du Nord, environ 40 équipes et 250 joueurs, 2 à 3 saisons. Ensuite, remontée ère par ère jusqu'à 1999.
-- **Cadre légal** (ADR-012) : jeu de base neutre (noms, clubs et cartes fictifs) ; noms et données réels seulement par un pack local dans `UserData/`, jamais versionné.
+- **Cadre légal** (ADR-012) : jeu de base neutre (noms, clubs et cartes fictifs) ; noms et données réels seulement par un pack local dans `UserData/`, jamais versionné ; seule exception provisoire, les armes et cartes réelles de `Data/eras/`, à neutraliser avant le premier build distribué (ADR-031).
 - Brief complet : `PROMPT_MAITRE.md`. Ne pas le déplacer : c'est le repère de racine de `ProjectPaths.RootMarker`.
 
 ## 2. Rôles
@@ -24,6 +24,7 @@ Phase en cours et prochaine action : @Docs/STATUS.md
 ## 3. Autonomie
 
 - **Tu agis seul** sur : code, scènes (via skills et CLI), packages, données, recherche, organisation des fichiers, commits et push sur `origin`.
+- **Dépôt public** (ADR-028, ADR-031) : rien de personnel dans les fichiers versionnés ni dans les commits ; ce dépôt commite avec l'adresse noreply de GitHub (`git config user.email`), à vérifier avant chaque commit.
 - **Tu demandes** : portes des phases 2 et 6 (choix créatifs majeurs), usage de Claude in Chrome, création de compte, toute dépense ou crédit, suppression de travail significatif, push forcé, toute question légale.
 - **Sollicitations minimales** : en dehors de ces cas, l'utilisateur n'est sollicité que pour les connexions de compte, les fenêtres UAC et l'acceptation de conditions. Le reste se tranche et se documente en ADR.
 - Questions groupées en un seul message, chacune avec ta recommandation et une option « choisis ». Arbitrages : `QUESTIONS.md` (racine).
@@ -40,7 +41,7 @@ Phase en cours et prochaine action : @Docs/STATUS.md
 - **Liquipedia** : API seulement, jamais de scraping HTML. Sans `LPDB_API_KEY` : API MediaWiki (ADR-024), 1 requête toutes les 2 s au plus, `action=parse` évité (1 toutes les 30 s au plus), gzip, un client HTTP réutilisé, une seule IP, cache local systématique dans `Data/_cache/` (ignoré par git).
 - **User-Agent** : `EsportManager/0.1 (<contact>)`, contact lu dans la variable `EM_LIQUIPEDIA_CONTACT` que l'utilisateur définit lui-même ; le script refuse de démarrer sans elle (ADR-026). N'écris jamais l'adresse dans un fichier.
 - Attribution CC-BY-SA 3.0 dans `Data/LICENSES.md` et dans les crédits du jeu. Les données réelles vont dans le pack local (`UserData/`).
-- **HLTV** : aucune extraction automatisée, lecture ponctuelle seulement. `WebFetch` est refusé sur `liquipedia.net` et `hltv.org` (`.claude/settings.json`).
+- **HLTV** : aucune extraction automatisée, lecture ponctuelle seulement. `WebFetch` est refusé sur ces deux sites, et un hook refuse les requêtes en ligne de commande vers eux (`.claude/settings.json`, `.claude/hooks/garde-sources.sh`).
 - Toute source : URL et date de consultation dans le fichier de l'entité.
 - Recherche bornée : un sujet à la fois, plafond de requêtes fixé d'avance, fichier écrit au fil de l'eau (ADR-011, ADR-019).
 
@@ -49,7 +50,7 @@ Phase en cours et prochaine action : @Docs/STATUS.md
 - Skills du plugin d'abord ; éditeur piloté par la CLI (`unity status`, `unity command … --caller plugin --skill <skill>`).
 - Packages seulement via le skill `unity:unity-package-management` ; jamais d'édition manuelle de `Packages/manifest.json`. Pas d'Asset Store.
 - Jamais d'édition manuelle du YAML des scènes, prefabs ou assets : on passe par l'éditeur ouvert.
-- Interface en UI Toolkit (UXML/USS), jamais `OnGUI`. Valeurs de gameplay en JSON (`Data/`) ou ScriptableObjects.
+- Interface en UI Toolkit (UXML/USS), jamais `OnGUI`. Valeurs de gameplay en JSON dans `Data/` ; ScriptableObjects seulement pour la présentation (interface, audio), jamais pour la simulation.
 - Assembly Definitions et espaces de noms `EM.<Module>` ; sérialisation texte, fichiers meta visibles, espace colorimétrique linéaire.
 
 ## 7. Règles de simulation (détail : `.claude/rules/sim.md`)
@@ -66,7 +67,7 @@ Plan court → une fonctionnalité à la fois → implémentation → vérificat
 Vérifications :
 - Hors Unity : `dotnet test Tools/SimHarness/EM.Sim.Tests` (compile avec les contraintes d'Unity et lance les tests NUnit).
 - Dans Unity : tests EditMode par la CLI (`unity test D:\JEUX\CLAUDE --mode EditMode`, éditeur fermé) ou depuis l'éditeur ouvert ; console sans erreur ; capture d'écran relue pour tout changement visible.
-- Runner headless (phase 5) : skill `simuler-periode`.
+- Runner headless (`Tools/runner`, skill `simuler-periode`) : données et calendrier depuis la phase 3 ; critères de calibration avec le moteur de saison (phase 5).
 
 ## 9. Assets
 
@@ -106,11 +107,11 @@ Quand deux règles se contredisent, la plus stricte s'applique.
 
 ```
 CLAUDE.md · PROMPT_MAITRE.md · QUESTIONS.md
-.claude/       settings.json · agents/ · skills/ · rules/
-Docs/          STATUS · GDD · BACKLOG · JOURNAL · CHANGELOG · TOOLS · DATA_SCHEMA · memory/ · Calibration/ · QA/ · Screenshots/
+.claude/       settings.json · agents/ · skills/ · rules/ · hooks/
+Docs/          STATUS · GDD · BACKLOG · JOURNAL · CHANGELOG · TOOLS · DATA_SCHEMA · memory/ · Calibration/ · QA/ · Screenshots/ (à venir)
 Research/      recherche sourcée (genre/, histoire/, economie/, ecosysteme/, questions-ouvertes.md)
-Data/          données neutres du jeu de base (eras/, world/, teams/, …) · LICENSES.md · _cache/ (ignoré)
-Tools/         SimHarness/ (tests hors Unity) · ingestion/ · validators/ · runner/
+Data/          données neutres du jeu de base (eras/, world/, teams/, …) · LICENSES.md (à venir, avec la première donnée tirée de Liquipedia) · _cache/ (ignoré)
+Tools/         SimHarness/ (tests hors Unity) · runner/ (runner headless) · ingestion/ et validators/ (à venir, phase 4)
 UserData/      packs réels de l'utilisateur (ignoré par git)
 Assets/_Project/  Scripts/ (Sim/Core, Sim/Games/CounterStrike, Data, Game, UI, DebugTools, Editor) · UI/ · Scenes/ · Tests/EditMode/ · Art/ · Audio/ · Data/ · Settings/ · ThirdParty/
 ```

@@ -7,12 +7,12 @@ Version du schéma : **0** (2026-11-28). Le chargement est strict (`JsonDataLoad
 | Règle | Détail |
 | --- | --- |
 | Fichiers | un JSON par entité, UTF-8, nom = `id` (kebab-case ASCII) |
-| Dates | ISO 8601 `AAAA-MM-JJ` ; `validFrom` / `validUntil` (null = période ouverte) |
+| Dates | ISO 8601 `AAAA-MM-JJ` ; `validFrom` (inclus) / `validUntil` (exclu ; null = période ouverte) |
 | Argent | dollars US entiers (ADR-017) |
 | Échelles | attributs 1 à 20 ; ratios et probabilités entre 0 et 1 |
 | Énumérations | écrites par leur nom (`"Aggressive"`), jamais par leur numéro |
 | Noms | `defaultName` neutre ; nom réel seulement par un `NamePack` de `UserData/packs/` |
-| Provenance | objet `provenance` obligatoire : `status` (`Sourced`, `Estimated`, `Unverified`, `Design`), `sources` (chaînes : titre, URL, « consulté le AAAA-MM-JJ »), `notes` (méthode d'estimation, points à vérifier) |
+| Provenance | objet `provenance` obligatoire par convention (le chargement ne l'impose pas encore : `Docs/BACKLOG.md`, P0 n°2) : `status` (`Sourced`, `Estimated`, `Unverified`, `Design`), `sources` (chaînes : titre, URL, « consulté le AAAA-MM-JJ »), `notes` (méthode d'estimation, points à vérifier) |
 
 ## Dossiers et types existants
 
@@ -28,10 +28,10 @@ Version du schéma : **0** (2026-11-28). Le chargement est strict (`JsonDataLoad
 ### `CsRuleset` (`EM.Sim.Games.CounterStrike.Rules`)
 
 - `id`, `label`, `gameVersion` (`Cs1x`, `Cs16`, `CsSource`, `CsGo`, `Cs2`), `validFrom`, `provenance`.
-- `economy` (`EconomyRules`) : `startMoney`, `maxMoney`, `lossBonusLadder` (paliers), `lossBonusAfterWin` (`Reset`, `DecrementOne`), `startingLossCount`, `lossCountCapAfterPayout` (absent avant le 2019-05-14), `winRewards` (par condition : `Elimination`, `BombDetonated`, `BombDefused`, `TimeExpired`), `plantBonusOnLoss`, `planterReward`, `defuserReward`, `noLossBonusForTSurvivorsOnTimeExpiry`, `killRewards` (par catégorie ou par arme), `overtimeStartMoney`.
+- `economy` (`EconomyRules`) : `startMoney`, `maxMoney`, `lossBonusLadder` (paliers), `lossBonusAfterWin` (`Reset`, `DecrementOne`), `startingLossCount`, `lossCountCapAfterPayout` (absent avant le 2019-05-14), `winRewards` (par condition : `Elimination`, `BombDetonated`, `BombDefused`, `TimeExpired`), `plantBonusOnLoss`, `planterReward`, `defuserReward`, `noLossBonusForTSurvivorsOnTimeExpiry`, `killRewards` (par catégorie d'arme : `category`, `amount`), `overtimeStartMoney`.
 - `matchFormat` (`MatchFormatRules`) : `roundsPerHalf` (15 ou 12), `overtimeEnabled`, `overtimeRoundsPerHalf`, `switchSidesAtOvertimeStart`.
 - `utility` (`UtilityMechanics`) : `molotovAvailable`, `volumetricSmokes`, `heClearsSmoke`.
-- `items` (`ItemDefinition`) : `id`, `category` (`Pistol`, `Smg`, `Shotgun`, `Rifle`, `SniperRifle`, `MachineGun`, `Knife`, `Grenade`, `Taser`, `Armor`, `DefuseKit`…), `price`, `magazineSize`, `buyableBy`.
+- `items` (`ItemDefinition`) : `id`, `category` (`Pistol`, `Smg`, `Shotgun`, `Rifle`, `SniperRifle`, `MachineGun`, `Knife`, `Grenade`, `Taser`, `Armor`, `DefuseKit`…), `price`, `killRewardOverride` (prime propre à l'arme ; null = celle de sa catégorie), `magazineSize`, `buyableBy`.
 - `buyKits` (`BuyKit`) : `type` (`Pistol`, `Eco`, `HalfBuy`, `ForceBuy`, `HeroBuy`, `FullBuy`), `side` (`Terrorists`, `CounterTerrorists`), `itemIds`.
 - `mapPool` : identifiants de cartes.
 - Choix à la date d'un match : `RulesetTimeline.GetAt(date)`. Un patch = un nouveau fichier `<jeu>-<AAAA-MM-JJ>.json`.
@@ -50,12 +50,12 @@ Version du schéma : **0** (2026-11-28). Le chargement est strict (`JsonDataLoad
 
 ### `ModeAProfile` (`EM.Sim.Core.Careers`)
 
-`id`, `startingCash`, `monthlyUpkeep`, `entryCircuitId`, `rosterSize`, `rosterSkillMin`, `rosterSkillMax`, `flawChances` (`flaw` : `TiltProne`, `InconsistentAim`, `Undisciplined`, `EgoClashes` ; `chance`), `occupations` (`occupation` : `FullTimePlayer`, `Student`, `PartTimeJob`, `FullTimeJob` ; `share`), `availability.weeklyScrimHours`, `poaching` (`baseMonthlyChance`, multiplicateurs par statut de contrat, `visibilityWeight`, `maxMonthlyChance`), `provenance`.
+`id`, `startingCash`, `monthlyUpkeep`, `entryCircuitId`, `rosterSize`, `rosterSkillMin`, `rosterSkillMax`, `flawChances` (`flaw` : `TiltProne`, `InconsistentAim`, `Undisciplined`, `EgoClashes` ; `chance`), `occupations` (`occupation` : `FullTimePlayer`, `Student`, `PartTimeJob`, `FullTimeJob` ; `share`), `availability.weeklyScrimHours`, `poaching` (`baseMonthlyChance`, `noContractMultiplier`, `amateurContractMultiplier`, `semiProContractMultiplier`, `proContractMultiplier`, `visibilityWeight`, `maxMonthlyChance`), `provenance`.
 
 ### `ClubProfile`
 
 - `id`, `defaultName`, `regionId`, `activeFromYear`, `activeUntilYear`, `startingCash`, `monthlyUpkeep`, `transferBudget`, `sponsorIds`, `hasGamingHouse`, `reputation` (0 à 1), `fanBase`, `currentCircuitId`, `provenance`.
-- `dna` (`TeamDna`) : `playstyle` (`Structured`, `Aggressive`, `Hybrid`, `Reactive`), `iglAuthority` (`Dictatorial`, `Collaborative`, `Contested`), `hierarchy` (`IglCentric`, `StarCentric`, `Flat`), `systemRigidity`, `cohesion`, `morale`, `egoTension` (0 à 1), `inCrisis`, `mapBooks` (`MapBook` : carte et maturité).
+- `dna` (`TeamDna`) : `playstyle` (`Structured`, `Aggressive`, `Hybrid`, `Reactive`), `iglAuthority` (`Dictatorial`, `Collaborative`, `Contested`), `hierarchy` (`IglCentric`, `StarCentric`, `Flat`), `systemRigidity`, `cohesion`, `morale`, `egoTension` (0 à 1), `inCrisis`, `mapBooks` (`MapBook` : `mapId`, `maturity`).
 - `expectations` (`BoardExpectations`) : `minimumTierRank`, `patience`, `fanPressure`.
 - Un club réel (pack) suit l'ADR-016 : ADN documenté par des sources datées, sinon `Estimated` avec sa méthode.
 

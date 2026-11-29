@@ -42,3 +42,6 @@
 *.ttf          filter=lfs diff=lfs merge=lfs -text
 *.otf          filter=lfs diff=lfs merge=lfs -text
 *.mp4          filter=lfs diff=lfs merge=lfs -text
+
+# Scripts shell (hooks de Claude Code) : toujours en LF, sinon bash échoue sous Windows
+*.sh text eol=lf

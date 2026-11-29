@@ -2,6 +2,7 @@
   "permissions": {
     "deny": [
       "WebFetch(domain:liquipedia.net)",
+      "WebFetch(domain:www.liquipedia.net)",
       "WebFetch(domain:hltv.org)",
       "WebFetch(domain:www.hltv.org)"
     ]
@@ -14,6 +15,17 @@
           {
             "type": "command",
             "command": "cat \"$CLAUDE_PROJECT_DIR/Docs/STATUS.md\""
+          }
+        ]
+      }
+    ],
+    "PreToolUse": [
+      {
+        "matcher": "Bash|PowerShell",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash \"$CLAUDE_PROJECT_DIR/.claude/hooks/garde-sources.sh\""
           }
         ]
       }

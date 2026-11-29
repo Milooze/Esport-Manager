@@ -1,15 +1,15 @@
 # TOOLS.md — Outils et capacités (phase 0)
 
-Dernière vérification : 2026-11-27, session Claude Code (app desktop, onglet Code, mode auto), dossier `D:\JEUX\CLAUDE`.
+Dernière vérification : 2026-11-29 (chaque ligne porte sa date), session Claude Code (app desktop, onglet Code, mode auto), dossier `D:\JEUX\CLAUDE`.
 
 ## État des outils
 
 | Outil | État | Détail | Vérifié par |
 | --- | --- | --- | --- |
-| Claude Code | OK | 2.1.332, CLI dans `C:\Users\ALKAO\.local\bin\claude.exe` | `claude --version` |
-| Git | OK | 2.56.1.windows.1 (`D:\Claude\Miloozerie\Git`) ; helper d'identifiants : Git Credential Manager | `git --version`, `unity doctor` |
-| Git LFS | OK | 3.8.1 ; `git lfs install` fait, filtres dans `C:\Users\ALKAO\.gitconfig` | `git lfs version`, `git config --global --show-origin` |
-| Identité git | OK | `Milooze`, configurée le 2026-11-28 pour tous les dépôts de la machine | `git config --global` |
+| Claude Code | OK | 2.1.332, CLI dans `%USERPROFILE%\.local\bin\claude.exe` | `claude --version` |
+| Git | OK | 2.56.1.windows.1 ; helper d'identifiants : Git Credential Manager | `git --version`, `unity doctor` |
+| Git LFS | OK | 3.8.1 ; `git lfs install` fait, filtres dans `%USERPROFILE%\.gitconfig` | `git lfs version`, `git config --global --show-origin` |
+| Identité git | OK | nom `Milooze` (global, 2026-11-28) ; pour ce dépôt, adresse noreply de GitHub depuis le 2026-11-29 (`git config user.email`, ADR-031) ; les trois premiers commits publiés portent encore l'adresse personnelle | `git config user.email` |
 | Node.js | OK | 26.13.1 LTS (winget) ; npm et npx 11.20.0 | `node -v`, `npx -v` dans un onglet Terminal |
 | Python | OK | 3.12.10, lanceur `py`, pip 26.2.1 | `python --version`, `py -0p` |
 | Unity CLI | OK | 1.1.0 (MSIX, winget) ; compte Unity connecté ; tous les contrôles de `unity doctor` passent | `unity --version`, `unity auth status`, `unity doctor` |
@@ -25,9 +25,9 @@ Dernière vérification : 2026-11-27, session Claude Code (app desktop, onglet C
 ## Système
 
 - Windows 11 Pro 10.0.26300 ; chemins longs activés (`unity doctor`).
-- Espace disque : **C: 8,9 Go libres** sur 124,8 Go ; D: 1 666 Go libres ; E: 137,7 Go libres.
-- Chemins Unity actuels (`unity env`) : éditeurs dans `C:\Program Files\Unity\Hub\Editor`, cache de téléchargement dans `C:\Users\ALKAO\AppData\Roaming\UnityHub\downloads`, configuration dans `C:\Users\ALKAO\AppData\Roaming\UnityHub\user-settings.json`.
-- Dossier du projet : `D:\JEUX\CLAUDE` (le guide proposait `C:\Dev\EsportManager` ; D: convient mieux vu l'espace libre sur C:). Chemin court, sans espace ni accent.
+- Espace disque : **C: 4,3 Go libres** sur 124,8 Go le 2026-11-29 (8,9 Go le 2026-11-27) ; D: 1 666 Go et E: 137,7 Go libres le 2026-11-27.
+- Chemins Unity : éditeurs dans `D:\Unity\Editors` (`unity install-path`, 2026-11-28) ; cache de téléchargement dans `%APPDATA%\UnityHub\downloads` ; configuration dans `%APPDATA%\UnityHub\user-settings.json`.
+- Dossier du projet : `D:\JEUX\CLAUDE` (le guide de mise en place, local et non versionné, proposait `C:\Dev\EsportManager` ; D: convient mieux vu l'espace libre sur C:). Chemin court, sans espace ni accent.
 - Stratégie d'exécution PowerShell : RemoteSigned (portée CurrentUser) depuis le 2026-11-27.
 
 ## Plugin Unity : skills disponibles
@@ -36,7 +36,7 @@ Source : fiche de l'annuaire Anthropic (version 0.1.9-beta, dépôt amont `githu
 
 - Utiles au projet : `new-unity-project`, `unity-cli`, `unity-package-management`, `ui-uitk`, `ui`, `localization`, `audio-setup-mixers`, `optimize-text-mesh-pro`, `urp-postprocessing`, `generate-editor-search-query`.
 - Autres : `2d-pixel-perfect`, `asset-transformer-toolkit`, `build-gtk`, `build-live-game`, `craft-game-floors`, `create-2d-physics`, `create-tile-palette-or-rule-tiles`, `implement-in-app-purchases`, `initialize-ai-navigation`, `levelplay-unity-integration`, `manage-sprite-atlas`, `migrate-birp-to-urp`, `optimize-audio`, `optimize-web`, `physics-3d-collision`, `setup-multiplayer-services`, `setup-vivox-voice-chat`, `shader-graph-create-custom-node`, `sprite-editor`, `sprite-segment-3x3grid`, `ui-imgui`, `ui-ugui`, `validate-urp-render-graph-renderer-feature`.
-- Les skills qui pilotent l'éditeur demandent la Unity CLI, le package Pipeline dans le projet (`unity pipeline install`) et l'éditeur ouvert ; `unity status` confirme le lien (guide de mise en place).
+- Les skills qui pilotent l'éditeur demandent la Unity CLI, le package Pipeline dans le projet (`unity pipeline install`) et l'éditeur ouvert ; `unity status` confirme le lien (guide de mise en place, local et non versionné).
 - Solution de repli sans plugin : `unity skill install claude-code` installe les skills de la Unity CLI (dont `unity-cli` et `new-unity-project`) dans `~/.claude/skills/`. Elle modifie aussi la configuration de Claude : à faire par l'utilisateur ou avec son accord.
 - Le plugin n'est chargé qu'au démarrage d'une session : relancer Claude Code après l'installation.
 
@@ -57,9 +57,9 @@ Source : fiche de l'annuaire Anthropic (version 0.1.9-beta, dépôt amont `githu
 
 ## Données
 
-- Liquipedia : pas de clé LiquipediaDB. L'API MediaWiki reste possible (1 requête toutes les 2 s, `action=parse` 1 toutes les 30 s) mais exige un User-Agent qui identifie le projet avec un contact : contact à fournir par l'utilisateur.
+- Liquipedia : pas de clé LiquipediaDB. L'API MediaWiki reste possible (1 requête toutes les 2 s, `action=parse` 1 toutes les 30 s) mais exige un User-Agent qui identifie le projet avec un contact : variable `EM_LIQUIPEDIA_CONTACT`, définie par l'utilisateur (ADR-026).
 - HLTV : aucune extraction automatisée, lecture ponctuelle seulement.
-- `.claude/settings.json` refuse WebFetch sur `liquipedia.net`, `hltv.org` et `www.hltv.org`. Ces règles ne sont chargées qu'à partir de la prochaine session ; d'ici là elles sont respectées par consigne, y compris par les sous-agents.
+- `.claude/settings.json` refuse WebFetch sur `liquipedia.net`, `www.liquipedia.net`, `hltv.org` et `www.hltv.org` ; le hook `.claude/hooks/garde-sources.sh` refuse les requêtes en ligne de commande (curl, Invoke-WebRequest…) vers ces deux sites (2026-11-29).
 
 ## Particularités de l'environnement
 
@@ -70,7 +70,7 @@ Source : fiche de l'annuaire Anthropic (version 0.1.9-beta, dépôt amont `githu
 
 ## Vrais blocages
 
-Avant la phase 3 :
+Blocages levés, et contraintes qui restent :
 
 1. ~~Espace sur C:~~ : éditeurs installés sur D: (`unity install-path --set D:\Unity\Editors`, 2026-11-28). Le cache de téléchargement reste sur C: (`AppData\Roaming\UnityHub\downloads`, environ 6 Go libres) : le vider après une installation (`unity cache`).
 2. ~~Identité git~~ : configurée le 2026-11-28.

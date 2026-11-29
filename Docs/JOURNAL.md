@@ -25,3 +25,12 @@ Horodaté, honnête : ce qui ne marche pas y est écrit. Le plus récent en bas.
   - Runner `Tools/runner` : la première compilation a échoué, car un commentaire XML du `.csproj` contenait `--` ; corrigé. Rapport `Docs/Calibration/2026-11-29-runner.md` produit par la commande du skill : 22 règles, 3 écosystèmes, aucune saison simulée. Les accents s'affichent mal quand la sortie passe par Git Bash, correctement dans PowerShell.
   - En relisant `ARCHITECTURE.md`, deux informations périmées corrigées : 22 règles datées (et non 21) et le plafond du compteur de défaites, déjà codé par ADR-025.
   - Vérifications : 60 tests verts hors Unity et 60 tests EditMode verts dans l'éditeur ; chaque fichier de `Assets/` a son `.meta`. Fenêtre de 5 h à 47 % avant la mise à jour des documents.
+- Revue de la phase 3, faite par la session principale de la phase 3 après « Continuer ici » : la carte « Fin de la phase 3 » avait déjà démarré sa session, qui traitait les points P0 1 à 3 dans le même dossier. Pour ne pas mettre deux sessions sur les mêmes fichiers, celle-ci a fait la revue.
+  - Workflow de quatre agents en lecture seule (trois critiques QA, un sceptique), sans dotnet ni Unity : 45 constats, 31 confirmés, 8 doublons, 6 réfutés (`Docs/QA/2026-11-29-revue-phase-3.md`, ADR-030).
+  - Le hook SessionStart « compact » a fonctionné en réel : la compaction de cette nuit a réinjecté `STATUS.md`.
+  - Constat le plus grave : les commits publiés portent l'adresse e-mail personnelle de l'utilisateur (Q18). Autres questions : noms réels publiés (Q19), guide de mise en place publié (Q20), licence du dépôt (Q21).
+  - L'autre session avait déjà corrigé le `.gitignore` qui aurait ignoré le projet du runner ; exceptions rendues génériques pour tout `Tools/`.
+  - Vérifié après son commit `5be3fbf` : 60 tests verts hors Unity, runner sur 3 ans et 5 graines (code 0).
+  - Coût : la fenêtre de 5 h est passée de 5 % à 59 % pendant la revue et le travail de l'autre session. Les réglages Unity (packages, Player Settings, télémétrie) et la provenance imposée au chargement sont reportés à une session neuve, moins coûteuse.
+  - C: n'a plus que 4,3 Go libres (8,9 Go le 2026-11-27).
+  - Arbitrages de l'utilisateur (ADR-031) : adresse noreply pour la suite, sans réécriture de l'historique ; le dépôt public n'est pas une publication du jeu ; guide de mise en place retiré du dépôt ; tous droits réservés. Identifiant public lu sur l'API GitHub avec son accord.
