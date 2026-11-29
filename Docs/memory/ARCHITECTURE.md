@@ -1,6 +1,6 @@
 # Architecture — Esport Manager
 
-Mise à jour : 2026-11-27, après la directive « game design et direction artistique ». Décisions argumentées : [DECISIONS.md](DECISIONS.md). Interface : [UI_BENCHMARK.md](UI_BENCHMARK.md). Arbitrages en attente : [QUESTIONS.md](../../QUESTIONS.md).
+Mise à jour : 2026-11-29, fin de la phase 3 (assemblies de présentation, scènes, runner headless ; ADR-029). Décisions argumentées : [DECISIONS.md](DECISIONS.md). Interface : [UI_BENCHMARK.md](UI_BENCHMARK.md). Arbitrages en attente : [QUESTIONS.md](../../QUESTIONS.md).
 
 ## Principes
 
@@ -18,12 +18,17 @@ Mise à jour : 2026-11-27, après la directive « game design et direction artis
 | `EM.Sim.Core` | `Assets/_Project/Scripts/Sim/Core` | rien (`noEngineReferences`) | RNG, journal de décisions, provenance, packs de noms, carrières (deux modes), pyramide compétitive, structures, joueurs (occupation, disponibilité, débauchage), ADN d'équipe et intégration des recrues |
 | `EM.Sim.Games.CounterStrike` | `Assets/_Project/Scripts/Sim/Games/CounterStrike` | `EM.Sim.Core` | règles datées par version, économie round par round, décisions d'achat, format des matchs |
 | `EM.Data` | `Assets/_Project/Scripts/Data` | Core, CounterStrike, Newtonsoft.Json | chargement strict et validation de `Data/` et des packs de `UserData/` |
-| `EM.Game` | à créer (phase 3) | | démarrage, sauvegarde, services Unity |
-| `EM.UI` | à créer | | écrans UI Toolkit |
-| `EM.Tests.EditMode` | `Assets/_Project/Tests/EditMode` | les trois premières + NUnit | 58 tests, exécutés aussi hors Unity |
+| `EM.Game` | `Assets/_Project/Scripts/Game` | Core, CounterStrike, Data | démarrage, sauvegarde, services Unity (phase 7) ; vide aujourd'hui |
+| `EM.UI` | `Assets/_Project/Scripts/UI` | Game, Core, CounterStrike | présentateurs des écrans UI Toolkit (phases 6 et 7) ; vide aujourd'hui |
+| `EM.DebugTools` | `Assets/_Project/Scripts/DebugTools` | Game, UI, Core, CounterStrike | menu F1 (phase 7) ; vide aujourd'hui |
+| `EM.Editor` | `Assets/_Project/Scripts/Editor` | toutes les assemblies du jeu ; plateforme Editor seulement | outils de l'éditeur ; vide aujourd'hui |
+| `EM.Tests.EditMode` | `Assets/_Project/Tests/EditMode` | Core, CounterStrike, Data + NUnit | 60 tests, exécutés aussi hors Unity |
 | Harnais | `Tools/SimHarness` | | `EM.Sim` (netstandard2.1, C# 9) compile Sim et Data ; `EM.Sim.Tests` (net10.0) lance les tests |
+| Runner | `Tools/runner` | `EM.Sim` (harnais) | `EM.Runner` (net10.0) : rapport de calibration dans `Docs/Calibration/` (skill `simuler-periode`) |
 
-Espaces de noms : `EM.Sim.Core.*`, `EM.Sim.Games.CounterStrike.*`, `EM.Data.*`, `EM.Tests.*`.
+Le « noyau » désigne `EM.Sim.Core` et `EM.Sim.Games.CounterStrike`. Les dépendances vont toujours vers lui : le noyau et `EM.Data` ne référencent jamais `EM.Game`, `EM.UI`, `EM.DebugTools` ni `EM.Editor`, et `EM.UI` passe par `EM.Game` (instantanés et commandes) au lieu de lire `EM.Data`. Les quatre assemblies vides contiennent chacune un fichier repère `internal`, car Unity ne compile pas une Assembly Definition sans script.
+
+Espaces de noms : `EM.Sim.Core.*`, `EM.Sim.Games.CounterStrike.*`, `EM.Data.*`, `EM.Game.*`, `EM.UI.*`, `EM.DebugTools.*`, `EM.Editor.*`, `EM.Tests.*`, `EM.Runner`. Dans `EM.Editor`, le nom `Editor` désigne l'espace de noms : écrire `UnityEditor.Editor` en entier pour un inspecteur.
 
 ## Deux modes de carrière (`EM.Sim.Core.Careers`)
 
@@ -76,22 +81,47 @@ MatchEconomy (un match)
       → changement de camp et argent remis à zéro (argent de départ, puis argent de prolongation)
 ```
 
-- Règles datées (21, un fichier par date) : `cs-1999-beta`, `cs16-2003`, `csgo-2012`, onze patchs de CS:GO (`csgo-2013-01-23` à `csgo-2022-11-18` : prime de l'AWP, M4A1-S, CZ75-Auto, défaite comptée en début de mi-temps, décrément du bonus, AWP à 5 balles, rotations du pool), `cs2-2023` et six patchs de CS2 (`cs2-2024-04-25` à `cs2-2026-07-08`). Toutes `Unverified`, car la provenance est par fichier et chaque fichier hérite de valeurs non vérifiées ; les notes de chacune disent ce qui est sourcé. Synthèse : `Research/economie/patchs-et-economie.md`.
-- Limite connue : depuis le 14 mai 2019, Valve plafonne le compteur de défaites à 4 après versement ; `LossBonusTracker` le plafonne à la longueur du barème (5). Une équipe au maximum qui gagne touche donc 3 400 $ au lieu de 2 900 $ à sa défaite suivante. Correction de code à faire avant la phase 5.
+- Règles datées (22, un fichier par date) : `cs-1999-beta`, `cs16-2003`, `csgo-2012`, douze patchs de CS:GO (`csgo-2013-01-23` à `csgo-2022-11-18` : prime de l'AWP, M4A1-S, CZ75-Auto, défaite comptée en début de mi-temps, décrément du bonus, plafond du compteur de défaites, AWP à 5 balles, rotations du pool), `cs2-2023` et six patchs de CS2 (`cs2-2024-04-25` à `cs2-2026-07-08`). Toutes `Unverified`, car la provenance est par fichier et chaque fichier hérite de valeurs non vérifiées ; les notes de chacune disent ce qui est sourcé. Synthèse : `Research/economie/patchs-et-economie.md`.
+- Plafond du compteur de défaites après versement (4 depuis le 14 mai 2019) : `EconomyRules.LossCountCapAfterPayout`, appliqué par `LossBonusTracker` (ADR-025). Non reproduits : le compteur sans plafond du 13 mars au 14 mai 2019 et le bonus de la 1.6 commun aux deux camps (`Docs/BACKLOG.md`, P3).
 - `BuyPolicy` (`Data/eras/buy-policies`) : profil d'achat d'un IGL. Les consignes du manager pourront le remplacer round par round (phase 5).
 
-## Interface (`EM.UI`, à venir)
+## Interface (`EM.UI`)
 
-UI Toolkit, thème sombre de haute précision, esprit broadcast, animations sobres et fluides. La checklist fonctionnelle et la direction visuelle sont dans [UI_BENCHMARK.md](UI_BENCHMARK.md). L'interface lit l'état de la simulation et n'en contient aucune règle.
+UI Toolkit, thème sombre de haute précision, esprit broadcast, animations sobres et fluides. La checklist fonctionnelle et la direction visuelle sont dans [UI_BENCHMARK.md](UI_BENCHMARK.md). L'interface lit l'état de la simulation et n'en contient aucune règle. L'assembly existe, vide ; les gabarits vont dans `Assets/_Project/UI/UXML`, les feuilles de style dans `UI/USS`, les thèmes et variables `--em-*` dans `UI/Themes`.
+
+## Scènes
+
+`Assets/_Project/Scenes/` : `Boot`, `MainMenu`, `Game`, dans cet ordre dans les paramètres de build. Elles sont vides (ni caméra ni lumière) : l'amorce (chargement de `Data/`, passage au menu), les `UIDocument` et leurs `PanelSettings` arrivent avec la coque de la phase 7.
+
+## Runner headless (`Tools/runner`)
+
+```
+dotnet run --project Tools/runner -- --from 2026-01-05 --years 3 --seeds 1-5 --name <sujet>
+  RunnerOptions.Parse   options obligatoires --from, --years, --seeds ; --out, --name, --date ; codes de sortie 0, 1, 2
+  GameDataCatalog.Load  Data/ (et les packs de noms de UserData/) ; erreurs de validation listées
+  CalendarSurvey.Run    jour par jour : règles datées et écosystème en vigueur par région
+  CalibrationReport     Docs/Calibration/<AAAA-MM-JJ>-<sujet>.md : exécution, paramètres, graines (empreinte du générateur),
+                        contenu chargé et provenance, calendrier ; « aucune saison simulée » jusqu'au moteur de la phase 5
+```
+
+L'horloge du système ne sert qu'aux métadonnées du rapport (date, durée) et n'entre jamais dans la simulation.
 
 ## Arborescence actuelle
 
 ```
-D:\JEUX\CLAUDE\                       racine du dépôt ; le projet Unity y sera créé en phase 3
+D:\JEUX\CLAUDE\                       racine du dépôt et du projet Unity
 ├─ Assets/_Project/
 │  ├─ Scripts/Sim/Core/                  EM.Sim.Core
 │  ├─ Scripts/Sim/Games/CounterStrike/   EM.Sim.Games.CounterStrike
 │  ├─ Scripts/Data/                      EM.Data
+│  ├─ Scripts/Game/                      EM.Game
+│  ├─ Scripts/UI/                        EM.UI
+│  ├─ Scripts/DebugTools/                EM.DebugTools
+│  ├─ Scripts/Editor/                    EM.Editor (Editor seulement)
+│  ├─ UI/                                UXML/, USS/, Themes/
+│  ├─ Art/ · Audio/ · Data/ · ThirdParty/  assets du jeu de base (README dans chaque dossier)
+│  ├─ Scenes/                            Boot, MainMenu, Game
+│  ├─ Settings/                          réglages URP
 │  └─ Tests/EditMode/                    EM.Tests.EditMode
 ├─ Data/
 │  ├─ eras/rulesets/                     règles datées par version
@@ -101,12 +131,15 @@ D:\JEUX\CLAUDE\                       racine du dépôt ; le projet Unity y sera
 │  └─ teams/archetypes/                  clubs fictifs du mode B
 ├─ UserData/packs/                       packs locaux (noms réels), non versionné
 ├─ Tools/SimHarness/                     compilation et tests hors Unity
-├─ Docs/                                 TOOLS.md, STATUS.md, memory/ (ARCHITECTURE, DECISIONS, UI_BENCHMARK)
+├─ Tools/runner/                         runner headless de calibration (EM.Runner)
+├─ Docs/                                 TOOLS.md, STATUS.md, Calibration/, memory/ (ARCHITECTURE, DECISIONS, UI_BENCHMARK)
 ├─ Research/                             recherche sourcée (phase 1, en partie)
 └─ QUESTIONS.md                          arbitrages demandés à l'utilisateur
 ```
 
 ## Points d'attention
 
-- Phase 3 (2026-11-28, ADR-027) : projet Unity 6.3 LTS créé à la racine (URP, sans service en ligne), Newtonsoft 3.2.2 ajouté, réglages URP et scène d'exemple sous `Assets/_Project/` ; les quatre assemblies compilent dans Unity et les 60 tests y passent. Restent `EM.Game`, `EM.UI`, `EM.DebugTools`, `EM.Editor` et les scènes du jeu (`Docs/BACKLOG.md`, P0).
+- Phase 3 terminée (ADR-027, ADR-029) : projet Unity 6.3 LTS à la racine (URP, sans service en ligne), huit assemblies qui compilent, scènes `Boot`, `MainMenu`, `Game`, runner headless ; 60 tests verts dans Unity et hors Unity.
+- `EM.DebugTools` est compilé dans tous les builds : son exclusion des builds publiés (`defineConstraints`) se tranche avec le menu F1 (phase 7).
+- `SampleSceneProfile` (bloom, vignette, tonemapping, flou de mouvement du modèle URP) reste le profil de volume de `PC_RPAsset` et `Mobile_RPAsset` : à remplacer ou à renommer en phase 6.
 - Les tests de données retrouvent la racine du projet grâce à `PROMPT_MAITRE.md` : ne pas déplacer ce fichier sans mettre à jour `ProjectPaths.RootMarker`.

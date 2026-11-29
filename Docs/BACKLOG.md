@@ -1,17 +1,14 @@
 # BACKLOG
 
-Priorités : **P0** prochain travail, **P1** nécessaire à la v0.1, **P2** utile à la v0.1, **P3** après la v0.1. Mise à jour : 2026-11-28 (fin de la phase 3). Chaque élément fini passe dans `CHANGELOG.md`.
+Priorités : **P0** prochain travail, **P1** nécessaire à la v0.1, **P2** utile à la v0.1, **P3** après la v0.1. Mise à jour : 2026-11-29 (phase 3 terminée). Chaque élément fini passe dans `CHANGELOG.md`.
 
-## P0 — Fondations restantes et données (phase 4)
+## P0 — Données (phase 4)
 
-1. Scènes `Boot`, `MainMenu`, `Game` dans `Assets/_Project/Scenes/`, créées dans l'éditeur, ajoutées aux paramètres de build ; scène d'exemple du modèle retirée.
-2. Assemblies `EM.Game`, `EM.UI`, `EM.DebugTools`, `EM.Editor` (vides, compilées) ; dossiers `UI/` (UXML, USS, thèmes), `Art/`, `Audio/`, `Data/`, `ThirdParty/`.
-3. Runner headless minimal (`Tools/runner/`, net10.0 sur `EM.Sim`) : charge `Data/`, avance le calendrier, écrit un rapport vide mais valide dans `Docs/Calibration/` ; utilisé par le skill `simuler-periode`.
-4. Schéma version 1 : `Player`, `Organization`, `Tournament`, `WorldParams`, `TacticalTechnology` avec leurs types C#, tests et `Docs/DATA_SCHEMA.md` ; champ `schemaVersion`.
-5. Validateurs `Tools/validators/` (références, chevauchements de rosters, dates, champs non sourcés, doublons) et leurs tests.
-6. Script d'ingestion Liquipedia (`Tools/ingestion/`, API MediaWiki, ADR-024 et ADR-026) ; préalable : l'utilisateur définit `EM_LIQUIPEDIA_CONTACT` et relit les conditions de l'API. Sortie : pack local de `UserData/`.
-7. Noms neutres par défaut des armes et des cartes (ADR-012) ; l'interface n'affiche jamais un identifiant.
-8. Provenance par valeur ou par changement pour les règles datées (aujourd'hui par fichier, donc toutes `Unverified`).
+1. Schéma version 1 : `Player`, `Organization`, `Tournament`, `WorldParams`, `TacticalTechnology` avec leurs types C#, tests et `Docs/DATA_SCHEMA.md` ; champ `schemaVersion`.
+2. Validateurs `Tools/validators/` (références, chevauchements de rosters, dates, champs non sourcés, doublons) et leurs tests.
+3. Script d'ingestion Liquipedia (`Tools/ingestion/`, API MediaWiki, ADR-024 et ADR-026) ; préalable : l'utilisateur définit `EM_LIQUIPEDIA_CONTACT` et relit les conditions de l'API. Sortie : pack local de `UserData/`.
+4. Noms neutres par défaut des armes et des cartes (ADR-012) ; l'interface n'affiche jamais un identifiant.
+5. Provenance par valeur ou par changement pour les règles datées (aujourd'hui par fichier, donc toutes `Unverified`).
 
 ## P1 — Moteur de simulation v0 (phase 5)
 
@@ -24,7 +21,7 @@ Priorités : **P0** prochain travail, **P1** nécessaire à la v0.1, **P2** util
 7. Marché : contrats, négociation, transferts, cascades, IA des clubs, staff.
 8. Finances mensuelles, sponsors, créations et disparitions d'organisations.
 9. `WorldParams` 2026-2028 (projection) et arbre de technologies tactiques v0.
-10. Runner de calibration complet, rapports, critères C1 à C21 du GDD ; revue de réalisme.
+10. Runner de calibration complet à partir de `Tools/runner` (aujourd'hui sans saison simulée) : saisons par graine, critères C1 à C21 du GDD ; revue de réalisme.
 11. `EconomyTransaction` enrichie (type de ligne, arme), `Estimate<T>`.
 
 ## P2 — Direction artistique et interface (phases 6 et 7)
@@ -32,8 +29,9 @@ Priorités : **P0** prochain travail, **P1** nécessaire à la v0.1, **P2** util
 1. `ArtDirection/bible.md` à partir de la direction « Régie » ; trois directions d'interface, porte de la phase 6 (validation de l'utilisateur).
 2. Thème USS `--em-*`, polices OFL, composants (carte, tableau virtualisé, barre de statistique, frises, puces, jauge d'estimation, info-bulle de glossaire).
 3. Coque, boîte de réception, création de partie, effectif, profil joueur, négociation, scouting, entraînement, staff, finances, tournois, pyramide, veto, radar 2D et HUD, fin de round, mi-temps, tableau des scores, histoire du monde, options.
-4. Sauvegarde automatique et manuelle (JSON compressé, versionné) ; menu debug F1.
-5. Mesures de performance (60 fps, 200 ms) ; contraste automatique des tokens ; modes daltoniens.
+4. Sauvegarde automatique et manuelle (JSON compressé, versionné) ; menu debug F1, avec la décision d'exclure ou non `EM.DebugTools` des builds publiés (ADR-029).
+5. Contenu des scènes `Boot`, `MainMenu`, `Game` (vides aujourd'hui) : amorce qui charge `Data/` puis ouvre le menu, `UIDocument` et `PanelSettings`, caméra si besoin.
+6. Mesures de performance (60 fps, 200 ms) ; contraste automatique des tokens ; modes daltoniens.
 
 ## P3 — Après la v0.1
 
@@ -47,3 +45,4 @@ Priorités : **P0** prochain travail, **P1** nécessaire à la v0.1, **P2** util
 - Toutes les règles datées sont `Unverified` (provenance par fichier).
 - `UserData/packs/noms-reels.json` nomme encore « major-qualifier » « RMR et qualifications du Major ».
 - Les cibles de calibration « à sourcer » du GDD attendent la recherche de la phase 4.
+- `SampleSceneProfile` (post-traitements du modèle URP : bloom, vignette, tonemapping, flou de mouvement) reste le profil de volume de `PC_RPAsset` et `Mobile_RPAsset` ; à remplacer ou à renommer avec la direction artistique (phase 6).

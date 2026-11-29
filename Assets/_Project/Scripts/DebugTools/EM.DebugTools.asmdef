@@ -1,0 +1,19 @@
+{
+    "name": "EM.DebugTools",
+    "rootNamespace": "EM.DebugTools",
+    "references": [
+        "EM.Sim.Core",
+        "EM.Sim.Games.CounterStrike",
+        "EM.Game",
+        "EM.UI"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

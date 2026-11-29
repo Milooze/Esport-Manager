@@ -40,10 +40,13 @@ mono_crash.*
 *.suo
 *.user
 
-# Le harnais .NET hors Unity est versionné, pas ses sorties
+# Le harnais .NET hors Unity et le runner sont versionnés, pas leurs sorties
 !/Tools/SimHarness/**/*.csproj
 /Tools/SimHarness/**/bin/
 /Tools/SimHarness/**/obj/
+!/Tools/runner/*.csproj
+/Tools/runner/bin/
+/Tools/runner/obj/
 
 # Projet
 /Data/_cache/
