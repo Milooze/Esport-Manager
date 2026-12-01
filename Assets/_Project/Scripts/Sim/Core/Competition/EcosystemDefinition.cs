@@ -73,12 +73,17 @@ namespace EM.Sim.Core.Competition
     /// Écosystème compétitif d'une période : paliers, circuits, passages. Il change avec les ères
     /// (ladders en ligne et LAN au début, ligues en ligne, circuits Tier 2 et qualifications du Major aujourd'hui).
     /// </summary>
-    public sealed class EcosystemDefinition
+    public sealed class EcosystemDefinition : IDataEntity
     {
+        public int SchemaVersion { get; set; }
         public string Id { get; set; }
         public string GameModuleId { get; set; }
         public DateTime ValidFrom { get; set; }
+
+        /// <summary>Premier jour hors de la période (exclu) ; null = période ouverte, écrit explicitement.</summary>
+        [MustBeWritten]
         public DateTime? ValidUntil { get; set; }
+
         public List<string> RegionIds { get; set; } = new List<string>();
         public List<TierDefinition> Tiers { get; set; } = new List<TierDefinition>();
         public List<CircuitDefinition> Circuits { get; set; } = new List<CircuitDefinition>();

@@ -42,3 +42,11 @@ Nouvelles pistes ouvertes par la recherche :
 - Ères manquantes : 2003-2008, 2008-2012, 2012-2015, 2015-2020, 2020-2023, 2023 à aujourd'hui.
 - Encore à écrire : `Research/sources.md`, `Research/histoire/chronologie.md`, `Research/SYNTHESE.md`.
 - Déjà écrits, avec leurs propres questions ouvertes : `Research/genre/football-manager.md`, `Research/genre/concurrents.md`, `Research/histoire/1999-2003.md`, `Research/economie/patchs-et-economie.md`, `Research/ecosysteme/acces-au-major.md`.
+
+## Note de collectif (recherche du 2026-12-01, `Research/genre/chimie-collective.md`)
+
+- C1 : EA FC 26, seuils et effets de la chimie sur les attributs (page refusée) ; chercher la page officielle d'EA.
+- C2 : EA FC 25, seuils exacts par club, championnat et nation (deux guides divergent).
+- C3 : Football Manager, poids de la langue et de la nationalité dans la cohésion (manuel officiel ou présentation des « Dynamics »).
+- C4 : Esports Manager 2026 et ShotCaller, mécanismes officiels de chimie (aucun chiffre fiable).
+- C5 : Counter-Strike, mesure de l'effet de la langue et du temps passé ensemble sur les résultats.

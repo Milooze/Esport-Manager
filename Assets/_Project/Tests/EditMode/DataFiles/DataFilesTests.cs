@@ -1,6 +1,7 @@
 using System;
 using System.IO;
 using EM.Data;
+using EM.Sim.Core.Common;
 using EM.Sim.Core.Competition;
 using EM.Sim.Games.CounterStrike.Rules;
 using NUnit.Framework;
@@ -81,14 +82,28 @@ namespace EM.Tests.DataFiles
         }
 
         [Test]
-        public void Every_archetype_club_starts_in_a_known_circuit()
+        public void Every_organization_state_plays_in_a_circuit_of_an_ecosystem_in_force()
         {
-            Assert.That(_catalog.Clubs, Is.Not.Empty);
-            foreach (var club in _catalog.Clubs)
+            Assert.That(_catalog.Organizations, Is.Not.Empty);
+            foreach (var club in _catalog.Organizations)
             {
-                bool known = _catalog.Ecosystems.Exists(e => e.Circuits.Exists(c => c.Id == club.CurrentCircuitId));
-                Assert.That(known, Is.True, club.Id);
+                foreach (var snapshot in club.Snapshots)
+                {
+                    var date = snapshot.AsOf ?? DateTime.MinValue;
+                    bool known = _catalog.Ecosystems.Exists(e => e.IsValidAt(date) && e.RegionIds.Contains(club.RegionId) && e.Circuits.Exists(c => c.Id == snapshot.CircuitId));
+                    Assert.That(known, Is.True, club.Id + " " + snapshot.CircuitId);
+                }
             }
+        }
+
+        [Test]
+        public void The_public_base_game_holds_only_fictional_entities()
+        {
+            foreach (var club in _catalog.Organizations) Assert.That(club.Origin, Is.EqualTo(EntityOrigin.Fictional), club.Id);
+            foreach (var player in _catalog.Players) Assert.That(player.Origin, Is.EqualTo(EntityOrigin.Fictional), player.Id);
+            foreach (var staff in _catalog.Staff) Assert.That(staff.Origin, Is.EqualTo(EntityOrigin.Fictional), staff.Id);
+            foreach (var tournament in _catalog.Tournaments) Assert.That(tournament.Origin, Is.EqualTo(EntityOrigin.Fictional), tournament.Id);
+            Assert.That(_catalog.Packs, Is.Empty, "les tests ne chargent jamais un pack local");
         }
     }
 }

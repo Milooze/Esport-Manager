@@ -44,7 +44,7 @@ namespace EM.Runner
                 new[] { "Durée de la période", Years(options.Years) + ", " + Number(survey.Days) + " jours" },
                 new[] { "Graines", Number(options.Seeds.Count) + " : " + SeedList(options.Seeds) },
                 new[] { "Données", "`Data/` (jeu de base neutre)" },
-                new[] { "Packs de noms locaux", Number(catalog.Names.Packs.Count) + " (`UserData/packs`, non versionnés ; affichage seulement, contenu non reproduit ici)" },
+                new[] { "Packs locaux", "non chargés : le runner ne lit que le jeu de base, et ce rapport versionné ne cite jamais de donnée réelle (ADR-034)" },
             });
             Line(md);
 
@@ -69,7 +69,12 @@ namespace EM.Runner
                 new[] { "Règles datées", Number(catalog.Rulesets.All.Count), Provenances(catalog.Rulesets.All, r => r.Provenance) },
                 new[] { "Écosystèmes", Number(catalog.Ecosystems.Count), Provenances(catalog.Ecosystems, e => e.Provenance) },
                 new[] { "Profils du mode A", Number(catalog.ModeAProfiles.Count), Provenances(catalog.ModeAProfiles, p => p.Provenance) },
-                new[] { "Clubs du mode B", Number(catalog.Clubs.Count), Provenances(catalog.Clubs, c => c.Provenance) },
+                new[] { "Organisations", Number(catalog.Organizations.Count), Provenances(catalog.Organizations, o => o.Provenance) },
+                new[] { "Joueurs", Number(catalog.Players.Count), Provenances(catalog.Players, p => p.Provenance) },
+                new[] { "Membres du staff", Number(catalog.Staff.Count), Provenances(catalog.Staff, s => s.Provenance) },
+                new[] { "Tournois", Number(catalog.Tournaments.Count), Provenances(catalog.Tournaments, t => t.Provenance) },
+                new[] { "Paramètres annuels du monde", Number(catalog.WorldParams.Count), Provenances(catalog.WorldParams, w => w.Provenance) },
+                new[] { "Technologies tactiques", Number(catalog.Technologies.Count), Provenances(catalog.Technologies, t => t.Provenance) },
                 new[] { "Profils d'achat d'IGL", Number(catalog.BuyPolicies.Count), Provenances(catalog.BuyPolicies, b => b.Provenance) },
             });
             Line(md);
@@ -80,8 +85,7 @@ namespace EM.Runner
             else
             {
                 Line(md, "Validation des données : " + Number(catalog.Errors.Count) + " erreur(s).");
-                Line(md);
-                foreach (string error in catalog.Errors) Line(md, "- " + SingleLine(error));
+                Line(md, "Le détail est écrit sur la console du runner, jamais dans ce rapport versionné.");
             }
 
             Line(md);

@@ -54,10 +54,11 @@ namespace EM.Tests.Simulation
         [Test]
         public void A_misfit_in_a_rigid_system_costs_cohesion_and_time()
         {
-            var dna = new TeamDna { SystemRigidity = 0.9, EgoTension = 0.6 };
+            var dna = new TeamDna { SystemRigidity = 0.9 };
+            var climate = new TeamClimate { EgoTension = 0.6 };
             var rules = new IntegrationRules { MaxCohesionLoss = 0.3, EgoFrictionWeight = 0.2, MaxAdaptationWeeks = 8 };
-            var misfit = RecruitIntegration.Forecast(dna, 0.2, 0.8, rules);
-            var perfect = RecruitIntegration.Forecast(dna, 1.0, 0.0, rules);
+            var misfit = RecruitIntegration.Forecast(dna, climate, 0.2, 0.8, rules);
+            var perfect = RecruitIntegration.Forecast(dna, climate, 1.0, 0.0, rules);
             Assert.That(misfit.CohesionDelta, Is.LessThan(0));
             Assert.That(misfit.AdaptationWeeks, Is.GreaterThan(0));
             Assert.That(perfect.CohesionDelta, Is.EqualTo(0));

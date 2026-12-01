@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using EM.Data.Json;
 using EM.Sim.Games.CounterStrike;
 using EM.Sim.Games.CounterStrike.Economy;
 using EM.Sim.Games.CounterStrike.Rules;
@@ -49,6 +50,7 @@ namespace EM.Tests.Fixtures
         {
             return new CsRuleset
             {
+                SchemaVersion = DataSchema.CurrentVersion,
                 Id = "test-ruleset",
                 Label = "Règles de test",
                 GameVersion = GameVersion.CsGo,
@@ -95,6 +97,7 @@ namespace EM.Tests.Fixtures
 
         public static BuyPolicy Policy() => new BuyPolicy
         {
+            SchemaVersion = DataSchema.CurrentVersion,
             Id = "test-policy",
             MinPlayersForFullBuy = 4,
             AllowHeroBuy = true,

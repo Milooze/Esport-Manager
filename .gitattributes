@@ -20,7 +20,7 @@
 *.cs           text diff=csharp
 *.uxml         text
 *.uss          text
-*.json         text
+*.json         text eol=lf
 *.md           text
 *.inputactions text
 *.asmdef       text

@@ -24,7 +24,10 @@ namespace EM.Data
 
         public static string DataDirectory(string root) => Path.Combine(root, "Data");
 
-        /// <summary>Packs importés par l'utilisateur (noms réels, logos) ; jamais versionnés.</summary>
+        /// <summary>Données locales de l'utilisateur (packs réels et personnels, logos) ; jamais versionnées.</summary>
         public static string UserDataDirectory(string root) => Path.Combine(root, "UserData");
+
+        /// <summary>Un dossier par pack : pack.json et ses sous-dossiers (ADR-034).</summary>
+        public static string PacksDirectory(string root) => Path.Combine(UserDataDirectory(root), "packs");
     }
 }

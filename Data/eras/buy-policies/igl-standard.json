@@ -1,4 +1,5 @@
 {
+  "schemaVersion": 1,
   "id": "igl-standard",
   "minPlayersForFullBuy": 4,
   "allowHeroBuy": true,

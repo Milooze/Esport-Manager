@@ -9,8 +9,8 @@ Phase en cours et prochaine action : @Docs/STATUS.md
 - **Piliers** (détail : `Docs/GDD.md`) : simulation profonde et explicable ; monde vivant qui diverge ; personnalités et vestiaire ; règles et économie datées par version ; interface de régie lisible.
 - **Cible** : joueurs PC de jeux de gestion sportive et amateurs de CS. Niveau visé : un jeu crédible de studio indé sérieux. Profondeur de simulation d'abord, interface aboutie ensuite, jamais l'inverse.
 - **Périmètre** : solo, hors ligne, sauvegardes locales ; ni monétisation, ni Steamworks, ni services en ligne. Multi-jeux plus tard (`IGameModule`), seul Counter-Strike est implémenté.
-- **v0.1** (ADR-022) : ère moderne CS2, départ en janvier 2026, deux modes de carrière, Europe et Amérique du Nord, environ 40 équipes et 250 joueurs, 2 à 3 saisons. Ensuite, remontée ère par ère jusqu'à 1999.
-- **Cadre légal** (ADR-012) : jeu de base neutre (noms, clubs et cartes fictifs) ; noms et données réels seulement par un pack local dans `UserData/`, jamais versionné ; seule exception provisoire, les armes et cartes réelles de `Data/eras/`, à neutraliser avant le premier build distribué (ADR-031).
+- **v0.1** (ADR-022) : ère moderne CS2, départ à la date du pack réel (ADR-036 ; sans pack, toute date que couvrent les données), deux modes de carrière, Europe et Amérique du Nord, environ 40 équipes et 250 joueurs, 2 à 3 saisons. Ensuite, remontée ère par ère jusqu'à 1999.
+- **Usage et cadre légal** (ADR-012, ADR-033) : jeu personnel, jamais distribué. Le jeu de l'utilisateur affiche les vrais joueurs, équipes et tournois, tirés d'un pack local de `UserData/` jamais versionné ; le dépôt public garde un jeu de base neutre (noms et clubs fictifs ; armes et cartes réelles admises dans `Data/eras/`, ADR-031). On peut fonder son équipe et créer des joueurs personnalisés.
 - Brief complet : `PROMPT_MAITRE.md`. Ne pas le déplacer : c'est le repère de racine de `ProjectPaths.RootMarker`.
 
 ## 2. Rôles
@@ -34,7 +34,7 @@ Phase en cours et prochaine action : @Docs/STATUS.md
 - Séparer strictement **historique** (sourcé) et **simulé ou estimé** (marqué). N'invente jamais un fait réel.
 - Chaque fichier de données porte `provenance.status` : `Sourced`, `Estimated` (avec sa méthode), `Unverified` ou `Design`. Une valeur `Unverified` ne s'affiche jamais comme un fait.
 - En cas de doute : `"uncertain": true` et une entrée dans `Research/questions-ouvertes.md`.
-- Jamais de triche, de crime, d'addiction ni d'accusation inventés pour une personne réelle ; aucun défaut prêté à un joueur réel (ADR-015).
+- Jamais de triche, de crime, d'addiction, de santé ni d'accusation pour une personne réelle, et aucun défaut inventé : ses traits de caractère viennent de comportements publics documentés et sourcés, sinon d'un tirage de fiction propre à chaque partie (ADR-015, ADR-035) : pour un joueur réel, ce tirage se fait dans une bande `Design` autour du neutre, avec un plancher sur le fair-play, la maîtrise de soi, la discipline et le professionnalisme, pour ne jamais lui prêter un défaut marqué (ADR-037). Les fiches, traits, notes et doutes sur une personne réelle restent dans `UserData/`, jamais dans `Research/` ni `Data/`.
 
 ## 5. Collecte de données (détail : `.claude/rules/data.md`)
 
@@ -86,7 +86,7 @@ Lisibilité d'abord (densité de grand jeu de gestion sans surcharge), cohérenc
 
 ## 12. Debug
 
-Menu F1 (phase 7) : argent, moral, saut dans le temps, simuler N jours, révéler les attributs cachés, journal des décisions de consignes, capture HD.
+Menu de triche F1 (phase 7 ; gardé dans les builds de l'utilisateur, ADR-033) : créer des joueurs et des équipes personnalisés, argent, moral, saut dans le temps, simuler N jours, révéler les attributs cachés, journal des décisions de consignes, capture HD.
 
 ## 13. Journal et décisions
 

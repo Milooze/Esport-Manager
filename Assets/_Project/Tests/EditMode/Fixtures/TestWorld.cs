@@ -1,9 +1,12 @@
 using System;
+using EM.Data.Json;
 using EM.Sim.Core.Careers;
 using EM.Sim.Core.Common;
 using EM.Sim.Core.Competition;
+using EM.Sim.Core.Organizations;
 using EM.Sim.Core.People;
 using EM.Sim.Core.Teams;
+using EM.Sim.Core.World;
 
 namespace EM.Tests.Fixtures
 {
@@ -12,6 +15,7 @@ namespace EM.Tests.Fixtures
     {
         public static EcosystemDefinition Ecosystem() => new EcosystemDefinition
         {
+            SchemaVersion = DataSchema.CurrentVersion,
             Id = "test-eco",
             GameModuleId = "cs",
             ValidFrom = new DateTime(2020, 1, 1),
@@ -56,6 +60,7 @@ namespace EM.Tests.Fixtures
 
         public static ModeAProfile ModeA() => new ModeAProfile
         {
+            SchemaVersion = DataSchema.CurrentVersion,
             Id = "test-mode-a",
             StartingCash = 1500,
             MonthlyUpkeep = 150,
@@ -83,32 +88,73 @@ namespace EM.Tests.Fixtures
             Provenance = TestProvenance(),
         };
 
-        public static ClubProfile Club() => new ClubProfile
+        /// <summary>Club fictif établi, actif depuis 2015, avec un état connu au 2015-01-01.</summary>
+        public static Organization Organization() => new Organization
         {
+            SchemaVersion = DataSchema.CurrentVersion,
             Id = "club-test",
+            Origin = EntityOrigin.Fictional,
+            GameModuleId = "cs",
             DefaultName = "Club de test",
             RegionId = "europe",
-            ActiveFromYear = 2015,
-            StartingCash = 2000000,
+            FoundedOn = new PartialDate(2015),
+            Snapshots = { Snapshot(new DateTime(2015, 1, 1)) },
+            Provenance = TestProvenance(),
+        };
+
+        public static OrganizationSnapshot Snapshot(DateTime asOf) => new OrganizationSnapshot
+        {
+            AsOf = asOf,
+            CircuitId = "tier2",
+            Cash = 2000000,
             MonthlyUpkeep = 150000,
             TransferBudget = 500000,
             SponsorIds = { "sponsor-a" },
             HasGamingHouse = true,
             Reputation = 0.8,
             FanBase = 500000,
-            CurrentCircuitId = "tier2",
             Dna = new TeamDna
             {
                 Playstyle = Playstyle.Structured,
                 IglAuthority = IglAuthority.Dictatorial,
                 Hierarchy = HierarchyType.IglCentric,
                 SystemRigidity = 0.8,
+            },
+            Climate = new TeamClimate
+            {
                 Cohesion = 0.75,
                 Morale = 0.7,
                 EgoTension = 0.2,
                 MapBooks = { new MapBook { MapId = "map-a", Maturity = 0.9 } },
             },
             Expectations = new BoardExpectations { MinimumTierRank = 2, Patience = 0.5, FanPressure = 0.7 },
+        };
+
+        /// <summary>Climat par défaut fourni par l'appelant d'un départ en mode B (valeurs de test, sans crise ni livre).</summary>
+        public static TeamClimate DefaultClimate() => new TeamClimate { Cohesion = 0.5, Morale = 0.5, EgoTension = 0.5 };
+
+        /// <summary>Paramètres d'une année fictive, cohérents avec la petite pyramide de test.</summary>
+        public static WorldParams WorldParams() => new WorldParams
+        {
+            SchemaVersion = DataSchema.CurrentVersion,
+            Id = "world-test-2026",
+            GameModuleId = "cs",
+            Year = 2026,
+            SkillFrontier = new SkillFrontier { Average = 11.5, Ceiling = 18 },
+            TacticalSophistication = 0.8,
+            Regions =
+            {
+                new RegionParams
+                {
+                    RegionId = "europe",
+                    Tiers =
+                    {
+                        new TierParams { TierId = "t2", TeamCount = 24, AverageLevel = 13, MedianMonthlySalary = 5000, AnnualPrizeMoney = 2000000, AverageStaffSize = 2 },
+                        new TierParams { TierId = "t3", TeamCount = 8, AverageLevel = 16, MedianMonthlySalary = 20000, AnnualPrizeMoney = 10000000, AverageStaffSize = 4 },
+                    },
+                },
+            },
+            SponsorMarket = 100000000,
             Provenance = TestProvenance(),
         };
 

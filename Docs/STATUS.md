@@ -1,6 +1,6 @@
 # STATUS
 
-Mise à jour : 2026-11-29, réglages Unity et provenance imposée au chargement (ADR-032).
+Mise à jour : 2026-12-01, schéma de données version 1 commité et poussé (ADR-033 à 037).
 
 ## Où on en est
 
@@ -26,8 +26,19 @@ Mise à jour : 2026-11-29, réglages Unity et provenance imposée au chargement 
 
 ## Prochaine action
 
-1. Utilisateur : activer « Keep my email private » dans GitHub > Settings > Emails (ADR-031).
-2. Phase 4 (`Docs/BACKLOG.md`, P0) : schéma version 1 (les sept types de `DATA_SCHEMA.md`), types C#, tests ; validateurs `Tools/validators/` ; ingestion Liquipedia par l'API MediaWiki : l'utilisateur définit `EM_LIQUIPEDIA_CONTACT` et relit les conditions de l'API avant.
+### Phase 4 : schéma de données version 1 (2026-12-01, commité)
+
+- Décisions de l'utilisateur : jeu personnel aux vrais noms par pack local, équipe à soi, menu de triche F1 (ADR-033) ; personnalités des vrais joueurs d'après les sources publiques, trait par trait, sinon tirées au hasard dans une bande autour du neutre (ADR-035, ADR-037) ; départ depuis les effectifs actuels (ADR-036) ; note de collectif à la manière de FIFA (ADR-037, conception, recherche `Research/genre/chimie-collective.md`).
+- Schéma version 1 (ADR-034, `Docs/DATA_SCHEMA.md`) : lecture stricte (version, clés en double, entiers et dates exacts, champs obligatoirement écrits), dates partielles, origine et préfixes réservés, provenance par bloc et preuve par trait, `Player`, `StaffMember`, `Organization`, `Tournament`, `WorldParams`, `TacticalTechnology`, packs chargés à la demande (fiche fautive écartée sans bloquer), `Tools/migrations`. Relu avant et après le code (`Docs/QA/2026-11-30-revue-conception-schema-v1.md`, relecture du 2026-12-01 corrigée).
+- Vérifié : 277 tests verts hors Unity et dans l'éditeur, console sans erreur ni avertissement, runner sur 3 ans et 5 graines (code 0).
+- `EM_LIQUIPEDIA_CONTACT` : l'utilisateur ne peut pas la définir ; à l'import, l'agent la définit dans la seule session de l'onglet du Terminal qui lance le script, avec l'adresse que l'utilisateur a donnée, sans l'écrire dans aucun fichier ni dans sa configuration.
+
+## Prochaine action
+
+1. Validateurs (BACKLOG P0 n°1) : références, rosters, dates impossibles, circuits d'un instantané, noms d'un pack réel absents de `Data/`.
+2. Import Liquipedia (P0 n°2) : essai borné de trois pages, puis pack réel daté ; `RatingModel` et méthode d'estimation des attributs avant.
+3. Personnalités sourcées des joueurs les plus connus (P0 n°3) ; note de collectif et tirage des traits de fiction (P0 n°4, ADR-037).
+4. Utilisateur : activer « Keep my email private » dans GitHub (ADR-031).
 
 ## Commandes utiles
 

@@ -18,7 +18,7 @@ Non-objectifs : multijoueur, services en ligne, monétisation, rendu réaliste d
 
 - **Mode de carrière** (ADR-003) : **A « From Zero to Major »** (structure créée de zéro, trésorerie quasi nulle, aucun sponsor, joueurs semi-pros générés avec défauts et occupations, bas de la pyramide) ; **B « Équipe établie »** (club existant avec son ADN, sa direction, ses fans et son budget).
 - **Mode de monde** : **Histoire** (état réel de départ et calendrier annoncé, puis divergence) ou **Libre** (procédural dès le départ). En v0.1, l'avenir n'étant pas connu, le mode Histoire se limite à l'état réel de départ et au calendrier déjà annoncé (WORLD_MODEL §5).
-- **Données** : base neutre par défaut ; pack local de noms et de données réels importé depuis `UserData/` (ADR-012).
+- **Données** (ADR-012, ADR-033) : jeu personnel ; le monde réel (joueurs, équipes, staffs, tournois) vient d'un pack local de `UserData/`, chargé d'office quand il est présent ; sans pack, le jeu de base neutre et le générateur peuplent le monde. On peut fonder sa propre équipe (mode A, ou équipe personnalisée à n'importe quel palier) et créer des joueurs personnalisés depuis le menu de triche F1.
 
 ## 3. Boucles de jeu
 
@@ -49,13 +49,13 @@ Détail fonctionnel par domaine : UI_BENCHMARK §3 et §5. La v0.1 contient :
 | Match | avant-match, veto, radar 2D en direct avec HUD économique et carnet de l'IGL, fin de round, mi-temps, tableau des scores, bilan de série |
 | Club | finances, sponsors, boutique de matériel |
 | Monde | actualités, histoire du monde, statistiques des joueurs et des équipes |
-| Debug | menu F1 (argent, moral, saut dans le temps, simuler N jours, attributs cachés, journal des consignes, capture HD) |
+| Triche et debug | menu F1, gardé dans les builds de l'utilisateur (ADR-033) : création de joueurs et d'équipes personnalisés, argent, moral, saut dans le temps, simuler N jours, attributs cachés, journal des consignes, capture HD |
 
 ## 5. Systèmes
 
 - **Temps et calendrier** : jour par jour, saisons, événements datés, interruptions de l'avance.
-- **Joueurs** : attributs absolus sur 1 à 20 — techniques (visée, réflexes, contrôle du recul, positionnement, utilitaires, lecture du jeu, communication), mentaux (sang-froid, leadership, discipline, ambition, ego, professionnalisme, adaptabilité), physiques et longévité ; attributs cachés ; rôles (entry, second entry, support, lurker, sniper, IGL) et adéquation ; forme, fatigue, moral, relations ; progression, pic et déclin selon l'âge, l'entraînement et le temps de jeu ; défauts (`Flaw`) pour les joueurs générés.
-- **Équipe** : ADN (`TeamDna` : style, autorité de l'IGL, hiérarchie, rigidité, cohésion, moral, tensions d'ego, crise, livres tactiques par carte) ; cohésion linguistique ; intégration des recrues (`RecruitIntegration`) ; vestiaire.
+- **Joueurs** (schéma version 1, ADR-034) : attributs absolus et décimaux sur 1 à 20 — techniques (visée, réflexes, contrôle du recul, positionnement, utilitaires, lecture du jeu, communication, AWP), mentaux (leadership, adaptabilité), physiques (endurance, longévité), caché (potentiel), familiarité par rôle ; tempérament en match (sang-froid, régularité, grands matchs) ; personnalité (ambition, ego, discipline, professionnalisme, loyauté, fair-play, maîtrise de soi, provocation, sociabilité) ; rôles (fusilier, entry, second entry, support, lurker, sniper, IGL) ; forme, fatigue, moral, relations ; progression, pic et déclin selon l'âge, l'entraînement et le temps de jeu ; défauts (`Flaw`) pour les joueurs générés et personnalisés. Joueurs réels : personnalité et tempérament tirés de comportements publics documentés, sinon traits de fiction tirés pour chaque partie (ADR-035).
+- **Équipe** : ADN (`TeamDna` : style, autorité de l'IGL, hiérarchie, rigidité) et climat du vestiaire (`TeamClimate` : cohésion, moral, tensions d'ego, crise, livres tactiques par carte) ; note de collectif à la manière de FIFA (liens entre joueurs : nationalité, langue, temps joué ensemble, anciens coéquipiers, rôles, personnalités ; recherche `Research/genre/chimie-collective.md`) ; intégration des recrues (`RecruitIntegration`) ; vestiaire.
 - **Match** (module CS) : veto, puis round par round : économie exacte de la version (`MatchEconomy`, `BuyPlanner`, `LossBonusTracker`), appel de l'IGL, duels pondérés par attributs, rôles, forme et pression, utilitaires selon la méta, clutchs, statistiques (K, D, A, ADR, KAST). Un match complet se simule en quelques millisecondes.
 - **Consignes du manager** : avant le match et entre les rounds (achat, tactique, rôle, mentalité, temps mort, discours). Probabilité d'adhésion décomposée (discipline, ego, autorité, relation avec le coach et l'IGL, moral, ambiance, pression du score, pertinence) ; suivie, partielle ou refusée, avec conséquences (moral, relations, presse) et explication.
 - **Compétitions** : pyramide datée (`EcosystemDefinition` : ladders et coupes ouvertes → ligues Open à Advanced → circuit à points → Tier 1 → Major), formats (suisse, playoffs, ligues), classement à points, invitations.
@@ -84,11 +84,11 @@ Détail fonctionnel par domaine : UI_BENCHMARK §3 et §5. La v0.1 contient :
 
 | Élément | v0.1 |
 | --- | --- |
-| Ère | CS2 moderne, départ en janvier 2026, 2 à 3 saisons jouables |
+| Ère | CS2 moderne, départ à la date du pack réel, avec les effectifs actuels (ADR-036 ; sans pack, à toute date couverte par les données), 2 à 3 saisons jouables |
 | Règles | CS2 datées (MR12, prolongations MR3, économie et pool de la date) |
 | Écosystème | `moderne-2025-vrs` (invitations au Major par le classement régional, depuis le 2025-06-11) ; `Unverified`, paliers sous le Tier 2 estimés (questions P1 et P2) |
 | Régions | Europe et Amérique du Nord |
-| Monde | environ 40 équipes établies et 250 joueurs (fictifs dans la base, réels par le pack local), paliers inférieurs peuplés d'équipes générées |
+| Monde | environ 40 équipes établies et 250 joueurs réels, tirés du pack local (ADR-033) ; sans pack, monde généré ; paliers inférieurs peuplés d'équipes générées |
 | Modes | A et B ; Histoire (limité à l'état de départ et au calendrier annoncé) et Libre |
 | Vue de match | radar tactique 2D vectoriel (ADR-020), 3D plus tard |
 | Assets | vectoriels et procéduraux, polices OFL, aucune image générée (ADR-021) |
@@ -99,7 +99,7 @@ Critère de fin de la v0.1 (phase 8) : une partie complète de deux saisons, au 
 
 ## 9. Critères de calibration (phase 5)
 
-Mesurés par le runner headless (skill `simuler-periode`) sur 5 graines au moins, sur la période de la v0.1 (3 saisons depuis janvier 2026), sans intervention du joueur. Un critère est atteint quand la moyenne des graines est dans la cible et qu'aucune graine n'en sort de plus de 50 % de la largeur de la cible ; pour une cible à une seule borne (C1, C2, C3, C18, C19, C21), chaque graine doit la respecter. Définitions (design) : une saison est une année civile ; l'intersaison est la pause de fin d'année (décembre et janvier) ; les paliers sont ceux de l'écosystème en vigueur.
+Mesurés par le runner headless (skill `simuler-periode`) sur 5 graines au moins, sur la période de la v0.1 (3 saisons depuis la date de départ ; calibration locale du monde réel par une option du runner, BACKLOG P1 n°17), sans intervention du joueur. Un critère est atteint quand la moyenne des graines est dans la cible et qu'aucune graine n'en sort de plus de 50 % de la largeur de la cible ; pour une cible à une seule borne (C1, C2, C3, C18, C19, C21), chaque graine doit la respecter. Définitions (design) : une saison est une année civile ; l'intersaison est la pause de fin d'année (décembre et janvier) ; les paliers sont ceux de l'écosystème en vigueur.
 
 | # | Domaine | Mesure | Cible | Statut de la cible |
 | --- | --- | --- | --- | --- |
@@ -122,7 +122,7 @@ Mesurés par le runner headless (skill `simuler-periode`) sur 5 graines au moins
 | C17 | Transferts | équipes Tier 1 qui changent au moins un titulaire par intersaison | 40 à 75 % | à sourcer |
 | C18 | Transferts | intersaisons avec au moins une cascade (A recrute chez B, qui recrute chez C) | 100 % | design |
 | C19 | Transferts | transferts dont la raison est écrite (contrat, ambition, conflit, argent, temps de jeu) | 100 %, et 0 transfert vers un palier inférieur sans raison | design |
-| C20 | Consignes | consignes refusées ou partielles, toutes équipes | 5 à 20 % ; corrélation de rang (Spearman) du taux de refus avec l'ego > 0 et avec la discipline < 0 | design |
+| C20 | Consignes | consignes refusées ou partielles, toutes équipes (traits documentés ou de fiction, ADR-035) | 5 à 20 % ; corrélation de rang (Spearman) du taux de refus avec l'ego > 0 et avec la discipline < 0 | design |
 | C21 | Consignes | refus expliqués dans le `DecisionLog` | 100 % | design |
 
 Les cibles « à sourcer » sont remplacées par des valeurs de `Research/` (avec source) avant la première revue de réalisme ; un écart persistant se documente en ADR.

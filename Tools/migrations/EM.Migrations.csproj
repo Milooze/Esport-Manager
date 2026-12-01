@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    Migration des données : met Data/ et UserData/packs/ à la version courante du schéma (EM.Data.Migrations.DataMigrator,
+    compilé hors Unity par EM.Sim). Usage et options : Program.cs, ou l'option help de l'outil.
+  -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <LangVersion>9.0</LangVersion>
+    <Nullable>disable</Nullable>
+    <IsPackable>false</IsPackable>
+    <AssemblyName>EM.Migrations</AssemblyName>
+    <RootNamespace>EM.Migrations</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\SimHarness\EM.Sim\EM.Sim.csproj" />
+  </ItemGroup>
+
+</Project>

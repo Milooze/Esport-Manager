@@ -2,6 +2,13 @@
 
 Format : une section par jalon, du plus récent au plus ancien.
 
+## Non publié — schéma de données version 1 (2026-12-01)
+
+- Jeu personnel aux vrais noms (ADR-033) : le monde réel vient d'un pack local de `UserData/packs/`, jamais du dépôt public ; équipe à soi ; menu de triche F1 gardé dans les builds de l'utilisateur.
+- Schéma de données version 1 (ADR-034), relu avant le code par trois agents (`Docs/QA/2026-11-30-revue-conception-schema-v1.md`) : `schemaVersion` et `Tools/migrations` ; champs obligatoirement écrits ; dates partielles ; origine des entités et préfixes `custom-` et `gen-` ; provenance par bloc ; `Player`, `StaffMember`, `Organization` (remplace `ClubProfile`), `Tournament`, `WorldParams`, `TacticalTechnology` ; packs en dossiers, chargés à la demande, problèmes non bloquants ; noms affichés typés et datés ; ADN scindé en identité et climat ; attributs décimaux ; neuf traits de personnalité.
+- Personnalités des joueurs réels tirées de sources publiques, sinon traits de fiction par partie (ADR-035) ; départ depuis l'état le plus récent du pack réel (ADR-036).
+- Données migrées : 31 fichiers de `Data/` en version 1, clubs fictifs dans `Data/teams/`.
+
 ## Non publié — réglages Unity et provenance imposée (2026-11-29)
 
 ### Ajouté

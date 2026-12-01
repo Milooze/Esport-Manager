@@ -7,12 +7,15 @@ namespace EM.Sim.Games.CounterStrike.Rules
 {
     public enum GameVersion
     {
+        /// <summary>Version absente : refusée. Ne s'écrit jamais dans un fichier (ADR-034).</summary>
+        Unknown = 0,
+
         /// <summary>Bêtas et versions 1.0 à 1.5.</summary>
-        Cs1x = 0,
-        Cs16 = 1,
-        CsSource = 2,
-        CsGo = 3,
-        Cs2 = 4,
+        Cs1x = 1,
+        Cs16 = 2,
+        CsSource = 3,
+        CsGo = 4,
+        Cs2 = 5,
     }
 
     public sealed class UtilityMechanics
@@ -35,8 +38,9 @@ namespace EM.Sim.Games.CounterStrike.Rules
     }
 
     /// <summary>Règles en vigueur à partir d'une date : version du jeu ou mise à jour majeure.</summary>
-    public sealed class CsRuleset
+    public sealed class CsRuleset : IDataEntity
     {
+        public int SchemaVersion { get; set; }
         public string Id { get; set; }
         public string Label { get; set; }
         public GameVersion GameVersion { get; set; }
@@ -109,6 +113,7 @@ namespace EM.Sim.Games.CounterStrike.Rules
         {
             var errors = new List<string>();
             if (string.IsNullOrWhiteSpace(Id)) errors.Add("identifiant manquant");
+            if (GameVersion == GameVersion.Unknown) errors.Add("version du jeu manquante ou Unknown");
             if (Economy == null) errors.Add("barème économique manquant");
             else errors.AddRange(Economy.Validate());
             if (MatchFormat == null) errors.Add("format de match manquant");

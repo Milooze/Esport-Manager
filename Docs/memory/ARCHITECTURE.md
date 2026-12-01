@@ -1,6 +1,6 @@
 # Architecture — Esport Manager
 
-Mise à jour : 2026-11-29, fin de la phase 3 (assemblies de présentation, scènes, runner headless ; ADR-029), puis réglages Unity et provenance imposée (ADR-032). Décisions argumentées : [DECISIONS.md](DECISIONS.md). Interface : [UI_BENCHMARK.md](UI_BENCHMARK.md). Arbitrages en attente : [QUESTIONS.md](../../QUESTIONS.md).
+Mise à jour : 2026-12-01, schéma de données version 1 (ADR-033 à 036), après la fin de la phase 3 (ADR-029) et les réglages Unity (ADR-032). Décisions argumentées : [DECISIONS.md](DECISIONS.md). Interface : [UI_BENCHMARK.md](UI_BENCHMARK.md). Arbitrages en attente : [QUESTIONS.md](../../QUESTIONS.md).
 
 ## Principes
 
@@ -8,16 +8,17 @@ Mise à jour : 2026-11-29, fin de la phase 3 (assemblies de présentation, scèn
 - **Données d'abord** : aucun paramètre de gameplay dans le code. Tout vient de `Data/`, lu en mode strict (un champ JSON inconnu est une erreur).
 - **Provenance obligatoire** : chaque fichier de données porte `provenance.status` (`Sourced`, `Estimated`, `Unverified`, `Design`). Une valeur `Unverified` ne s'affiche jamais comme un fait. Chaque `Validate()` signale une provenance absente ou sans statut (`ProvenanceStatus.Unknown`), et `GameDataCatalog.Errors` le rapporte au chargement (ADR-032).
 - **Explicable** : chaque mécanique peut écrire dans un `DecisionLog` (« pourquoi une eco ? », « pourquoi cette perte de cohésion ? »).
-- **Jeu de base neutre + packs** : identifiants et noms neutres dans `Data/` ; noms réels (circuits, clubs, jeu) par `NamePack` dans `UserData/packs/`, jamais versionné. Exception provisoire (ADR-012, ADR-031) : identifiants et libellés réels des armes et des cartes dans `Data/eras/`, à neutraliser avant le premier build distribué (`Docs/BACKLOG.md`, P0) ; le dépôt source public n'est pas une publication du jeu.
+- **Jeu de base neutre + packs locaux** (ADR-033, ADR-034) : `Data/` (dépôt public) n'admet que des entités fictives et des noms neutres. Le monde réel (joueurs, équipes, staffs, tournois) vit dans un pack de `UserData/packs/` (jamais versionné), chargé seulement à la demande par `GameDataCatalog.Load(racine, packs)` ; ni les tests ni le runner n'en lisent. Armes et cartes : identifiants et libellés réels admis dans `Data/eras/`, le jeu n'étant pas distribué (ADR-031, ADR-033).
+- **Lecture stricte** (ADR-034) : `schemaVersion` vérifiée avant tout, clés en double refusées, champs obligatoirement écrits (`FieldPresence`), dates partielles (`PartialDate`) ; `Tools/migrations` met les fichiers à la version courante.
 - **Toujours compilable** : `dotnet test Tools/SimHarness/EM.Sim.Tests` compile le code avec les contraintes d'Unity 6 (netstandard2.1, C# 9) et lance les tests.
 
 ## Assemblies
 
 | Assembly | Dossier | Dépend de | Contenu |
 | --- | --- | --- | --- |
-| `EM.Sim.Core` | `Assets/_Project/Scripts/Sim/Core` | rien (`noEngineReferences`) | RNG, journal de décisions, provenance, packs de noms, carrières (deux modes), pyramide compétitive, structures, joueurs (occupation, disponibilité, débauchage), ADN d'équipe et intégration des recrues |
-| `EM.Sim.Games.CounterStrike` | `Assets/_Project/Scripts/Sim/Games/CounterStrike` | `EM.Sim.Core` | règles datées par version, économie round par round, décisions d'achat, format des matchs |
-| `EM.Data` | `Assets/_Project/Scripts/Data` | Core, CounterStrike, Newtonsoft.Json | chargement strict et validation de `Data/` et des packs de `UserData/` |
+| `EM.Sim.Core` | `Assets/_Project/Scripts/Sim/Core` | rien (`noEngineReferences`) | RNG, journal de décisions, provenance, dates partielles et périodes, packs de noms, carrières (deux modes), pyramide compétitive et tournois, structures (`Organization`), joueurs et staffs (`Player`, `StaffMember`), paramètres du monde (`WorldParams`), ADN et climat d'équipe, intégration des recrues |
+| `EM.Sim.Games.CounterStrike` | `Assets/_Project/Scripts/Sim/Games/CounterStrike` | `EM.Sim.Core` | règles datées par version, économie round par round, décisions d'achat, format des matchs, arbre des technologies tactiques |
+| `EM.Data` | `Assets/_Project/Scripts/Data` | Core, CounterStrike, Newtonsoft.Json | chargement strict et validation de `Data/` et des packs de `UserData/`, écriture (`DataJsonWriter`), migration (`DataMigrator`) |
 | `EM.Game` | `Assets/_Project/Scripts/Game` | Core, CounterStrike, Data | démarrage, sauvegarde, services Unity (phase 7) ; vide aujourd'hui |
 | `EM.UI` | `Assets/_Project/Scripts/UI` | Game, Core, CounterStrike | présentateurs des écrans UI Toolkit (phases 6 et 7) ; vide aujourd'hui |
 | `EM.DebugTools` | `Assets/_Project/Scripts/DebugTools` | Game, UI, Core, CounterStrike | menu F1 (phase 7) ; vide aujourd'hui |
@@ -36,9 +37,9 @@ Espaces de noms : `EM.Sim.Core.*`, `EM.Sim.Games.CounterStrike.*`, `EM.Data.*`, 
 
 | | Mode A « From Zero to Major » | Mode B « Équipe établie » |
 | --- | --- | --- |
-| Données d'entrée | `ModeAProfile` (`Data/world/careers`) | `ClubProfile` (`Data/teams/archetypes` ; clubs réels par pack) |
+| Données d'entrée | `ModeAProfile` (`Data/world/careers`) | `Organization` (`Data/teams` ; clubs réels ou personnalisés par pack) et son instantané au départ |
 | Structure | créée de zéro ou mix amateur repris ; trésorerie quasi nulle ; aucun sponsor ; pas de gaming house | club existant : trésorerie, sponsors, gaming house, budget de transferts |
-| Équipe | recrues générées avec défauts (`Flaw`) et occupations (`Occupation`) | ADN hérité (`TeamDna`) : style, autorité de l'IGL, hiérarchie, rigidité du système, cohésion, moral, tensions d'ego, crise, livres tactiques par carte |
+| Équipe | recrues générées avec défauts (`Flaw`) et occupations (`Occupation`) | ADN hérité (`TeamDna` : style, autorité de l'IGL, hiérarchie, rigidité du système) et climat du vestiaire (`TeamClimate` : cohésion, moral, tensions d'ego, crise, livres tactiques par carte ; neutre s'il n'est pas documenté) |
 | Direction | aucune (`Expectations` = null) | `BoardExpectations` : palier minimal, patience, pression des fans |
 | Point de départ | circuit d'entrée de la pyramide | circuit actuel du club |
 | Objectif affiché | `PathToMajor` | idem, plus le maintien au sommet |
@@ -128,10 +129,12 @@ D:\JEUX\CLAUDE\                       racine du dépôt et du projet Unity
 │  ├─ eras/buy-policies/                 profils d'achat d'IGL
 │  ├─ world/ecosystems/                  pyramides par période
 │  ├─ world/careers/                     profils du mode A
-│  └─ teams/archetypes/                  clubs fictifs du mode B
-├─ UserData/packs/                       packs locaux (noms réels), non versionné
+│  ├─ world/params/                      paramètres annuels du monde (à remplir)
+│  └─ teams/                             clubs fictifs (Organization)
+├─ UserData/packs/                       packs locaux (pack réel, pack personnel, noms), non versionnés
 ├─ Tools/SimHarness/                     compilation et tests hors Unity
 ├─ Tools/runner/                         runner headless de calibration (EM.Runner)
+├─ Tools/migrations/                     migration des données vers la version courante du schéma
 ├─ Docs/                                 TOOLS.md, STATUS.md, Calibration/, memory/ (ARCHITECTURE, DECISIONS, UI_BENCHMARK)
 ├─ Research/                             recherche sourcée (phase 1, en partie)
 └─ QUESTIONS.md                          arbitrages demandés à l'utilisateur

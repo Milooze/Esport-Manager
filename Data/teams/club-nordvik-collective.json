@@ -1,0 +1,51 @@
+{
+  "schemaVersion": 1,
+  "id": "club-nordvik-collective",
+  "origin": "Fictional",
+  "gameModuleId": "cs",
+  "defaultName": "Nordvik Collective",
+  "regionId": "europe",
+  "foundedOn": "1999",
+  "dissolvedOn": null,
+  "snapshots": [
+    {
+      "asOf": "2023-01-01",
+      "circuitId": "tier1-circuit",
+      "cash": 2500000,
+      "monthlyUpkeep": 180000,
+      "transferBudget": 600000,
+      "sponsorIds": ["sponsor-materiel-1", "sponsor-boisson-1"],
+      "hasGamingHouse": true,
+      "reputation": 0.85,
+      "fanBase": 1200000,
+      "dna": {
+        "playstyle": "Structured",
+        "iglAuthority": "Dictatorial",
+        "hierarchy": "IglCentric",
+        "systemRigidity": 0.85
+      },
+      "climate": {
+        "cohesion": 0.8,
+        "morale": 0.7,
+        "egoTension": 0.2,
+        "inCrisis": false,
+        "mapBooks": [
+          { "mapId": "de_inferno", "maturity": 0.9 },
+          { "mapId": "de_nuke", "maturity": 0.85 },
+          { "mapId": "de_ancient", "maturity": 0.7 },
+          { "mapId": "de_mirage", "maturity": 0.6 }
+        ]
+      },
+      "expectations": {
+        "minimumTierRank": 6,
+        "patience": 0.5,
+        "fanPressure": 0.75
+      }
+    }
+  ],
+  "provenance": {
+    "status": "Design",
+    "sources": [],
+    "notes": "Club fictif. Archétype : système structuré autour d'un IGL dictatorial (directive du 2026-11-27)."
+  }
+}

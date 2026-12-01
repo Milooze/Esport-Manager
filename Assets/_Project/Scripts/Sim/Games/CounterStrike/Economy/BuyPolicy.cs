@@ -4,8 +4,9 @@ using EM.Sim.Core.Common;
 namespace EM.Sim.Games.CounterStrike.Economy
 {
     /// <summary>Profil d'achat d'un IGL (données, Data/eras/buy-policies) : seuils et prise de risque.</summary>
-    public sealed class BuyPolicy
+    public sealed class BuyPolicy : IDataEntity
     {
+        public int SchemaVersion { get; set; }
         public string Id { get; set; }
 
         /// <summary>Nombre de joueurs qui doivent pouvoir s'offrir le panier complet pour lancer un full buy.</summary>

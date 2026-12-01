@@ -37,15 +37,16 @@ namespace EM.Sim.Core.Teams
     {
         /// <param name="systemFit">0..1 : adéquation de la recrue avec le style et les rôles du système.</param>
         /// <param name="recruitEgo">0..1.</param>
-        public static IntegrationForecast Forecast(TeamDna dna, double systemFit, double recruitEgo, IntegrationRules rules, DecisionLog log = null)
+        public static IntegrationForecast Forecast(TeamDna dna, TeamClimate climate, double systemFit, double recruitEgo, IntegrationRules rules, DecisionLog log = null)
         {
             if (dna == null) throw new ArgumentNullException(nameof(dna));
+            if (climate == null) throw new ArgumentNullException(nameof(climate));
             if (rules == null) throw new ArgumentNullException(nameof(rules));
 
             double rigidity = MathUtil.Clamp01(dna.SystemRigidity);
             double misfit = 1.0 - MathUtil.Clamp01(systemFit);
             double structuralLoss = rules.MaxCohesionLoss * rigidity * misfit;
-            double egoLoss = rules.EgoFrictionWeight * MathUtil.Clamp01(recruitEgo) * MathUtil.Clamp01(dna.EgoTension);
+            double egoLoss = rules.EgoFrictionWeight * MathUtil.Clamp01(recruitEgo) * MathUtil.Clamp01(climate.EgoTension);
             double delta = -(structuralLoss + egoLoss);
             int weeks = (int)Math.Round(rules.MaxAdaptationWeeks * misfit * rigidity, MidpointRounding.AwayFromZero);
 

@@ -6,10 +6,11 @@ using EM.Sim.Core.People;
 namespace EM.Sim.Core.Careers
 {
     /// <summary>Paramètres de départ du mode From Zero to Major, chargés depuis Data/world/careers.</summary>
-    public sealed class ModeAProfile
+    public sealed class ModeAProfile : IDataEntity
     {
         private const double ShareTolerance = 1e-6;
 
+        public int SchemaVersion { get; set; }
         public string Id { get; set; }
 
         /// <summary>Trésorerie de départ, quasi nulle.</summary>
@@ -47,18 +48,28 @@ namespace EM.Sim.Core.Careers
             // Comparaisons écrites pour refuser aussi NaN, qu'aucune comparaison ne situe dans l'intervalle.
             foreach (var flaw in FlawChances)
             {
+                if (flaw.Flaw == Flaw.Unknown) errors.Add("défaut manquant ou Unknown");
                 if (!(flaw.Chance >= 0 && flaw.Chance <= 1)) errors.Add("probabilité hors de [0, 1] pour le défaut " + flaw.Flaw);
             }
 
             double total = 0;
             foreach (var share in Occupations)
             {
+                if (share.Occupation == Occupation.Unknown) errors.Add("occupation manquante ou Unknown");
                 if (!(share.Share >= 0)) errors.Add("part négative ou invalide pour " + share.Occupation);
                 total += share.Share;
             }
 
             if (Occupations.Count > 0 && !(Math.Abs(total - 1.0) <= ShareTolerance)) errors.Add("les parts d'occupation ne font pas 100 %");
             if (Availability == null) errors.Add("disponibilités manquantes");
+            else
+            {
+                foreach (var hours in Availability.WeeklyScrimHours)
+                {
+                    if (hours.Occupation == Occupation.Unknown) errors.Add("heures de scrim d'une occupation Unknown");
+                }
+            }
+
             if (Poaching == null) errors.Add("règles de débauchage manquantes");
             errors.AddRange(Provenance.ValidateRequired(Provenance));
             return errors;

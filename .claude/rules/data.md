@@ -4,26 +4,34 @@ paths:
   - "UserData/**"
   - "Tools/ingestion/**"
   - "Tools/validators/**"
+  - "Tools/migrations/**"
 ---
 
 # Règles des données
 
-Schéma de référence : `Docs/DATA_SCHEMA.md`. Chargement : `EM.Data` (`GameDataCatalog`, `JsonDataLoader`).
+Schéma de référence : `Docs/DATA_SCHEMA.md` (version 1, ADR-034). Chargement : `EM.Data` (`GameDataCatalog`, `JsonDataLoader`).
 
 ## Fichiers
 
-- Un fichier JSON par entité, UTF-8 sans BOM, indentation de 2 espaces. Nom du fichier = `id` (kebab-case ASCII, ex. `club-crown-static.json`, `cs2-2025-07-16.json`).
-- Lecture stricte : un champ inconnu est une erreur (`MissingMemberHandling.Error`). Tout nouveau champ passe d'abord par le type C# et par `Docs/DATA_SCHEMA.md`.
-- Dates au format ISO 8601 (`2026-01-15`) ; une règle ou un écosystème daté porte `validFrom` (et `validUntil` si la période est close).
-- Montants en dollars US entiers (ADR-017). Attributs de joueurs sur l'échelle 1 à 20 (WORLD_MODEL).
-- Identifiants techniques neutres. Aucun nom réel de club, de joueur, de circuit ou de marque dans `Data/` : ils passent par un `NamePack` de `UserData/packs/` (ADR-008, ADR-012). Exception temporaire : identifiants et libellés réels d'armes et de cartes (`ak47`, `de_inferno`), à neutraliser avant le premier build distribué ; le dépôt source public n'est pas une publication du jeu (ADR-031).
+- Un fichier JSON par entité, UTF-8 sans BOM, indentation de 2 espaces, fins de ligne LF ; `DataJsonWriter` écrit dans ce style. Nom du fichier = `id` (kebab-case ASCII, ex. `club-crown-static.json`).
+- `schemaVersion` en tête de chaque fichier ; une autre version est refusée au chargement. Mise à jour : `dotnet run --project Tools/migrations` (une copie `.v0.bak` protège chaque fichier de `UserData/` modifié).
+- Lecture stricte : un champ inconnu ou une clé en double est une erreur ; tout nombre, booléen, date ou énumération non nullable s'écrit, comme tout champ `[MustBeWritten]` (null compris : période ouverte, structure active, tournoi international). Tout nouveau champ passe d'abord par le type C# et par `Docs/DATA_SCHEMA.md`.
+- Dates ISO 8601 ; une date de source imprécise reste partielle (`"2019"`, `"2019-05"`), jamais complétée par un jour inventé. Périodes : `validFrom` inclus, `validUntil` exclu ; tournois et phases : `startDate` et `endDate` inclus.
+- Montants en dollars US entiers (ADR-017), inconnus = `null`, jamais 0. Attributs décimaux de 1 à 20 (10 = neutre).
+- Identifiants techniques neutres. Aucun nom réel de club, de joueur, de staff, de tournoi, de circuit ou de marque dans `Data/`, qui n'admet que des entités `Fictional` : les entités réelles vivent dans un pack de `UserData/packs/`, et les noms réels d'entités du jeu de base passent par un `NamePack` (ADR-012, ADR-033). Armes et cartes : identifiants et libellés réels admis (`ak47`, `de_inferno`), le jeu n'étant pas distribué (ADR-031, ADR-033). Préfixes réservés : `custom-` (créations de l'utilisateur), `gen-` (entités générées).
 
 ## Provenance (obligatoire)
 
-- Chaque fichier de `Data/` porte `provenance` : `status` (`Sourced`, `Estimated`, `Unverified`, `Design`), `sources` (une chaîne par source : titre, URL, « consulté le AAAA-MM-JJ »), `notes`. Un fichier sans provenance ou sans statut est signalé au chargement (`GameDataCatalog.Errors`) ; les packs de `UserData/` n'en ont pas encore (phase 4).
-- `Sourced` : chaque valeur factuelle a sa source. `Estimated` : la méthode est écrite dans `notes` (ou dans `Docs/memory/DECISIONS.md`). `Unverified` : valeur héritée ou de mémoire, à vérifier, jamais affichée comme un fait. `Design` : choix de jeu, pas un fait.
-- Un champ estimé dans une entité réelle porte `"estimated": true` et sa méthode ; un doute porte `"uncertain": true` et une entrée dans `Research/questions-ouvertes.md`.
-- Personnalité d'une personne réelle : seulement à partir de comportements publics documentés ; à défaut, valeurs neutres. Jamais de défaut inventé (ADR-015, ADR-016).
+- Chaque fichier porte `provenance` : `status` (`Sourced`, `Estimated`, `Unverified`, `Design`), `sources` (une chaîne par source : titre, URL, « consulté le AAAA-MM-JJ »), `notes`, `uncertain` (facultatif).
+- `Sourced` exige une source ; `Estimated` exige sa méthode dans `notes` ; `uncertain: true` exige la nature du doute dans `notes`. `Unverified` ne s'affiche jamais comme un fait ; `Design` est un choix de jeu.
+- Provenance de bloc : un bloc (identité, naissance, profil, appartenance, contrat, instantané, personnalité, tempérament, poste) peut porter la sienne ; absente, il hérite de celle du fichier.
+- Source d'une page Liquipedia : permalien `index.php?title=<page>&oldid=<révision>` et date de consultation ; le script garde la révision dans `Data/_cache/` pour sauter les pages inchangées.
+
+## Personnes et structures réelles (ADR-015, ADR-033, ADR-035)
+
+- Seulement dans un pack de `UserData/packs/`, jamais dans `Data/`, les tests, les fixtures ni un rapport versionné. `Research/` n'accueille ni fiche, ni trait, ni note de personnalité, ni doute sur une personne réelle (ils vont dans les `notes` du bloc du pack, pas dans `Research/questions-ouvertes.md`) ; la recherche historique sourcée sur des faits publics y reste.
+- Personnalité et tempérament : à partir de comportements publics documentés et sourcés (bloc `Sourced` avec une preuve par trait renseigné), favorables ou non ; sinon bloc absent, et chaque partie tire des traits de fiction. Jamais de triche, de crime, d'addiction, de santé, de vie privée ni d'accusation ; aucun `Flaw`.
+- Attributs de jeu : toujours `Estimated`, avec la méthode. Naissance : l'année seule. Contrat, finances, ADN : provenance propre ; climat du vestiaire et autorité d'IGL contestée : seulement avec une source.
 
 ## Collecte
 
@@ -31,14 +39,15 @@ Schéma de référence : `Docs/DATA_SCHEMA.md`. Chargement : `EM.Data` (`GameDat
   - Sans `LPDB_API_KEY` : API MediaWiki (`action=query` et wikitext) ; 1 requête toutes les 2 s au plus ; `action=parse` évité, 1 toutes les 30 s au plus.
   - gzip, un seul client HTTP réutilisé, une seule IP, aucune parallélisation.
   - Cache local systématique dans `Data/_cache/` (ignoré par git) : une page déjà en cache n'est pas redemandée.
-  - User-Agent `EsportManager/0.1 (<contact>)`, contact lu dans `EM_LIQUIPEDIA_CONTACT` ; le script refuse de démarrer si la variable manque. L'adresse n'est écrite dans aucun fichier.
-  - Avant la première ingestion, l'utilisateur relit lui-même `liquipedia.net/api-terms-of-use` (page bloquée pour l'agent par `.claude/settings.json`).
-  - Attribution CC-BY-SA 3.0 dans `Data/LICENSES.md` et dans les crédits ; les données réelles vont dans un pack de `UserData/`, pas dans `Data/`.
+  - User-Agent `EsportManager/0.1 (<contact>)`, contact lu dans `EM_LIQUIPEDIA_CONTACT`, que l'utilisateur définit lui-même ; le script refuse de démarrer si la variable manque. L'adresse n'est écrite dans aucun fichier. Le script se lance depuis un onglet du Terminal (l'outil PowerShell de Claude ne voit pas les variables de l'utilisateur).
+  - L'utilisateur a relu `liquipedia.net/api-terms-of-use` le 2026-12-01 (page bloquée pour l'agent).
+  - Attribution CC-BY-SA 3.0 dans `Data/LICENSES.md`, dans le manifeste du pack et dans les crédits ; les données réelles vont dans un pack de `UserData/`, pas dans `Data/`.
 - **HLTV** : aucune extraction automatisée ; lecture ponctuelle seulement.
-- Recherche web : bornée, un sujet à la fois, plafond de requêtes annoncé, résultats écrits au fil de l'eau dans `Research/`.
+- Recherche web : bornée, un sujet à la fois, plafond de requêtes annoncé, résultats écrits au fil de l'eau dans `Research/`, ou dans `UserData/` quand ils portent sur une personne réelle.
 
 ## Validation
 
-- `dotnet test Tools/SimHarness/EM.Sim.Tests` charge tout `Data/` (`DataFilesTests`) : il doit rester vert après chaque ajout.
-- Validateurs à venir (phase 4, `Tools/validators/`) : références cassées, rosters qui se chevauchent, dates impossibles, champs non sourcés, doublons.
+- `dotnet test Tools/SimHarness/EM.Sim.Tests` charge tout `Data/` (`DataFilesTests`), sans aucun pack : il doit rester vert après chaque ajout.
+- Les packs ne se chargent qu'à la demande (`GameDataCatalog.Load(racine, packs)`) ; une fiche fautive d'un pack est écartée et signalée dans `PackIssues`, sans bloquer le jeu.
+- Validateurs à venir (phase 4, `Tools/validators/`) : références cassées, rosters qui se chevauchent, dates impossibles, champs non sourcés, doublons, noms d'un pack réel présents dans `Data/`.
 - `UserData/` n'est jamais versionné ni copié dans `Data/`.

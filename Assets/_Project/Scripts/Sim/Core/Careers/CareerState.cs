@@ -21,6 +21,9 @@ namespace EM.Sim.Core.Careers
         /// <summary>ADN de l'équipe : hérité du club en mode B, à construire match après match en mode A.</summary>
         public TeamDna Dna { get; set; }
 
+        /// <summary>Climat du vestiaire : celui du club au départ en mode B (neutre s'il n'est pas documenté), null en mode A.</summary>
+        public TeamClimate Climate { get; set; }
+
         /// <summary>Attentes de la direction ; null en mode A, où le manager est sa propre direction.</summary>
         public BoardExpectations Expectations { get; set; }
 
