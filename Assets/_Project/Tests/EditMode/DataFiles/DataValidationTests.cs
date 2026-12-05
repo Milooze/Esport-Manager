@@ -34,7 +34,7 @@ namespace EM.Tests.DataFiles
             new object[] { "teams", "organisation", null },
             new object[] { "players", "joueur", (Func<object>)(() => TestPeople.FictionalPlayer()) },
             new object[] { "staff", "staff", (Func<object>)(() => TestPeople.FictionalStaff()) },
-            new object[] { "tournaments", "tournoi", (Func<object>)(() => TestCompetitionAndMeta.Tournament()) },
+            new object[] { "tournaments", "tournoi", (Func<object>)(() => { var t = TestCompetitionAndMeta.Tournament(); t.MapPool.Clear(); return t; }) },
             new object[] { "eras/tech", "technologie", (Func<object>)(() => TestCompetitionAndMeta.Technology()) },
             new object[] { BuyPolicyFolder, "profil d'achat", null },
         };
@@ -176,17 +176,54 @@ namespace EM.Tests.DataFiles
             try
             {
                 string data = ProjectPaths.DataDirectory(root);
+                if (JsonDataLoader.JsonFiles(Path.Combine(sourceData, folder)).Length > 0)
+                {
+                    // Le vrai Data/ entier : les références du fichier modifié se résolvent comme dans le jeu, sans contexte de fixture.
+                    CopyDirectory(sourceData, data);
+                    CopyFirstFile(sourceData, data, folder, fixture, modify, overwrite: true);
+                    return GameDataCatalog.Load(root);
+                }
+
                 foreach (var required in RequiredFolders)
                 {
                     if (required != folder) CopyFirstFile(sourceData, data, required, null, null);
                 }
 
                 CopyFirstFile(sourceData, data, folder, fixture, modify);
+                WriteContext(data, folder);
                 return GameDataCatalog.Load(root);
             }
             finally
             {
                 DeleteQuietly(root);
+            }
+        }
+
+        /// <summary>
+        /// Entités que la fixture du dossier référence, écrites seulement quand le dossier est vide dans Data/ et que la
+        /// fixture est donc utilisée (les validateurs entre fichiers ne laissent pas de référence pendante) : l'écosystème de test pour les paramètres du monde et les tournois, les clubs pour les personnes et
+        /// les tournois, la technologie de base pour la technologie.
+        /// </summary>
+        private static void WriteContext(string data, string folder)
+        {
+            void Write(string subFolder, IDataEntity entity) =>
+                DataJsonWriter.WriteFile(Path.Combine(data, subFolder, entity.Id + ".json"), DataJsonWriter.Serialize(entity));
+
+            if (folder == "world/params" || folder == "tournaments" || folder == "players" || folder == "staff") Write("world/ecosystems", TestWorld.Ecosystem());
+            if (folder == "players" || folder == "staff" || folder == "tournaments")
+            {
+                Write("teams", TestWorld.Organization());
+                var second = TestWorld.Organization();
+                second.Id = "club-deux";
+                Write("teams", second);
+            }
+
+            if (folder == "eras/tech")
+            {
+                var tech = TestCompetitionAndMeta.Technology();
+                tech.Id = "tech-base";
+                tech.Prerequisites.Clear();
+                Write("eras/tech", tech);
             }
         }
 
@@ -198,7 +235,20 @@ namespace EM.Tests.DataFiles
             return root;
         }
 
-        private static void CopyFirstFile(string sourceData, string targetData, string folder, Func<object> fixture, Action<JObject> modify)
+        /// <summary>Copie tous les .json de Data/ (hors _cache/).</summary>
+        private static void CopyDirectory(string sourceData, string targetData)
+        {
+            foreach (var file in Directory.GetFiles(sourceData, "*.json", SearchOption.AllDirectories))
+            {
+                string relative = file.Substring(sourceData.Length + 1);
+                if (relative.StartsWith("_cache" + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase)) continue;
+                string target = Path.Combine(targetData, relative);
+                Directory.CreateDirectory(Path.GetDirectoryName(target));
+                File.Copy(file, target, true);
+            }
+        }
+
+        private static void CopyFirstFile(string sourceData, string targetData, string folder, Func<object> fixture, Action<JObject> modify, bool overwrite = false)
         {
             string targetFolder = Directory.CreateDirectory(Path.Combine(targetData, folder)).FullName;
             var files = JsonDataLoader.JsonFiles(Path.Combine(sourceData, folder));
@@ -209,7 +259,7 @@ namespace EM.Tests.DataFiles
                 fileName = Path.GetFileName(files[0]);
                 if (modify == null)
                 {
-                    File.Copy(files[0], Path.Combine(targetFolder, fileName));
+                    File.Copy(files[0], Path.Combine(targetFolder, fileName), overwrite);
                     return;
                 }
 

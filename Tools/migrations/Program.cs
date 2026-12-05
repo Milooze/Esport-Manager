@@ -41,13 +41,19 @@ namespace EM.Migrations
                 }
             }
 
+            if (root != null && string.IsNullOrWhiteSpace(root))
+            {
+                Console.Error.WriteLine("--root est vide ou blanc.");
+                return 2;
+            }
+
             try
             {
                 root = root == null ? ProjectPaths.FindRoot(Directory.GetCurrentDirectory()) : Path.GetFullPath(root);
             }
-            catch (DirectoryNotFoundException e)
+            catch (Exception e) when (e is IOException || e is ArgumentException || e is NotSupportedException)
             {
-                Console.Error.WriteLine(e.Message);
+                Console.Error.WriteLine("Racine invalide : " + e.Message);
                 return 2;
             }
 

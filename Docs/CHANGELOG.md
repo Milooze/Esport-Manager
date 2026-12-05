@@ -2,6 +2,13 @@
 
 Format : une section par jalon, du plus récent au plus ancien.
 
+## Non publié — validateurs entre fichiers (2026-12-01)
+
+- `EM.Data.Validation.DataValidator`, appelé par `GameDataCatalog.Load` : références (organisations avec portée des packs et `dependsOn`, joueur du staff, circuit et cartes d'un tournoi, régions et paliers de `WorldParams`, prérequis de technologie sans cycle), circuit des instantanés d'organisation, dates impossibles, appartenances `Active` et postes qui se chevauchent, une année de `WorldParams` par jeu, garde contre la fuite de noms d'un pack réel dans `Data/`.
+- `Tools/validators/` (`EM.Validators`) : `dotnet run --project Tools/validators -- [--root <dossier>] [--packs a,b] [--no-local-packs]`. Codes de sortie : 0 propre ; 1 erreurs, pack demandé introuvable ou écarté, données illisibles ; 2 arguments invalides (identifiant de pack vide, `--root` vide ou invalide, aussi dans `Tools/migrations`). Sans `--packs`, contrôle de chaque pack local `Real` ou `Names` pour la garde (« garde : N pack(s) local(aux) contrôlé(s) »).
+- Revue adversariale corrigée (ADR-038, 2026-12-05) : la garde des noms réels compare les valeurs décodées des champs de nom (NFC, mot entier, sans provenance, clés ni identifiants), le prénom et le nom seulement ensemble, `organizationName`, les noms de circuits, paliers et sponsors des packs de noms, pour un pack `Real` ou `Names` ; `Errors` et `Warnings` ne citent plus d'entité de pack (détail dans `PackIssues`, doutes de pack préfixés « doute : ») ; une fiche de pack dont une référence est introuvable ou hors de portée est écartée, en cascade jusqu'au point fixe ; instantanés bornés par la vie de la structure, région d'organisation, écosystème en vigueur, paliers de `WorldParams` de l'année et circuit d'entrée du mode A contrôlés ; hook `garde-commit.sh` proposé, pas encore installé (projet : `Tools/validators/garde-commit.projet.sh`) ; 366 tests verts hors Unity et dans l'éditeur ; limites connues de la garde dans `Docs/QA/2026-12-05-revue-validateurs.md`.
+- `DataValidatorTests` ; les tests existants qui chargeaient une fiche isolée reçoivent leur contexte (organisations, écosystème, technologie de base).
+
 ## Non publié — schéma de données version 1 (2026-12-01)
 
 - Jeu personnel aux vrais noms (ADR-033) : le monde réel vient d'un pack local de `UserData/packs/`, jamais du dépôt public ; équipe à soi ; menu de triche F1 gardé dans les builds de l'utilisateur.

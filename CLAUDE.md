@@ -66,6 +66,7 @@ Plan court → une fonctionnalité à la fois → implémentation → vérificat
 
 Vérifications :
 - Hors Unity : `dotnet test Tools/SimHarness/EM.Sim.Tests` (compile avec les contraintes d'Unity et lance les tests NUnit).
+- Avant tout commit qui touche `Data/` : `dotnet run --project Tools/validators` doit sortir avec 0 (contrôle aussi les noms des packs locaux, ADR-038).
 - Dans Unity : tests EditMode par la CLI (`unity test D:\JEUX\CLAUDE --mode EditMode`, éditeur fermé) ou depuis l'éditeur ouvert ; console sans erreur ; capture d'écran relue pour tout changement visible.
 - Runner headless (`Tools/runner`, skill `simuler-periode`) : données et calendrier depuis la phase 3 ; critères de calibration avec le moteur de saison (phase 5).
 
@@ -111,7 +112,7 @@ CLAUDE.md · PROMPT_MAITRE.md · QUESTIONS.md
 Docs/          STATUS · GDD · BACKLOG · JOURNAL · CHANGELOG · TOOLS · DATA_SCHEMA · memory/ · Calibration/ · QA/ · Screenshots/ (à venir)
 Research/      recherche sourcée (genre/, histoire/, economie/, ecosysteme/, questions-ouvertes.md)
 Data/          données neutres du jeu de base (eras/, world/, teams/, …) · LICENSES.md (à venir, avec la première donnée tirée de Liquipedia) · _cache/ (ignoré)
-Tools/         SimHarness/ (tests hors Unity) · runner/ (runner headless) · ingestion/ et validators/ (à venir, phase 4)
+Tools/         SimHarness/ (tests hors Unity) · runner/ (runner headless) · validators/ (validation entre fichiers, ADR-038) · ingestion/ (à venir, phase 4)
 UserData/      packs réels de l'utilisateur (ignoré par git)
 Assets/_Project/  Scripts/ (Sim/Core, Sim/Games/CounterStrike, Data, Game, UI, DebugTools, Editor) · UI/ · Scenes/ · Tests/EditMode/ · Art/ · Audio/ · Data/ · Settings/ · ThirdParty/
 ```

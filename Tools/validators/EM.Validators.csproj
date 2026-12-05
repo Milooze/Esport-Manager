@@ -1,0 +1,22 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    Validateurs de données : charge Data/ (et les packs demandés) avec EM.Data.GameDataCatalog, dont le chargement
+    exécute les contrôles entre fichiers (EM.Data.Validation.DataValidator), et affiche erreurs, problèmes de packs et
+    avertissements. Usage : Program.cs, ou l'option help de l'outil.
+  -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <LangVersion>9.0</LangVersion>
+    <Nullable>disable</Nullable>
+    <IsPackable>false</IsPackable>
+    <AssemblyName>EM.Validators</AssemblyName>
+    <RootNamespace>EM.Validators</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\SimHarness\EM.Sim\EM.Sim.csproj" />
+  </ItemGroup>
+
+</Project>

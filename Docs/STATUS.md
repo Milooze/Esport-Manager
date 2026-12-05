@@ -1,6 +1,6 @@
 # STATUS
 
-Mise à jour : 2026-12-01, schéma de données version 1 commité et poussé (ADR-033 à 037).
+Mise à jour : 2026-12-05, validateurs entre fichiers relus, corrigés et commités (ADR-038) ; garde des noms réels encore incomplète.
 
 ## Où on en est
 
@@ -31,11 +31,19 @@ Mise à jour : 2026-12-01, schéma de données version 1 commité et poussé (AD
 - Décisions de l'utilisateur : jeu personnel aux vrais noms par pack local, équipe à soi, menu de triche F1 (ADR-033) ; personnalités des vrais joueurs d'après les sources publiques, trait par trait, sinon tirées au hasard dans une bande autour du neutre (ADR-035, ADR-037) ; départ depuis les effectifs actuels (ADR-036) ; note de collectif à la manière de FIFA (ADR-037, conception, recherche `Research/genre/chimie-collective.md`).
 - Schéma version 1 (ADR-034, `Docs/DATA_SCHEMA.md`) : lecture stricte (version, clés en double, entiers et dates exacts, champs obligatoirement écrits), dates partielles, origine et préfixes réservés, provenance par bloc et preuve par trait, `Player`, `StaffMember`, `Organization`, `Tournament`, `WorldParams`, `TacticalTechnology`, packs chargés à la demande (fiche fautive écartée sans bloquer), `Tools/migrations`. Relu avant et après le code (`Docs/QA/2026-11-30-revue-conception-schema-v1.md`, relecture du 2026-12-01 corrigée).
 - Vérifié : 277 tests verts hors Unity et dans l'éditeur, console sans erreur ni avertissement, runner sur 3 ans et 5 graines (code 0).
+- Validateurs entre fichiers (ADR-038, commité le 2026-12-05) : relus (28 constats, 21 confirmés), corrigés, puis revérifiés ; 366 tests verts hors Unity et dans l'éditeur, console propre, `Tools/validators` code 0 sur `Data/`. Rapport : `Docs/QA/2026-12-05-revue-validateurs.md`. La garde des noms réels reste incomplète (prochaine action n°1).
+- À faire par la session principale (une session qui partage le dossier ne peut pas éditer `.claude/`) : dans `.claude/rules/data.md`, remplacer les lignes « une fiche fautive d'un pack est écartée… » et « Validateurs à venir… » par la règle de l'ADR-038 (fiche écartée sur référence introuvable ou hors de portée, gardée sur date impossible, chevauchement ou doute ; `dotnet run --project Tools/validators` à 0 avant tout commit qui touche `Data/`, packs locaux compris) ; dans le skill `ajouter-entite` (étape 5), remplacer « validateurs de `Tools/validators/` quand ils existent » par cette commande ; dans l'agent `ingenieur-donnees`, renvoyer à `DataValidator`, `Tools/validators/` et `Docs/DATA_SCHEMA.md` ; installer le hook une fois corrigé (projet : `Tools/validators/garde-commit.projet.sh`).
 - `EM_LIQUIPEDIA_CONTACT` : l'utilisateur ne peut pas la définir ; à l'import, l'agent la définit dans la seule session de l'onglet du Terminal qui lance le script, avec l'adresse que l'utilisateur a donnée, sans l'écrire dans aucun fichier ni dans sa configuration.
 
 ## Prochaine action
 
-1. Validateurs (BACKLOG P0 n°1) : références, rosters, dates impossibles, circuits d'un instantané, noms d'un pack réel absents de `Data/`.
+1. Garde des noms réels, avant l'import Liquipedia (relecture du 2026-12-05, `Docs/QA/2026-12-05-revue-validateurs.md`, deuxième tour) :
+   - lire les entrées sans cible d'un pack de noms d'après leur id dans le jeu de base (circuit, palier, sponsor gardés ; carte, objet, module ignorés ; nom égal au nom de base ignoré), sinon la garde ne protège rien sur ce poste ;
+   - constats de la garde dans une liste non bloquante pour jouer, bloquante dans `Tools/validators` ;
+   - nom complet réel écrit en `givenName` + `familyName` dans `Data/` ; termes de moins de 4 caractères en égalité exacte ; champ `label` des règles ; fiches réelles écartées dès la lecture gardées aussi ;
+   - `Errors` sans entité de pack (dates d'une organisation de pack, fiche écartée dès la lecture) ; résumé de l'outil après la garde ; pack local illisible signalé ;
+   - tests : sept mutations survivent (nom de tournoi, participants seuls, résultats seuls, tri, filtre `Custom`, NFC des termes) ;
+   - hook `.claude/hooks/garde-commit.sh` (projet : `Tools/validators/garde-commit.projet.sh`, non déclaré) : déclencher sur `git status --porcelain -- Data/`, reconnaître `commit` comme sous-commande de git, tester `-am`, `add && commit`, chemin, `git log --grep commit`, puis l'installer.
 2. Import Liquipedia (P0 n°2) : essai borné de trois pages, puis pack réel daté ; `RatingModel` et méthode d'estimation des attributs avant.
 3. Personnalités sourcées des joueurs les plus connus (P0 n°3) ; note de collectif et tirage des traits de fiction (P0 n°4, ADR-037).
 4. Utilisateur : activer « Keep my email private » dans GitHub (ADR-031).

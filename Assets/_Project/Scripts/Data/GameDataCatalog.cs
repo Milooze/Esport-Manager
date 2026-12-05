@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using EM.Data.Json;
+using EM.Data.Validation;
 using EM.Sim.Core.Careers;
 using EM.Sim.Core.Common;
 using EM.Sim.Core.Competition;
@@ -19,7 +20,10 @@ namespace EM.Data
     /// UserData/packs/ (locaux) : la source du monde se choisit à la création de partie (ADR-034), et ni les tests ni le
     /// runner ne lisent de pack. Erreurs du jeu de base : bloquantes (Errors), un test vérifie qu'il n'y en a aucune et
     /// l'amorce refusera un catalogue qui en contient ; un fichier illisible du jeu de base lève une exception. Problèmes
-    /// d'un pack : non bloquants (PackIssues) ; la fiche fautive est écartée, un manifeste invalide écarte le pack.
+    /// d'un pack : non bloquants (PackIssues) ; un manifeste invalide écarte le pack, une fiche invalide ou dont une
+    /// référence (structure, joueur) est introuvable ou hors de portée est écartée (retirée des listes, ADR-038) ; une
+    /// date impossible, un chevauchement ou un doute sont signalés sans écarter la fiche. Errors et Warnings ne citent
+    /// jamais l'identifiant ni le nom d'une entité de pack (ADR-038).
     /// </summary>
     public sealed class GameDataCatalog
     {
@@ -65,13 +69,62 @@ namespace EM.Data
         public List<string> Errors { get; } = new List<string>();
 
         /// <summary>
-        /// Problèmes des packs (fiche écartée, pack écarté) : non bloquants, montrés à l'utilisateur. Leur texte peut citer
+        /// Problèmes des packs (fiche ou pack écartés, dates impossibles, chevauchements, doutes préfixés « doute : »,
+        /// détail de la garde des noms réels) : non bloquants, montrés à l'utilisateur. Leur texte cite des identifiants et
         /// des noms réels : il ne se recopie jamais dans un fichier versionné (rapport de calibration, document).
         /// </summary>
         public List<string> PackIssues { get; } = new List<string>();
 
-        /// <summary>Anomalies du jeu de base qui n'empêchent pas de jouer.</summary>
+        /// <summary>Doutes du jeu de base (dates imprécises) qui n'empêchent pas de jouer ; jamais d'entité de pack.</summary>
         public List<string> Warnings { get; } = new List<string>();
+
+        /// <summary>Noms de chaque pack de noms chargé (dossier names/), avec son pack et sa nature : pour la garde des noms réels.</summary>
+        internal List<NameSource> NameSources { get; } = new List<NameSource>();
+
+        /// <summary>Fiches de packs écartées par les validateurs, gardées pour la garde des noms réels.</summary>
+        internal List<DiscardedEntity> DiscardedPackEntities { get; } = new List<DiscardedEntity>();
+
+        internal sealed class NameSource
+        {
+            public NameSource(string packId, PackKind kind, NamePack pack)
+            {
+                PackId = packId;
+                Kind = kind;
+                Pack = pack;
+            }
+
+            public string PackId { get; }
+            public PackKind Kind { get; }
+            public NamePack Pack { get; }
+        }
+
+        internal sealed class DiscardedEntity
+        {
+            public DiscardedEntity(IDataEntity entity, string packId)
+            {
+                Entity = entity;
+                PackId = packId;
+            }
+
+            public IDataEntity Entity { get; }
+            public string PackId { get; }
+        }
+
+        /// <summary>
+        /// Écarte une fiche de pack (structure, joueur, staff ou tournoi) : retirée de sa liste et de l'index des
+        /// identifiants. Elle reste dans DiscardedPackEntities pour la garde des noms réels.
+        /// </summary>
+        internal void DiscardPackEntity(IDataEntity entity, string packId)
+        {
+            bool removed = false;
+            if (entity is Organization organization) removed = Organizations.Remove(organization);
+            else if (entity is Player player) removed = Players.Remove(player);
+            else if (entity is StaffMember staff) removed = Staff.Remove(staff);
+            else if (entity is Tournament tournament) removed = Tournaments.Remove(tournament);
+            if (!removed) return;
+            if (_ids.TryGetValue(entity.GetType(), out var sources)) sources.Remove(entity.Id);
+            DiscardedPackEntities.Add(new DiscardedEntity(entity, packId));
+        }
 
         /// <summary>Jeu de base seul : ce que chargent les tests et le runner.</summary>
         public static GameDataCatalog Load(string projectRoot) => Load(projectRoot, null);
@@ -101,6 +154,7 @@ namespace EM.Data
             catalog.CheckStrayFiles(data);
             catalog.Names = new DisplayNames();
             if (packIds != null) catalog.LoadPacks(ProjectPaths.PacksDirectory(projectRoot), packIds);
+            DataValidator.Validate(catalog, projectRoot);
             return catalog;
         }
 
@@ -290,6 +344,7 @@ namespace EM.Data
                     }
 
                     Names.AddPack(names);
+                    NameSources.Add(new NameSource(manifest.Id, manifest.Kind, names));
                 }
                 catch (Exception e) when (!(e is OutOfMemoryException))
                 {

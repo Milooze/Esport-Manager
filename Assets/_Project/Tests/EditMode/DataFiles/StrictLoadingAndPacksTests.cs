@@ -137,6 +137,8 @@ namespace EM.Tests.DataFiles
         {
             using (var root = TestRoot.Create())
             {
+                root.WriteBase("world/ecosystems", TestWorld.Ecosystem());
+                root.WriteBase("teams", TestWorld.Organization());
                 root.WritePack(TestPacks.Manifest("reel-test", PackKind.Real));
                 root.WritePackEntity("reel-test", "players", TestPeople.RealPlayer());
 
@@ -147,7 +149,7 @@ namespace EM.Tests.DataFiles
 
                 var with = GameDataCatalog.Load(root.Root, new[] { "reel-test" });
                 Assert.That(with.Errors, Is.Empty, string.Join("\n", with.Errors));
-                Assert.That(with.PackIssues, Is.Empty, string.Join("\n", with.PackIssues));
+                Assert.That(with.PackIssues.FindAll(i => !i.Contains(" : doute : ")), Is.Empty, string.Join("\n", with.PackIssues));
                 Assert.That(with.Players.Count, Is.EqualTo(1));
                 Assert.That(with.PackOf<Player>("exemple-reel"), Is.EqualTo("reel-test"));
             }
@@ -238,6 +240,8 @@ namespace EM.Tests.DataFiles
         {
             using (var root = TestRoot.Create())
             {
+                root.WriteBase("world/ecosystems", TestWorld.Ecosystem());
+                root.WriteBase("teams", TestWorld.Organization());
                 var baseGamePlayer = TestPeople.FictionalPlayer();
                 baseGamePlayer.Id = "exemple-reel";
                 root.WriteBase("players", baseGamePlayer);
