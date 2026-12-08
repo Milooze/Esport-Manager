@@ -1,6 +1,6 @@
 # STATUS
 
-Mise à jour : 2026-12-08, garde des noms réels : troisième et quatrième tours de corrections commités (ADR-038, complément) ; restes listés ci-dessous.
+Mise à jour : 2026-12-08, garde des noms réels : troisième et quatrième tours commités (ADR-038) ; l'utilisateur veut les vrais noms dans `Data/` (ADR-039, application en attente).
 
 ## Où on en est
 
@@ -37,7 +37,8 @@ Mise à jour : 2026-12-08, garde des noms réels : troisième et quatrième tour
 
 ## Prochaine action
 
-1. Garde des noms réels, cinquième tour, avant l'import Liquipedia (restes du quatrième tour : `Docs/QA/2026-12-05-revue-validateurs.md`, dernière section ; 403 tests, outil code 0 avec 8 noms gardés) :
+0. **ADR-039, décidé par l'utilisateur le 2026-12-08, application en attente** : vrais noms dans `Data/`, dépôt public. L'agent n'a pas pu modifier `CLAUDE.md` (refus du contrôle automatique des permissions : assouplissement des règles sur les données réelles). L'utilisateur ou la session principale doit d'abord modifier `CLAUDE.md` (§1, §4, §5, carte du dépôt) et `.claude/rules/data.md` selon l'ADR-039 ; d'ici là, aucun nom réel dans `Data/`. Ensuite : adapter le chargeur et le test des entités fictives, verser le pack `noms-reels` dans `Data/`, créer `Data/LICENSES.md`, et décider avec l'utilisateur du sort du code de la garde. Le cinquième tour ci-dessous est suspendu, puisque l'ADR-039 lui retire son objet.
+1. (Suspendu par l'ADR-039) Garde des noms réels, cinquième tour, avant l'import Liquipedia (restes du quatrième tour : `Docs/QA/2026-12-05-revue-validateurs.md`, dernière section ; 403 tests, outil code 0 avec 8 noms gardés) :
    - parcourir tout l'arbre d'un pack `Real` ou `Names` : un `.json` à la racine, dans un dossier inconnu ou dans un sous-dossier n'est aujourd'hui ni gardé ni compté (premier piège de l'import) ; afficher le nombre de `PackIssues` de chaque pack local ;
    - hook git `pre-commit` versionné (`core.hooksPath`) qui lit l'index au moment du commit : le hook Claude projet lit `git status` avant la commande et laisse passer « écrire dans `Data/` puis commiter » dans une même commande, merge et cherry-pick ;
    - retirer le filtre des formes de carte, d'objet et de module (68 formes tirées des identifiants, dont flash, smoke, scout : jamais gardées), ou le limiter aux cartes ;
