@@ -18,7 +18,7 @@ Schéma de référence : `Docs/DATA_SCHEMA.md` (version 1, ADR-034). Chargement 
 - Lecture stricte : un champ inconnu ou une clé en double est une erreur ; tout nombre, booléen, date ou énumération non nullable s'écrit, comme tout champ `[MustBeWritten]` (null compris : période ouverte, structure active, tournoi international). Tout nouveau champ passe d'abord par le type C# et par `Docs/DATA_SCHEMA.md`.
 - Dates ISO 8601 ; une date de source imprécise reste partielle (`"2019"`, `"2019-05"`), jamais complétée par un jour inventé. Périodes : `validFrom` inclus, `validUntil` exclu ; tournois et phases : `startDate` et `endDate` inclus.
 - Montants en dollars US entiers (ADR-017), inconnus = `null`, jamais 0. Attributs décimaux de 1 à 20 (10 = neutre).
-- Identifiants techniques neutres. Aucun nom réel de club, de joueur, de staff, de tournoi, de circuit ou de marque dans `Data/`, qui n'admet que des entités `Fictional` : les entités réelles vivent dans un pack de `UserData/packs/`, et les noms réels d'entités du jeu de base passent par un `NamePack` (ADR-012, ADR-033). Armes et cartes : identifiants et libellés réels admis (`ak47`, `de_inferno`), le jeu n'étant pas distribué (ADR-031, ADR-033). Préfixes réservés : `custom-` (créations de l'utilisateur), `gen-` (entités générées).
+- Identifiants techniques en kebab-case. Les entités réelles (joueurs, équipes, staffs, tournois, circuits) s'écrivent dans `Data/` avec une provenance `Sourced` : identité publique, équipes et résultats sourcés seulement, année de naissance seule (ADR-039). Tant que le code n'est pas adapté, le chargeur refuse encore une entité réelle dans `Data/` (règle de l'ADR-034) : l'adapter d'abord. Armes et cartes : identifiants et libellés réels (`ak47`, `de_inferno`, ADR-031). Préfixes réservés : `custom-` (créations de l'utilisateur), `gen-` (entités générées, dont les joueurs du mode A, ADR-015).
 
 ## Provenance (obligatoire)
 
@@ -29,7 +29,7 @@ Schéma de référence : `Docs/DATA_SCHEMA.md` (version 1, ADR-034). Chargement 
 
 ## Personnes et structures réelles (ADR-015, ADR-033, ADR-035)
 
-- Seulement dans un pack de `UserData/packs/`, jamais dans `Data/`, les tests, les fixtures ni un rapport versionné. `Research/` n'accueille ni fiche, ni trait, ni note de personnalité, ni doute sur une personne réelle (ils vont dans les `notes` du bloc du pack, pas dans `Research/questions-ouvertes.md`) ; la recherche historique sourcée sur des faits publics y reste.
+- Personnalités, traits, attributs estimés, notes et doutes sur une personne réelle : seulement dans un pack de `UserData/packs/`, jamais dans `Data/`, les tests, les fixtures ni un rapport versionné ; son identité publique, ses équipes et ses résultats sourcés vont dans `Data/` (ADR-039). `Research/` n'accueille ni fiche, ni trait, ni note de personnalité, ni doute sur une personne réelle (ils vont dans les `notes` du bloc du pack, pas dans `Research/questions-ouvertes.md`) ; la recherche historique sourcée sur des faits publics y reste.
 - Personnalité et tempérament : à partir de comportements publics documentés et sourcés (bloc `Sourced` avec une preuve par trait renseigné), favorables ou non ; sinon bloc absent, et chaque partie tire des traits de fiction. Jamais de triche, de crime, d'addiction, de santé, de vie privée ni d'accusation ; aucun `Flaw`.
 - Attributs de jeu : toujours `Estimated`, avec la méthode. Naissance : l'année seule. Contrat, finances, ADN : provenance propre ; climat du vestiaire et autorité d'IGL contestée : seulement avec une source.
 
@@ -41,14 +41,14 @@ Schéma de référence : `Docs/DATA_SCHEMA.md` (version 1, ADR-034). Chargement 
   - Cache local systématique dans `Data/_cache/` (ignoré par git) : une page déjà en cache n'est pas redemandée.
   - User-Agent `EsportManager/0.1 (<contact>)`, contact lu dans `EM_LIQUIPEDIA_CONTACT`, que l'utilisateur définit lui-même ; le script refuse de démarrer si la variable manque. L'adresse n'est écrite dans aucun fichier. Le script se lance depuis un onglet du Terminal (l'outil PowerShell de Claude ne voit pas les variables de l'utilisateur).
   - L'utilisateur a relu `liquipedia.net/api-terms-of-use` le 2026-12-01 (page bloquée pour l'agent).
-  - Attribution CC-BY-SA 3.0 dans `Data/LICENSES.md`, dans le manifeste du pack et dans les crédits ; les données réelles vont dans un pack de `UserData/`, pas dans `Data/`.
+  - Attribution CC-BY-SA 3.0 dans `Data/LICENSES.md` (à créer avant le premier fichier importé), dans le manifeste d'un pack et dans les crédits ; identités, équipes, tournois et résultats réels vont dans `Data/`, personnalités, attributs estimés et images dans `UserData/` (ADR-039).
 - **HLTV** : aucune extraction automatisée ; lecture ponctuelle seulement.
-- Recherche web : bornée, un sujet à la fois, plafond de requêtes annoncé, résultats écrits au fil de l'eau dans `Research/`, ou dans `UserData/` quand ils portent sur une personne réelle.
+- Recherche web : bornée, un sujet à la fois, plafond de requêtes annoncé, résultats écrits au fil de l'eau dans `Research/`, ou dans `UserData/` quand ils portent sur la personnalité ou les attributs d'une personne réelle, ou sur des doutes à son sujet.
 
 ## Validation
 
 - `dotnet test Tools/SimHarness/EM.Sim.Tests` charge tout `Data/` (`DataFilesTests`), sans aucun pack : il doit rester vert après chaque ajout.
 - Les packs ne se chargent qu'à la demande (`GameDataCatalog.Load(racine, packs)`). Une fiche de pack qui vise une structure ou un joueur introuvable ou hors de portée est écartée (retirée des listes et de l'index des identifiants) et signalée dans `PackIssues` ; une date impossible, un chevauchement, un circuit, une carte ou une région en défaut, ou un doute (préfixe « doute : »), est signalé et la fiche est gardée (ADR-038).
 - Validateurs entre fichiers : `DataValidator` (`Assets/_Project/Scripts/Data/Validation/`) et l'outil `Tools/validators/`. `dotnet run --project Tools/validators` doit sortir avec 0 avant tout commit qui touche `Data/` (le hook `.claude/hooks/garde-commit.sh` refuse sinon le commit) ; sans `--packs`, il contrôle aussi les packs locaux `Real` et `Names` de `UserData/`.
-- Garde des noms réels : aucun nom d'un pack local dans `Data/`. Ses constats vont dans `GameDataCatalog.LeakGuardIssues` (non bloquants pour jouer, bloquants pour l'outil) ; ni eux, ni `Errors`, ni `Warnings` ne citent de nom réel ou d'identifiant d'une structure de pack. Détail et limites connues : ADR-038 et `Docs/DATA_SCHEMA.md`.
-- `UserData/` n'est jamais versionné ni copié dans `Data/`.
+- Garde des noms réels (ADR-038) : sans objet depuis l'ADR-039 (cinquième tour suspendu), mais son code tourne encore : un nom d'un pack local présent dans `Data/` donne un constat dans `GameDataCatalog.LeakGuardIssues`, bloquant pour l'outil et pour le hook de commit. Son retrait ou sa réorientation vers ce qui doit rester privé se décide avec l'utilisateur avant de verser un pack dans `Data/`. Les messages ne citent toujours ni nom réel ni identifiant d'une structure de pack.
+- `UserData/` n'est jamais versionné. Seules l'identité publique, les équipes et les résultats sourcés d'une entité réelle passent d'un pack à `Data/` (ADR-039).

@@ -10,7 +10,7 @@ Phase en cours et prochaine action : @Docs/STATUS.md
 - **Cible** : joueurs PC de jeux de gestion sportive et amateurs de CS. Niveau visé : un jeu crédible de studio indé sérieux. Profondeur de simulation d'abord, interface aboutie ensuite, jamais l'inverse.
 - **Périmètre** : solo, hors ligne, sauvegardes locales ; ni monétisation, ni Steamworks, ni services en ligne. Multi-jeux plus tard (`IGameModule`), seul Counter-Strike est implémenté.
 - **v0.1** (ADR-022) : ère moderne CS2, départ à la date du pack réel (ADR-036 ; sans pack, toute date que couvrent les données), deux modes de carrière, Europe et Amérique du Nord, environ 40 équipes et 250 joueurs, 2 à 3 saisons. Ensuite, remontée ère par ère jusqu'à 1999.
-- **Usage et cadre légal** (ADR-012, ADR-033) : jeu personnel, jamais distribué. Le jeu de l'utilisateur affiche les vrais joueurs, équipes et tournois, tirés d'un pack local de `UserData/` jamais versionné ; le dépôt public garde un jeu de base neutre (noms et clubs fictifs ; armes et cartes réelles admises dans `Data/eras/`, ADR-031). On peut fonder son équipe et créer des joueurs personnalisés.
+- **Usage et cadre légal** (ADR-012, ADR-033, ADR-039) : jeu personnel, jamais distribué. Le jeu n'affiche que les vrais joueurs, équipes, staffs et tournois, sourcés et écrits dans `Data/` (dépôt public, choix de l'utilisateur du 2026-12-08) ; les données tirées de Liquipedia y restent sous CC-BY-SA 3.0 (`Data/LICENSES.md`). Personnalités, attributs estimés, notes, logos et photos des personnes et structures réelles restent dans `UserData/`, jamais versionné. On peut fonder son équipe et créer des joueurs personnalisés ; les joueurs du mode A restent générés (ADR-015).
 - Brief complet : `PROMPT_MAITRE.md`. Ne pas le déplacer : c'est le repère de racine de `ProjectPaths.RootMarker`.
 
 ## 2. Rôles
@@ -34,13 +34,13 @@ Phase en cours et prochaine action : @Docs/STATUS.md
 - Séparer strictement **historique** (sourcé) et **simulé ou estimé** (marqué). N'invente jamais un fait réel.
 - Chaque fichier de données porte `provenance.status` : `Sourced`, `Estimated` (avec sa méthode), `Unverified` ou `Design`. Une valeur `Unverified` ne s'affiche jamais comme un fait.
 - En cas de doute : `"uncertain": true` et une entrée dans `Research/questions-ouvertes.md`.
-- Jamais de triche, de crime, d'addiction, de santé ni d'accusation pour une personne réelle, et aucun défaut inventé : ses traits de caractère viennent de comportements publics documentés et sourcés, sinon d'un tirage de fiction propre à chaque partie (ADR-015, ADR-035) : pour un joueur réel, ce tirage se fait dans une bande `Design` autour du neutre, avec un plancher sur le fair-play, la maîtrise de soi, la discipline et le professionnalisme, pour ne jamais lui prêter un défaut marqué (ADR-037). Les fiches, traits, notes et doutes sur une personne réelle restent dans `UserData/`, jamais dans `Research/` ni `Data/`.
+- Jamais de triche, de crime, d'addiction, de santé ni d'accusation pour une personne réelle, et aucun défaut inventé : ses traits de caractère viennent de comportements publics documentés et sourcés, sinon d'un tirage de fiction propre à chaque partie (ADR-015, ADR-035) : pour un joueur réel, ce tirage se fait dans une bande `Design` autour du neutre, avec un plancher sur le fair-play, la maîtrise de soi, la discipline et le professionnalisme, pour ne jamais lui prêter un défaut marqué (ADR-037). Son identité publique, ses équipes et ses résultats sourcés vont dans `Data/` (ADR-039) ; ses traits, ses attributs estimés, les notes et les doutes à son sujet restent dans `UserData/`, jamais dans `Research/` ni `Data/`.
 
 ## 5. Collecte de données (détail : `.claude/rules/data.md`)
 
 - **Liquipedia** : API seulement, jamais de scraping HTML. Sans `LPDB_API_KEY` : API MediaWiki (ADR-024), 1 requête toutes les 2 s au plus, `action=parse` évité (1 toutes les 30 s au plus), gzip, un client HTTP réutilisé, une seule IP, cache local systématique dans `Data/_cache/` (ignoré par git).
 - **User-Agent** : `EsportManager/0.1 (<contact>)`, contact lu dans la variable `EM_LIQUIPEDIA_CONTACT` que l'utilisateur définit lui-même ; le script refuse de démarrer sans elle (ADR-026). N'écris jamais l'adresse dans un fichier.
-- Attribution CC-BY-SA 3.0 dans `Data/LICENSES.md` et dans les crédits du jeu. Les données réelles vont dans le pack local (`UserData/`).
+- Attribution CC-BY-SA 3.0 dans `Data/LICENSES.md` (à créer avant le premier fichier importé) et dans les crédits du jeu. Identités, équipes, tournois et résultats réels vont dans `Data/` ; personnalités, attributs estimés et images dans `UserData/` (ADR-039).
 - **HLTV** : aucune extraction automatisée, lecture ponctuelle seulement. `WebFetch` est refusé sur ces deux sites, et un hook refuse les requêtes en ligne de commande vers eux (`.claude/settings.json`, `.claude/hooks/garde-sources.sh`).
 - Toute source : URL et date de consultation dans le fichier de l'entité.
 - Recherche bornée : un sujet à la fois, plafond de requêtes fixé d'avance, fichier écrit au fil de l'eau (ADR-011, ADR-019).
@@ -111,8 +111,8 @@ CLAUDE.md · PROMPT_MAITRE.md · QUESTIONS.md
 .claude/       settings.json · agents/ · skills/ · rules/ · hooks/
 Docs/          STATUS · GDD · BACKLOG · JOURNAL · CHANGELOG · TOOLS · DATA_SCHEMA · memory/ · Calibration/ · QA/ · Screenshots/ (à venir)
 Research/      recherche sourcée (genre/, histoire/, economie/, ecosysteme/, questions-ouvertes.md)
-Data/          données neutres du jeu de base (eras/, world/, teams/, …) · LICENSES.md (à venir, avec la première donnée tirée de Liquipedia) · _cache/ (ignoré)
+Data/          données du jeu, vrais noms sourcés compris (eras/, world/, teams/, …) · LICENSES.md (à venir, avec la première donnée tirée de Liquipedia) · _cache/ (ignoré)
 Tools/         SimHarness/ (tests hors Unity) · runner/ (runner headless) · validators/ (validation entre fichiers, ADR-038) · ingestion/ (à venir, phase 4)
-UserData/      packs réels de l'utilisateur (ignoré par git)
+UserData/      données privées : personnalités, attributs estimés, images, packs personnels (ignoré par git)
 Assets/_Project/  Scripts/ (Sim/Core, Sim/Games/CounterStrike, Data, Game, UI, DebugTools, Editor) · UI/ · Scenes/ · Tests/EditMode/ · Art/ · Audio/ · Data/ · Settings/ · ThirdParty/
 ```
