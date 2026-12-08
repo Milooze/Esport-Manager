@@ -12,6 +12,6 @@ description: Ajouter à la base un joueur, une équipe, un tournoi ou une règle
    - règle de jeu datée → nouveau fichier daté (`Data/eras/rulesets/<jeu>-<AAAA-MM-JJ>.json`), jamais une modification rétroactive.
 3. **Rechercher** (entité réelle ou fait historique) : sous-agent `historien`, un sujet, plafond de requêtes annoncé. Liquipedia seulement par le script d'ingestion (API MediaWiki, règles de `data.md`) ; HLTV jamais en automatique.
 4. **Écrire** : identifiant kebab-case = nom du fichier ; champs du type C# uniquement (lecture stricte) ; `provenance` complète (statut, sources avec URL et date, notes) ; estimations marquées avec leur méthode ; doutes en `uncertain` et dans `Research/questions-ouvertes.md`. Personnalité réelle : seulement des comportements publics documentés, sinon neutre.
-5. **Valider** : `dotnet test Tools/SimHarness/EM.Sim.Tests` (charge tout `Data/`) ; validateurs de `Tools/validators/` quand ils existent ; aucune référence cassée, aucun chevauchement de rosters, aucune date impossible.
+5. **Valider** : `dotnet test Tools/SimHarness/EM.Sim.Tests` (charge tout `Data/`) ; `dotnet run --project Tools/validators` à 0 (ADR-038, packs locaux compris) ; aucune référence cassée, aucun chevauchement de rosters, aucune date impossible.
 6. **Relire** : sous-agent `critique-qa` sur le fichier (vérité, provenance, neutralité).
 7. **Consigner** : `Docs/JOURNAL.md` (ce qui a été ajouté, sources, doutes), puis commit avec le fichier et, s'il y a lieu, la question ouverte.

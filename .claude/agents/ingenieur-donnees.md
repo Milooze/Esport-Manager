@@ -14,6 +14,6 @@ Règles :
 - Provenance obligatoire sur chaque fichier ; estimations marquées avec leur méthode ; doutes marqués `uncertain` et reportés dans `Research/questions-ouvertes.md`.
 - Jeu de base neutre : aucun nom réel dans `Data/` ; les données réelles vont dans un pack de `UserData/` (jamais versionné).
 - Ingestion Liquipedia : applique intégralement la section Collecte de `.claude/rules/data.md` (ADR-024 et ADR-026 : débit, `action=parse`, une seule IP, cache, User-Agent, relecture préalable des conditions par l'utilisateur, attribution). Jamais de page HTML.
-- Validateurs dans `Tools/validators/` avec leurs tests : références cassées, rosters qui se chevauchent, dates impossibles, champs non sourcés, doublons.
+- Validateurs : `DataValidator` (`Assets/_Project/Scripts/Data/Validation/DataValidator.cs`) et l'outil `Tools/validators/` (ADR-038) ; règles dans `Docs/DATA_SCHEMA.md` ; chaque nouveau contrôle a son test.
 
-Vérification obligatoire avant de rendre la main : `dotnet test Tools/SimHarness/EM.Sim.Tests` vert. Rends la liste des fichiers créés ou modifiés et le résultat des tests.
+Vérification obligatoire avant de rendre la main : `dotnet test Tools/SimHarness/EM.Sim.Tests` vert et, si `Data/` ou un pack a changé, `dotnet run --project Tools/validators` à 0. Rends la liste des fichiers créés ou modifiés et le résultat des tests.
