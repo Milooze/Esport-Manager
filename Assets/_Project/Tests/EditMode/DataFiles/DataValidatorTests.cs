@@ -114,6 +114,9 @@ namespace EM.Tests.DataFiles
         private static void AssertPackIssue(GameDataCatalog catalog, string fragment) =>
             Assert.That(catalog.PackIssues.Exists(e => e.Contains(fragment)), Is.True, "attendu « " + fragment + " » dans PackIssues :\n" + string.Join("\n", catalog.PackIssues));
 
+        private static void AssertLeakIssue(GameDataCatalog catalog, string fragment) =>
+            Assert.That(catalog.LeakGuardIssues.Exists(e => e.Contains(fragment)), Is.True, "attendu « " + fragment + " » dans LeakGuardIssues :\n" + string.Join("\n", catalog.LeakGuardIssues));
+
         private static void AssertNoError(GameDataCatalog catalog, string fragment) =>
             Assert.That(catalog.Errors.Exists(e => e.Contains(fragment)), Is.False, "« " + fragment + " » inattendu dans Errors :\n" + string.Join("\n", catalog.Errors));
 
@@ -121,14 +124,15 @@ namespace EM.Tests.DataFiles
         private static void AssertClean(GameDataCatalog catalog)
         {
             Assert.That(catalog.Errors, Is.Empty, string.Join("\n", catalog.Errors));
+            Assert.That(catalog.LeakGuardIssues, Is.Empty, string.Join("\n", catalog.LeakGuardIssues));
             var problems = catalog.PackIssues.FindAll(i => !i.Contains(" : doute : "));
             Assert.That(problems, Is.Empty, string.Join("\n", problems));
         }
 
-        /// <summary>Errors et Warnings sont ceux du jeu de base : ni nom ni identifiant d'une entité de pack, sans tenir compte de la casse.</summary>
+        /// <summary>Errors, Warnings et LeakGuardIssues ne citent ni nom ni identifiant d'une entité de pack, sans tenir compte de la casse.</summary>
         private static void AssertNoPackName(GameDataCatalog catalog, params string[] forbidden)
         {
-            foreach (var line in catalog.Errors.Concat(catalog.Warnings))
+            foreach (var line in catalog.Errors.Concat(catalog.Warnings).Concat(catalog.LeakGuardIssues))
             {
                 foreach (var name in forbidden)
                 {
@@ -868,12 +872,13 @@ namespace EM.Tests.DataFiles
 
         private const string GuardedFile = "Data/teams/club-test.json";
 
-        /// <summary>Le nom placé dans le fichier de base est signalé : fichier et pack dans Errors, détail dans PackIssues, aucun nom réel ni identifiant.</summary>
+        /// <summary>Le nom placé dans le fichier de base est signalé : fichier et pack dans LeakGuardIssues (Errors reste vide), détail dans PackIssues, aucun nom réel ni identifiant.</summary>
         private static GameDataCatalog AssertLeak(Action<World> arrange, Action<TestRoot> pack, string file, string detail, params string[] forbidden)
         {
             var catalog = Load(arrange, pack, RealPackId);
-            Assert.That(catalog.Errors.Exists(e => e.StartsWith("fichier " + file)), Is.True, "Errors :\n" + string.Join("\n", catalog.Errors) + "\nPackIssues :\n" + string.Join("\n", catalog.PackIssues));
-            AssertError(catalog, "fichier " + file + " : contient un nom d'une entité du pack " + RealPackId + " (détail dans PackIssues)");
+            Assert.That(catalog.Errors, Is.Empty, "une fuite n'est pas une erreur bloquante :\n" + string.Join("\n", catalog.Errors));
+            Assert.That(catalog.LeakGuardIssues.Exists(e => e.StartsWith("fichier " + file)), Is.True, "LeakGuardIssues :\n" + string.Join("\n", catalog.LeakGuardIssues) + "\nPackIssues :\n" + string.Join("\n", catalog.PackIssues));
+            AssertLeakIssue(catalog, "fichier " + file + " : contient un nom d'une entité du pack " + RealPackId + " (détail dans PackIssues)");
             AssertPackIssue(catalog, "garde des noms réels : " + file + " contient un nom de " + detail);
             AssertNoPackName(catalog, forbidden);
             return catalog;
@@ -883,7 +888,7 @@ namespace EM.Tests.DataFiles
         public void A_real_name_in_a_base_file_is_an_error_without_copying_the_name_or_the_id()
         {
             var catalog = AssertLeak(w => w.Org.DefaultName = "Club EXEMPLE de test", root => RealPack(root), GuardedFile, "le joueur exemple-reel", "exemple", "equipe-reelle-test");
-            Assert.That(catalog.Errors.Count, Is.EqualTo(1), string.Join("\n", catalog.Errors));
+            Assert.That(catalog.LeakGuardIssues.Count, Is.EqualTo(1), string.Join("\n", catalog.LeakGuardIssues));
         }
 
         [Test]
@@ -932,7 +937,8 @@ namespace EM.Tests.DataFiles
         [Test]
         public void A_pack_tournament_name_is_guarded()
         {
-            AssertLeak(w => w.Tournament.DefaultName = "Tournoi Inventé Open", root => RealPack(root, tournament: t => { }), "Data/tournaments/tournoi-test.json", "le tournoi tournoi-reel-test", "tournoi inventé", "tournoi-reel-test");
+            // Participants et résultats du tournoi réel portent des noms distincts de ceux du tournoi de base : seul son nom le désigne.
+            AssertLeak(w => w.Tournament.DefaultName = "Tournoi Inventé Open", root => RealPack(root, tournament: t => RenameTeams(t, null, null)), "Data/tournaments/tournoi-test.json", "le tournoi tournoi-reel-test", "tournoi inventé", "tournoi-reel-test");
         }
 
         [Test]
@@ -955,14 +961,14 @@ namespace EM.Tests.DataFiles
         [TestCase(NameTarget.Sponsor)]
         public void Names_of_circuits_tiers_and_sponsors_of_a_names_pack_are_guarded(NameTarget target)
         {
-            Action<TestRoot> names = root => NamesPack(root, "noms-reels-test", PackKind.Names, new NameEntry { Id = "ladder", Target = target, Name = "Nomreel Special" });
+            Action<TestRoot> names = root => NamesPack(root, "noms-reels-test", PackKind.Names, new NameEntry { Id = "id-autre", Target = target, Name = "Nomreel Special" });
             var catalog = Load(w =>
             {
                 w.Eco.Circuits[0].DefaultName = "Nomreel Special";
                 w.Eco.Tiers[0].DefaultName = "Nomreel Special";
             }, names, "noms-reels-test");
-            AssertError(catalog, "fichier Data/world/ecosystems/test-eco.json : contient un nom d'une entité du pack noms-reels-test (détail dans PackIssues)");
-            AssertPackIssue(catalog, "garde des noms réels : Data/world/ecosystems/test-eco.json contient un nom de le nom " + target + " ladder du pack de noms noms");
+            AssertLeakIssue(catalog, "fichier Data/world/ecosystems/test-eco.json : contient un nom d'une entité du pack noms-reels-test (détail dans PackIssues)");
+            AssertPackIssue(catalog, "garde des noms réels : Data/world/ecosystems/test-eco.json contient un nom de le nom " + target + " id-autre du pack de noms noms");
             AssertNoPackName(catalog, "nomreel");
         }
 
@@ -982,8 +988,8 @@ namespace EM.Tests.DataFiles
             AssertLeak(w => w.Eco.Circuits[1].DefaultName = "Nomreel Special", root =>
             {
                 RealPack(root);
-                NamesPack(root, RealPackId, PackKind.Real, new NameEntry { Id = "league", Target = NameTarget.Circuit, Name = "Nomreel Special" });
-            }, "Data/world/ecosystems/test-eco.json", "le nom Circuit league du pack de noms noms", "nomreel");
+                NamesPack(root, RealPackId, PackKind.Real, new NameEntry { Id = "id-autre", Target = NameTarget.Circuit, Name = "Nomreel Special" });
+            }, "Data/world/ecosystems/test-eco.json", "le nom Circuit id-autre du pack de noms noms", "nomreel");
         }
 
         [Test]
@@ -1068,21 +1074,361 @@ namespace EM.Tests.DataFiles
                 var catalog = GameDataCatalog.Load(root.Root, new[] { RealPackId });
                 Assert.That(catalog.Errors, Is.Empty, string.Join("\n", catalog.Errors));
                 Assert.That(catalog.Warnings, Is.Empty);
+                Assert.That(catalog.LeakGuardIssues, Is.Empty, string.Join("\n", catalog.LeakGuardIssues));
             }
         }
 
         [Test]
         public void The_guard_runs_for_a_names_pack_but_not_for_a_custom_pack()
         {
-            Action<TestRoot> names = root => NamesPack(root, "noms-reels-test", PackKind.Names, new NameEntry { Id = "ladder", Target = NameTarget.Circuit, Name = "Exemple Circuit" });
-            AssertError(Load(w => w.Org.DefaultName = "Exemple Circuit", names, "noms-reels-test"), "contient un nom d'une entité du pack noms-reels-test");
+            Action<TestRoot> names = root => NamesPack(root, "noms-reels-test", PackKind.Names, new NameEntry { Id = "id-autre", Target = NameTarget.Circuit, Name = "Exemple Circuit" });
+            AssertLeakIssue(Load(w => w.Org.DefaultName = "Exemple Circuit", names, "noms-reels-test"), "contient un nom d'une entité du pack noms-reels-test");
             AssertClean(Load(w => w.Org.DefaultName = "Exemple Club", CustomPack, CustomPackId));
         }
 
         [Test]
-        public void A_real_name_shorter_than_four_characters_is_not_guarded()
+        public void A_real_name_shorter_than_four_characters_is_guarded_only_as_the_whole_value_of_a_name_field()
         {
-            AssertClean(Load(w => w.Org.DefaultName = "Zed Club", root => RealPack(root, player: p => p.Identity.Nickname = "Zed"), RealPackId));
+            Action<TestRoot> pack = root => RealPack(root, player: p => p.Identity.Nickname = "Zed");
+            AssertLeak(w => w.Player.Identity.Nickname = "zED", pack, "Data/players/joueur-test.json", "le joueur exemple-reel", "zed");
+            AssertLeak(w => w.Player.Identity.Aliases.Add("Zed"), pack, "Data/players/joueur-test.json", "le joueur exemple-reel", "zed");
+            AssertLeak(w => w.Org.ShortName = "Zed", pack, GuardedFile, "le joueur exemple-reel", "zed");
+
+            // Le nom d'un club (defaultName) se compare aussi à la valeur entière ; jamais comme partie d'une valeur, ni avec une autre lettre.
+            AssertLeak(w => w.Org.DefaultName = "Zed", pack, GuardedFile, "le joueur exemple-reel", "zed");
+            AssertClean(Load(w => w.Org.DefaultName = "Zed Club", pack, RealPackId));
+            AssertClean(Load(w => w.Player.Identity.Nickname = "Zed2", pack, RealPackId));
+            AssertClean(Load(w => w.Player.Identity.Nickname = "Zéd", pack, RealPackId));
+        }
+
+        [Test]
+        public void A_short_real_name_is_compared_in_nfc()
+        {
+            AssertLeak(w => w.Player.Identity.Nickname = "\u00c9a", root => RealPack(root, player: p => p.Identity.Nickname = "E\u0301a"), "Data/players/joueur-test.json", "le joueur exemple-reel", "éa");
+        }
+
+        [Test]
+        public void A_real_name_written_in_decomposed_form_in_the_pack_is_guarded()
+        {
+            AssertLeak(w => w.Org.DefaultName = "Club \u00c9clair", root => RealPack(root, player: p => p.Identity.Nickname = "E\u0301clair"), GuardedFile, "le joueur exemple-reel", "éclair", "eclair");
+        }
+
+        // --- Entrées d'un pack de noms sans cible : lues d'après l'identifiant dans le jeu de base ---
+
+        private static Action<TestRoot> NamesOnly(params NameEntry[] entries) => root => NamesPack(root, "noms-reels-test", PackKind.Names, entries);
+
+        [TestCase("league")]
+        [TestCase("t2")]
+        [TestCase("sponsor-a")]
+        [TestCase("id-inconnu-du-jeu")]
+        public void A_name_entry_without_target_is_guarded_when_its_id_is_a_circuit_a_tier_a_sponsor_or_unknown(string id)
+        {
+            var catalog = Load(w => w.Org.DefaultName = "Nomreel Sanscible", NamesOnly(new NameEntry { Id = id, Name = "Nomreel Sanscible" }), "noms-reels-test");
+            Assert.That(catalog.Errors, Is.Empty);
+            AssertLeakIssue(catalog, "fichier " + GuardedFile + " : contient un nom d'une entité du pack noms-reels-test (détail dans PackIssues)");
+            AssertPackIssue(catalog, "garde des noms réels : " + GuardedFile + " contient un nom de le nom ");
+            AssertNoPackName(catalog, "nomreel");
+            Assert.That(catalog.GuardedNameCounts["noms-reels-test"], Is.EqualTo(1));
+        }
+
+        [TestCase("map-a")]
+        [TestCase("awp")]
+        [TestCase("cs")]
+        public void A_name_entry_without_target_is_ignored_when_its_id_is_a_map_an_item_or_a_game_module(string id)
+        {
+            var catalog = Load(w => w.Org.DefaultName = "Nomreel Sanscible", NamesOnly(new NameEntry { Id = id, Name = "Nomreel Sanscible" }), "noms-reels-test");
+            AssertClean(catalog);
+            Assert.That(catalog.GuardedNameCounts["noms-reels-test"], Is.EqualTo(0));
+        }
+
+        private const string Redundant = "pack noms-reels-test : entrée ";
+        private const string RedundantTail = " : nom identique à un nom du jeu de base, à retirer du pack local";
+
+        [Test]
+        public void A_name_entry_equal_to_a_base_name_is_reported_as_redundant_even_for_the_same_id()
+        {
+            // Palier « t2 » : nom de base « Tier 2 » ; casse ignorée. Aucune exclusion calculée sur Data/ : le constat vient toujours.
+            var same = Load(null, NamesOnly(new NameEntry { Id = "t2", Name = "TIER 2" }), "noms-reels-test");
+            AssertLeakIssue(same, Redundant + "t2" + RedundantTail);
+            Assert.That(same.GuardedNameCounts["noms-reels-test"], Is.EqualTo(1));
+            AssertNoPackName(same, "tier 2");
+            Assert.That(same.Errors, Is.Empty);
+
+            // Avec une cible écrite, même résultat.
+            AssertLeakIssue(Load(null, NamesOnly(new NameEntry { Id = "t2", Target = NameTarget.Tier, Name = "Tier 2" }), "noms-reels-test"), Redundant + "t2" + RedundantTail);
+
+            // Un vrai nom recopié dans le defaultName du même id : le constat vient aussi (retirer l'entrée sans lire Data/ cacherait la fuite).
+            string circuit = TestWorld.Ecosystem().Circuits[0].Id;
+            AssertLeakIssue(Load(w => w.Eco.Circuits[0].DefaultName = "Nomreel Special", NamesOnly(new NameEntry { Id = circuit, Name = "Nomreel Special" }), "noms-reels-test"), Redundant + circuit + RedundantTail);
+        }
+
+        [Test]
+        public void A_name_entry_is_compared_in_nfc_whatever_the_form_written_in_data_or_in_the_pack()
+        {
+            AssertLeakIssue(Load(w => w.Eco.Tiers[1].DefaultName = "Ligué", NamesOnly(new NameEntry { Id = "t1", Name = "Ligué" }), "noms-reels-test"), Redundant + "t1" + RedundantTail);
+            AssertLeakIssue(Load(w => w.Eco.Tiers[1].DefaultName = "Ligué", NamesOnly(new NameEntry { Id = "t1", Name = "Ligué" }), "noms-reels-test"), Redundant + "t1" + RedundantTail);
+        }
+
+        [Test]
+        public void A_name_entry_that_only_appears_inside_a_longer_name_is_a_leak_but_not_redundant()
+        {
+            var catalog = Load(w => w.Org.DefaultName = "Tier Deux Special Club", NamesOnly(new NameEntry { Id = "t2", Name = "Tier Deux Special" }), "noms-reels-test");
+            AssertLeakIssue(catalog, "contient un nom d'une entité du pack noms-reels-test");
+            Assert.That(catalog.LeakGuardIssues.Exists(i => i.Contains("nom identique")), Is.False);
+        }
+
+        [Test]
+        public void An_unreadable_data_file_is_a_leak_guard_issue_and_not_an_error()
+        {
+            var catalog = Load(null, root =>
+            {
+                NamesPack(root, "noms-reels-test", PackKind.Names, new NameEntry { Id = "league", Name = "Nomreel Un" });
+                root.Write(Path.Combine(root.Data, "autre", "illisible.json"), "{ pas du json");
+            }, "noms-reels-test");
+            AssertLeakIssue(catalog, "fichier Data/autre/illisible.json : illisible pour la garde des noms réels");
+            Assert.That(catalog.Errors.Exists(e => e.Contains("illisible pour la garde")), Is.False, string.Join("\n", catalog.Errors));
+        }
+
+        [Test]
+        public void Each_names_pack_is_counted_on_its_own_terms()
+        {
+            Action<TestRoot> two = root =>
+            {
+                NamesPack(root, "noms-un", PackKind.Names, new NameEntry { Id = "league", Name = "Nomreel Un" });
+                NamesPack(root, "noms-deux", PackKind.Names, new NameEntry { Id = "league", Name = "Nomreel Deux" }, new NameEntry { Id = "tier2", Name = "Nomreel Trois" });
+            };
+            var catalog = Load(null, two, "noms-un", "noms-deux");
+            Assert.That(catalog.GuardedNameCounts["noms-un"], Is.EqualTo(1));
+            Assert.That(catalog.GuardedNameCounts["noms-deux"], Is.EqualTo(2));
+        }
+
+        [Test]
+        public void A_pack_that_gives_no_guarded_name_is_counted_as_zero_and_one_that_does_as_its_distinct_names()
+        {
+            Action<TestRoot> two = root => NamesPack(root, "noms-reels-test", PackKind.Names,
+                new NameEntry { Id = "league", Name = "Nomreel Un" },
+                new NameEntry { Id = "tier2", Name = "Nomreel Deux" },
+                new NameEntry { Id = "map-a", Name = "Nomcarte Speciale" });
+            Assert.That(Load(null, two, "noms-reels-test").GuardedNameCounts["noms-reels-test"], Is.EqualTo(2));
+            Assert.That(Load(null, root => RealPack(root), RealPackId).GuardedNameCounts[RealPackId], Is.GreaterThan(0));
+            Assert.That(Load().GuardedNameCounts, Is.Empty, "sans pack Real ni Names, la garde ne tourne pas");
+        }
+
+        // --- Constats de la garde : liste séparée, non bloquante pour jouer ---
+
+        [Test]
+        public void A_coincidence_with_a_fictional_name_is_a_leak_guard_issue_and_not_an_error()
+        {
+            using (var root = TestRoot.Create(false))
+            {
+                CopyRealData(root);
+                RealPack(root, player: p => p.Identity.Nickname = "Static");
+                var catalog = GameDataCatalog.Load(root.Root, new[] { RealPackId });
+                Assert.That(catalog.Errors, Is.Empty, string.Join("\n", catalog.Errors));
+                Assert.That(catalog.Warnings, Is.Empty);
+                Assert.That(catalog.LeakGuardIssues, Is.EqualTo(new[] { "fichier Data/teams/club-crown-static.json : contient un nom d'une entité du pack " + RealPackId + " (détail dans PackIssues)" }));
+            }
+        }
+
+        // --- Champs de Data/ comparés ---
+
+        [Test]
+        public void A_full_name_written_in_two_fields_of_a_base_person_is_guarded_but_a_single_field_is_not()
+        {
+            Action<Player> named = p =>
+            {
+                p.Identity.GivenName = "Prenomtest";
+                p.Identity.FamilyName = "Nomtest";
+            };
+            AssertLeak(w =>
+            {
+                w.Player.Identity.GivenName = "Prenomtest";
+                w.Player.Identity.FamilyName = "Nomtest";
+            }, root => RealPack(root, player: named), "Data/players/joueur-test.json", "le joueur exemple-reel", "prenomtest", "nomtest");
+            AssertClean(Load(w =>
+            {
+                w.Player.Identity.GivenName = "Prenomtest";
+                w.Player.Identity.FamilyName = "Autrenom";
+            }, root => RealPack(root, player: named), RealPackId));
+        }
+
+        [Test]
+        public void The_label_of_a_dated_ruleset_is_not_compared()
+        {
+            // Un libellé de règles cite des cartes et des armes admises (ADR-031) : ni lui ni aucun label n'est comparé.
+            var catalog = Load(w => w.Ruleset.Label = "Tournoi Inventé Open Inferno", root => RealPack(root, tournament: t => RenameTeams(t, "Équipe distincte de test", "Équipe distincte de test"), player: p => p.Identity.Nickname = "Inferno"), RealPackId);
+            Assert.That(catalog.PackIssues.FindAll(i => !i.Contains(" : doute : ")), Is.Empty, string.Join(" / ", catalog.PackIssues));
+        }
+
+        [Test]
+        public void A_term_equal_to_the_display_name_of_a_map_an_item_or_a_module_is_not_guarded()
+        {
+            var catalog = Load(w =>
+            {
+                w.Ruleset.MapPool.Add("de_testmap");
+                w.Org.DefaultName = "Testmap";
+                w.Org2.DefaultName = "Map A";
+                w.Player.Identity.Nickname = "AWP";
+            }, root => RealPack(root, player: p =>
+            {
+                p.Identity.Nickname = "Testmap";
+                p.Identity.Aliases.Add("map_a");
+                p.Identity.Aliases.Add("awp");
+            }), RealPackId);
+            AssertClean(catalog);
+            Assert.That(catalog.GuardedNameCounts[RealPackId], Is.GreaterThan(0), "les autres noms du pack restent gardés");
+        }
+
+        [Test]
+        public void A_short_name_is_guarded_from_every_source_in_exact_equality_of_the_whole_value()
+        {
+            // defaultName d'une structure de pack, abrégé en shortName de base.
+            AssertLeak(w => w.Org2.ShortName = "Zed", root => RealPack(root, org: o => o.DefaultName = "Zed"), "Data/teams/club-deux.json", "la structure equipe-reelle-test", "zed");
+            AssertClean(Load(w => w.Org2.ShortName = "Zed Club", root => RealPack(root, org: o => o.DefaultName = "Zed"), RealPackId));
+
+            // organizationName d'une appartenance de pack, retrouvé dans un participant de base.
+            AssertLeak(w => { w.Tournament.Participants[2].OrganizationName = "Abc"; w.Tournament.Results[1].OrganizationName = "Abc"; }, root => RealPack(root, player: p => p.Memberships[0].OrganizationName = "Abc"), "Data/tournaments/tournoi-test.json", "le joueur exemple-reel", "abc");
+
+            // entrée d'un pack de noms.
+            var catalog = Load(w => w.Org.DefaultName = "Ab", NamesOnly(new NameEntry { Id = "league", Name = "Ab" }), "noms-reels-test");
+            AssertLeakIssue(catalog, "fichier " + GuardedFile + " : contient un nom d'une entité du pack noms-reels-test");
+            Assert.That(catalog.GuardedNameCounts["noms-reels-test"], Is.EqualTo(1), "un pack dont le seul nom est court protège un nom");
+        }
+
+        [Test]
+        public void A_real_entity_discarded_when_read_still_feeds_the_guard()
+        {
+            // Fiche invalide (code pays) : écartée dès la lecture, son pseudo reste gardé.
+            Action<TestRoot> invalid = root => RealPack(root, player: p =>
+            {
+                p.Identity.Nickname = "Pseudoecarte";
+                p.Identity.Nationalities.Add("zzz1");
+            });
+            AssertLeak(w => w.Org.DefaultName = "Pseudoecarte Club", invalid, GuardedFile, "le joueur exemple-reel", "pseudoecarte");
+
+            // Identifiant déjà pris par une fiche de base : écartée aussi, pseudo gardé.
+            Action<TestRoot> duplicate = root => RealPack(root, player: p =>
+            {
+                p.Id = "joueur-test";
+                p.Identity.Nickname = "Pseudodouble";
+            });
+            var catalog = AssertLeak(w => w.Org.DefaultName = "Pseudodouble Club", duplicate, GuardedFile, "le joueur joueur-test", "pseudodouble");
+            AssertPackIssue(catalog, "identifiant déjà pris");
+        }
+
+        // --- Errors sans entité de pack ---
+
+        [Test]
+        public void A_base_membership_in_a_pack_organization_does_not_check_its_dates_in_errors()
+        {
+            var catalog = Load(w =>
+            {
+                w.Player.Memberships[0].OrganizationId = "equipe-reelle-test";
+                w.Player.Memberships[0].ValidFrom = new PartialDate(2016, 1, 1);
+            }, root => RealPack(root), RealPackId);
+            AssertError(catalog, "joueur joueur-test : appartenance (2016-01-01) : organisation d'un pack, hors de portée du jeu de base");
+            AssertNoError(catalog, "fondation");
+            AssertNoPackName(catalog, "equipe-reelle-test", "Équipe Inventée", "2018");
+        }
+
+        [Test]
+        public void A_base_position_in_a_pack_organization_does_not_check_its_dates_in_errors()
+        {
+            var catalog = Load(w =>
+            {
+                w.Staff.Positions[0].OrganizationId = "equipe-reelle-test";
+                w.Staff.Positions[0].ValidFrom = new PartialDate(2016, 1, 1);
+            }, root => RealPack(root), RealPackId);
+            AssertError(catalog, "staff coach-test : poste (2016-01-01) : organisation d'un pack, hors de portée du jeu de base");
+            AssertNoError(catalog, "fondation");
+            AssertNoPackName(catalog, "equipe-reelle-test", "Équipe Inventée", "2018");
+        }
+
+        [Test]
+        public void A_base_reference_to_a_pack_organization_discarded_when_read_does_not_name_it()
+        {
+            Action<TestRoot> invalid = root => RealPack(root, org: o => o.CountryCode = "xx1");
+            var catalog = Load(w => w.Player.Memberships[0].OrganizationId = "equipe-reelle-test", invalid, RealPackId);
+            AssertPackIssue(catalog, "pack " + RealPackId + " : organisation equipe-reelle-test : fiche écartée");
+            AssertError(catalog, "joueur joueur-test : appartenance (2024-01-15) : organisation d'un pack, hors de portée du jeu de base");
+            AssertNoError(catalog, "introuvable");
+            AssertNoPackName(catalog, "equipe-reelle-test", "Équipe Inventée");
+            AssertPackIssue(catalog, "jeu de base : joueur joueur-test : appartenance (2024-01-15) : organisation equipe-reelle-test du pack " + RealPackId + " hors de portée");
+        }
+
+        [Test]
+        public void A_pack_reference_to_a_pack_organization_discarded_when_read_discards_the_referencing_sheet()
+        {
+            Action<TestRoot> invalid = root => RealPack(root, org: o => o.CountryCode = "xx1");
+            var catalog = Load(null, invalid, RealPackId);
+            AssertPackIssue(catalog, "pack " + RealPackId + " : staff coach-reel-test : poste (2025) : organisation equipe-reelle-test écartée");
+            Assert.That(catalog.Errors, Is.Empty);
+        }
+
+        // --- Couverture des sources de termes (une source à la fois) ---
+
+        private static void RenameTeams(Tournament tournament, string participant, string result)
+        {
+            tournament.Participants[2].OrganizationName = participant ?? "Participant distinct de test";
+            tournament.Results[1].OrganizationName = result ?? "Résultat distinct de test";
+        }
+
+        [Test]
+        public void A_participant_name_alone_of_a_pack_tournament_is_guarded()
+        {
+            AssertLeak(w => w.Org.DefaultName = "Equipe participante seule", root => RealPack(root, tournament: t => RenameTeams(t, "Equipe participante seule", null)), GuardedFile, "le tournoi tournoi-reel-test", "participante seule", "tournoi-reel-test");
+        }
+
+        [Test]
+        public void A_result_name_alone_of_a_pack_tournament_is_guarded()
+        {
+            AssertLeak(w => w.Org.DefaultName = "Equipe classee seule", root => RealPack(root, tournament: t => RenameTeams(t, null, "Equipe classee seule")), GuardedFile, "le tournoi tournoi-reel-test", "classee seule", "tournoi-reel-test");
+        }
+
+        [Test]
+        public void The_names_of_a_custom_pack_are_not_guarded_even_when_a_real_pack_is_loaded()
+        {
+            Action<TestRoot> both = root =>
+            {
+                CustomPack(root);
+                NamesPack(root, CustomPackId, PackKind.Custom, new NameEntry { Id = "league", Target = NameTarget.Circuit, Name = "Nomperso Special" });
+                RealPack(root);
+            };
+            var catalog = Load(w => w.Org.DefaultName = "Nomperso Special", both, CustomPackId, RealPackId);
+            AssertClean(catalog);
+            Assert.That(catalog.GuardedNameCounts.ContainsKey(CustomPackId), Is.False);
+        }
+
+        [Test]
+        public void The_guard_reports_terms_in_sorted_order_whatever_the_order_they_were_collected_in()
+        {
+            // Collecte : la structure (« Zulu ») avant le joueur (« Alpha »). Ordre attendu : les termes triés.
+            Action<TestRoot> pack = root => RealPack(root, org: o => o.DefaultName = "Zulu Terme", player: p => p.Identity.Nickname = "Alpha Terme");
+            var catalog = Load(w => w.Org.DefaultName = "Zulu Terme Alpha Terme", pack, RealPackId);
+            var lines = catalog.PackIssues.FindAll(i => i.Contains("garde des noms réels"));
+            Assert.That(lines, Is.EqualTo(new[]
+            {
+                "pack " + RealPackId + " : garde des noms réels : " + GuardedFile + " contient un nom de le joueur exemple-reel",
+                "pack " + RealPackId + " : garde des noms réels : " + GuardedFile + " contient un nom de la structure equipe-reelle-test",
+            }));
+        }
+
+        [Test]
+        public void The_guard_reports_the_owners_of_a_term_in_sorted_order()
+        {
+            // Collecte : le joueur avant la structure écartée (fiche invalide, ajoutée en dernier). Ordre attendu : triés.
+            Action<TestRoot> pack = root => RealPack(root, org: o =>
+            {
+                o.CountryCode = "xx1";
+                o.Aliases.Add("Termecommun");
+            }, player: p => p.Identity.Nickname = "Termecommun");
+            var catalog = Load(w => w.Org.DefaultName = "Termecommun Club", pack, RealPackId);
+            var lines = catalog.PackIssues.FindAll(i => i.Contains("garde des noms réels"));
+            Assert.That(lines, Is.EqualTo(new[]
+            {
+                "pack " + RealPackId + " : garde des noms réels : " + GuardedFile + " contient un nom de la structure equipe-reelle-test",
+                "pack " + RealPackId + " : garde des noms réels : " + GuardedFile + " contient un nom de le joueur exemple-reel",
+            }));
         }
 
         [Test]
@@ -1104,9 +1450,126 @@ namespace EM.Tests.DataFiles
                 org: o => o.DefaultName = "Nomstructure Defaut");
             var first = Load(arrange, pack, RealPackId);
             var second = Load(arrange, pack, RealPackId);
-            Assert.That(first.Errors, Is.EqualTo(second.Errors));
+            Assert.That(first.LeakGuardIssues, Is.EqualTo(second.LeakGuardIssues));
             Assert.That(first.PackIssues, Is.EqualTo(second.PackIssues));
             Assert.That(first.PackIssues.FindAll(i => i.Contains("garde des noms réels")).Count, Is.EqualTo(2));
+        }
+
+        // --- Errors sans id de structure de pack, même écartée (OrganizationLabel) ---
+
+        [Test]
+        public void A_base_membership_or_position_before_the_birth_in_a_discarded_pack_organization_does_not_name_it()
+        {
+            Action<World> membership = w =>
+            {
+                w.Player.Memberships[0].OrganizationId = "equipe-reelle-test";
+                w.Player.Memberships[0].ValidFrom = new PartialDate(2002, 12);
+            };
+            Action<World> position = w =>
+            {
+                w.Staff.Positions[0].OrganizationId = "equipe-reelle-test";
+                w.Staff.Positions[0].ValidFrom = new PartialDate(1980);
+            };
+
+            // Écartée dès la lecture, puis écartée par la passe (parent introuvable).
+            foreach (Action<TestRoot> pack in new Action<TestRoot>[]
+            {
+                root => RealPack(root, org: o => o.CountryCode = "xx1"),
+                root => RealPack(root, org: o => o.ParentOrganizationId = "equipe-absente"),
+            })
+            {
+                foreach (var arrange in new[] { membership, position })
+                {
+                    var catalog = Load(arrange, pack, RealPackId);
+                    AssertError(catalog, "commence avant la naissance");
+                    AssertNoPackName(catalog, "equipe-reelle-test", "Équipe Inventée");
+                }
+            }
+        }
+
+        [Test]
+        public void A_pack_duplicate_of_a_base_organization_id_keeps_the_base_checks_and_label()
+        {
+            string baseId = TestWorld.Organization().Id;
+            Action<TestRoot> pack = root => RealPack(root, org: o => o.Id = baseId);
+
+            var membership = Load(w => w.Player.Memberships[0].ValidFrom = new PartialDate(2014, 6), pack, RealPackId);
+            AssertError(membership, "commence avant la fondation");
+
+            var position = Load(w => w.Staff.Positions[0].ValidFrom = new PartialDate(1980), pack, RealPackId);
+            Assert.That(position.Errors, Has.Some.Contains("à " + baseId + " (1980) : commence avant la naissance"));
+            Assert.That(position.Errors, Has.None.Contains("une structure d'un pack"));
+        }
+
+        // --- Fichiers d'un pack refusés à la lecture : comptés, noms gardés quand le JSON se relit ---
+
+        private static string WithUnknownField(string path)
+        {
+            File.WriteAllText(path, File.ReadAllText(path, Encoding.UTF8).Replace("\"schemaVersion\": 1,", "\"schemaVersion\": 1,\n  \"champInconnu\": 1,"), new UTF8Encoding(false));
+            return path;
+        }
+
+        [Test]
+        public void A_pack_file_refused_by_the_strict_read_is_counted_and_its_names_are_still_guarded()
+        {
+            Action<TestRoot> pack = root =>
+            {
+                RealPack(root);
+                var second = TestPeople.RealPlayer();
+                second.Id = "exemple-reel-deux";
+                second.Identity.Nickname = "Pseudosouple";
+                WithUnknownField(root.WritePackEntity(RealPackId, "players", second));
+            };
+            var catalog = Load(w => w.Org.DefaultName = "Pseudosouple Club", pack, RealPackId);
+            AssertLeakIssue(catalog, "pack " + RealPackId + " : 1 fichier(s) illisible(s) ou écarté(s) à la lecture");
+            AssertLeakIssue(catalog, "fichier " + GuardedFile + " : contient un nom d'une entité du pack " + RealPackId);
+            AssertNoPackName(catalog, "pseudosouple", "exemple-reel-deux");
+            Assert.That(catalog.Errors, Is.Empty);
+        }
+
+        [Test]
+        public void A_names_file_refused_when_read_is_counted_and_its_names_are_still_guarded()
+        {
+            // Deux noms du même id sur la même période : Validate refuse le fichier.
+            var catalog = Load(w => w.Org.DefaultName = "Nomreel Un Club", NamesOnly(new NameEntry { Id = "league", Name = "Nomreel Un" }, new NameEntry { Id = "league", Name = "Nomreel Deux" }), "noms-reels-test");
+            AssertLeakIssue(catalog, "pack noms-reels-test : 1 fichier(s) illisible(s) ou écarté(s) à la lecture");
+            AssertLeakIssue(catalog, "fichier " + GuardedFile + " : contient un nom d'une entité du pack noms-reels-test");
+            AssertNoPackName(catalog, "nomreel");
+            Assert.That(catalog.Errors, Is.Empty);
+        }
+
+        [Test]
+        public void A_names_file_that_is_not_json_is_counted_without_a_name()
+        {
+            Action<TestRoot> pack = root =>
+            {
+                NamesPack(root, "noms-reels-test", PackKind.Names, new NameEntry { Id = "league", Name = "Nomreel Un" });
+                root.Write(Path.Combine(root.Packs, "noms-reels-test", "names", "casse.json"), "{ pas du json");
+            };
+            var catalog = Load(null, pack, "noms-reels-test");
+            AssertLeakIssue(catalog, "pack noms-reels-test : 1 fichier(s) illisible(s) ou écarté(s) à la lecture");
+            Assert.That(catalog.GuardedNameCounts["noms-reels-test"], Is.EqualTo(1), "le fichier lisible reste gardé");
+        }
+
+        [Test]
+        public void A_real_entity_discarded_when_read_is_counted_and_a_custom_pack_never_is()
+        {
+            var duplicate = Load(null, root => RealPack(root, player: p => p.Id = "joueur-test"), RealPackId);
+            AssertLeakIssue(duplicate, "pack " + RealPackId + " : 1 fichier(s) illisible(s) ou écarté(s) à la lecture");
+
+            var custom = Load(null, root =>
+            {
+                CustomPack(root);
+                root.Write(Path.Combine(root.Packs, CustomPackId, "players", "casse.json"), "{ pas du json");
+            }, CustomPackId);
+            Assert.That(custom.LeakGuardIssues, Is.Empty);
+        }
+
+        [Test]
+        public void A_clean_real_pack_reports_no_unread_file()
+        {
+            var catalog = Load(null, root => RealPack(root), RealPackId);
+            Assert.That(catalog.LeakGuardIssues, Is.Empty);
         }
     }
 }

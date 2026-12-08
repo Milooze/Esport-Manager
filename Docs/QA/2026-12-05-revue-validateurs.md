@@ -66,6 +66,37 @@ Non corrigés dans ce commit ; à traiter avant l'import Liquipedia (`Docs/STATU
 - **Nouveau, mineur** (`Assets/_Project/Scripts/Data/Validation/DataValidator.cs:46`) : Le champ label des règles datées (CsRuleset.Label, Data/eras/rulesets) est un champ de nom affiché mais n'est pas comparé. Sonde P7 : un nom de tournoi réel placé dans un label n'est pas signalé (la sonde n'a réussi qu'à cause des participants de la fixture). Correction : Ajouter label à NameKeys, après avoir vérifié que les noms d'armes et de cartes des labels actuels (admis par l'ADR-031) ne déclenchent pas de faux positif ; sinon, consigner l'exclusion dans DATA_SCHEMA.
 - **Nouveau, mineur** (`Docs/DATA_SCHEMA.md:228`) : Les documents ne correspondent pas à l'état réel. DATA_SCHEMA et CHANGELOG renvoient à .claude/hooks/garde-commit.sh, absent du dépôt. DATA_SCHEMA l.220 promet qu'Errors ne cite aucune entité de pack, ce qui est faux. STATUS.md (2026-12-01, 277 tests) et JOURNAL.md ignorent les corrections du 2026-12-05. data.md l.52, CLAUDE.md l.114 et §8, ajouter-entite l.15 et ingenieur-donnees l.17 ne sont pas à jour. L'ADR-038 ne dit pas que la garde est inerte sur le pack local. Correction : Écrire « hook à installer » tant qu'il manque, corriger l.220 après le correctif, mettre à jour STATUS et JOURNAL (366 tests, hook non installé, garde inerte tant que les entrées sans cible ne sont pas gardées), et appliquer les lignes proposées dans .claude/ et CLAUDE.md.
 
+## Troisième et quatrième tours (2026-12-08)
+
+Même méthode : un ingénieur (`ingenieur-donnees`) corrige, un vérificateur (`critique-qa`) contrôle chaque point par le code, des sondes et des mutations sur une copie du dépôt, sans afficher ni écrire de nom réel (les sondes sur le vrai pack n'impriment que des ids, des codes et des comptes).
+
+Troisième tour (390 tests) : entrées sans cible lues d'après leur id dans le jeu de base, constats de la garde dans `LeakGuardIssues` (non bloquants pour jouer, code 1 dans l'outil), nom complet en deux champs, termes courts, `Errors` sans entité de pack, résumé de l'outil après la garde, hook réécrit. Le vérificateur a trouvé : l'exclusion « nom égal au nom de base du même id » calculée sur l'arbre de travail, donc contournable (bloquant) ; `label` comparé alors qu'il cite des cartes et des armes admises ; fichiers illisibles d'un pack qui retirent ses noms sans le dire ; termes courts limités à trois champs ; assertion manquante dans le test sur la copie du vrai `Data/` ; mutations survivantes ; hook contournable par la casse, `git.exe`, un chemin, `-C "x y"` ; documents trop affirmatifs ; un nom réel recopié dans `Docs/BACKLOG.md` (déjà publié).
+
+Quatrième tour (402 tests, puis 403 avec le correctif de la session principale) :
+
+| Point | État après vérification |
+|---|---|
+| 1. Exclusion supprimée, constat « nom identique » distinct, pack local nettoyé (deux entrées redondantes retirées, copie `.bak.txt` hors du dossier du pack) | corrigé ; sonde « même id » rejouée pour les 8 ids gardés : code 1. Survivent N3 (entrée courte redondante), N4 (redondance pour une entité), M41 |
+| 2. `label` non comparé ; formes de carte, d'objet et de module admises | partiel : le filtre prend les 68 formes tirées des IDENTIFIANTS, dont des mots courants (flash, smoke, scout…), jamais gardés ; sans lui, le vrai `Data/` ne donne aucun faux positif : il ouvre un trou sans rien éviter |
+| 3. Fichier de pack `Real` ou `Names` refusé à la lecture : compté, relu en souple | partiel : un `.json` à la racine du pack, dans un dossier inconnu ou dans un sous-dossier n'est ni lu, ni compté, ni gardé (code 0) ; relecture souple testée pour `nickname` et `name` seulement ; `aliases` écrit en chaîne non gardé ; la moitié « Custom » d'un test ne prouve rien |
+| 4. Termes courts de toutes sources ; `defaultName` et `organizationName` en égalité exacte | corrigé (N25 quasi équivalente) |
+| 5. Assertion `LeakGuardIssues` vide sur la copie du vrai `Data/` | corrigé ; le pseudo du test est désormais absorbé par le filtre du point 2 |
+| 6. `OrganizationLabel` et fiches écartées | régression : un doublon de pack d'un id de structure DE BASE masquait le contrôle de fondation et donnait le libellé « une structure d'un pack ». **Corrigé par la session principale** (`_gone` ne reçoit qu'un id qui n'est plus chargé), test `A_pack_duplicate_of_a_base_organization_id_keeps_the_base_checks_and_label` |
+| 7. Outil : pack manquant au résumé, aide, une erreur par manifeste | corrigé ; en mode par défaut, les `PackIssues` des packs locaux ne sont ni affichés ni comptés |
+| 8. Tests des mutations M7, M21b, M23, M23b, M32 | tuées ; M39 survit (rendue quasi équivalente par le filtre) ; formes NFD du test M7 écrites en caractères combinants bruts (à échapper) |
+| 9. Hook projet et script d'essai (45 cas) | partiel : 45 sur 45 par sed et par python ; `git status` lu AVANT la commande, donc « écrire dans `Data/` puis commiter » dans une même commande passe, comme merge, cherry-pick, `commit-tree` puis `update-ref`. « python absent » était faux (seul `python3` est le raccourci du Store) : **corrigé par la session principale** (python3, python, puis `py -3`) |
+| 10. `Docs/BACKLOG.md` sans le nom réel ; aucun autre nom du pack dans `Docs/` ni `Research/` | corrigé dans l'arbre de travail ; l'ancienne ligne reste dans l'historique publié (depuis 0cf1a90) |
+| 11. Documents | partiel ; « python absent », « aucun identifiant réel » et les limites incomplètes **corrigés par la session principale** (`Docs/DATA_SCHEMA.md`, ADR-038, CHANGELOG) |
+
+Mutations du quatrième tour : 32 appliquées une à une (suite complète à chaque fois), 16 tuées, 16 survivantes (N3, N4, N11, N11b, N11c, N12, N13, N14, N15, N16, N18, N20, N25, N26, N29, N30), plus M39 et M41. Sondes Q10 à Q13 propres (aucun id de pack dans `Errors`, sorties identiques sur deux chargements).
+
+Restes, pour le cinquième tour :
+- parcourir tout l'arbre d'un pack `Real` ou `Names` : chaque `.json` non chargé compté (code 1) et relu en souple ; afficher le nombre de `PackIssues` par pack local ;
+- remplacer le hook Claude par un hook git `pre-commit` versionné (`core.hooksPath`) qui lit l'index au moment du commit (couvre aussi alias, scripts, `-am`) ; garder le hook Claude en complément ou le retirer ;
+- retirer le filtre des formes de carte, d'objet et de module, ou le limiter aux cartes ;
+- constat « nom identique » : citer le fichier et le rang de l'entrée quand l'id est inconnu du jeu de base ;
+- tests des survivantes (champs souples, filtres d'entrée, comptes, pack Custom chargé avec un pack de noms, joueur lié de base vers un joueur de pack écarté, deux packs au même id d'entrée), formes NFD échappées, pseudo hors liste dans le test du vrai `Data/`.
+
 ## Non fait par les agents
 
 - Les fichiers de `.claude/` (règle `data.md`, skill `ajouter-entite`, agent `ingenieur-donnees`, hook `garde-commit.sh` et sa déclaration) ne sont modifiables que par la session principale : textes proposés dans `Docs/STATUS.md`. Projet de hook : `Tools/validators/garde-commit.projet.sh` (non déclaré, trous connus).

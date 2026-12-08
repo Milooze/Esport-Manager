@@ -17,11 +17,13 @@ namespace EM.Data.Validation
     /// impossibles, chevauchements, une année de WorldParams par jeu, garde contre la fuite de noms réels dans Data/.
     /// Appelé à la fin de <see cref="GameDataCatalog.Load(string, IEnumerable{string})"/> (ADR-038). Un problème d'une
     /// entité du jeu de base va dans Errors (bloquant), un doute (dates imprécises) dans Warnings. Tout ce qui touche une
-    /// entité de pack va dans PackIssues (non bloquant), doutes préfixés « doute : » : Errors et Warnings ne citent jamais
-    /// l'identifiant ni le nom d'une entité de pack. Une fiche de pack dont une référence (structure, joueur) est
+    /// entité de pack va dans PackIssues (non bloquant), doutes préfixés « doute : » : Errors et Warnings ne citent pas
+    /// l'identifiant ni le nom d'une structure de pack, même écartée (visé par les tests pour les références, appartenances et postes ; aucune autre exception connue, mais pas de test par message). Une fiche de pack dont une référence (structure, joueur) est
     /// introuvable ou hors de portée est écartée, puis les références sont recontrôlées jusqu'au point fixe ; une date
     /// impossible ou un chevauchement la laisse chargée. Aucune horloge : le dernier instantané d'une structure vaut
-    /// jusqu'à la fin des écosystèmes connus, borné par sa vie certaine.
+    /// jusqu'à la fin des écosystèmes connus, borné par sa vie certaine. Les constats de la garde des noms réels vont dans
+    /// LeakGuardIssues, liste séparée de Errors : non bloquante pour jouer, bloquante dans Tools/validators (ADR-038,
+    /// complément du 2026-12-08).
     /// </summary>
     public static class DataValidator
     {
@@ -39,13 +41,28 @@ namespace EM.Data.Validation
 
         private sealed class Run
         {
-            /// <summary>Longueur minimale d'un nom pour la garde : en dessous, trop de mots courants.</summary>
+            /// <summary>Longueur minimale d'un terme cherché comme mot entier : en dessous, trop de mots courants ; il se garde alors en égalité exacte de la valeur entière d'un champ nickname, aliases, shortName, defaultName ou organizationName.</summary>
             private const int MinTermLength = 4;
 
-            /// <summary>Champs de nom des fichiers de Data/ (clés JSON) que la garde compare ; rien d'autre n'est lu.</summary>
+            /// <summary>Longueur maximale du préfixe d'un identifiant de carte (« de_ », « cs_ ») retiré pour obtenir son nom affiché.</summary>
+            private const int MaxMapPrefixLength = 3;
+
+            /// <summary>Champs de nom des fichiers de Data/ (clés JSON) que la garde compare ; rien d'autre n'est lu (ni label : un libellé de règles cite des cartes et des armes admises).</summary>
             private static readonly HashSet<string> NameKeys = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
             {
                 "defaultName", "shortName", "aliases", "nickname", "givenName", "familyName", "organizationName",
+            };
+
+            /// <summary>Champs où un terme court (moins de MinTermLength caractères) se compare à la valeur entière.</summary>
+            private static readonly HashSet<string> ExactKeys = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+            {
+                "nickname", "aliases", "shortName", "defaultName", "organizationName",
+            };
+
+            /// <summary>Champs de nom lus en souple dans un fichier de pack refusé (hors aliases, listes, et name des entrées de noms).</summary>
+            private static readonly HashSet<string> SoftKeys = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+            {
+                "defaultName", "shortName", "nickname", "organizationName",
             };
 
             private readonly GameDataCatalog _catalog;
@@ -66,6 +83,18 @@ namespace EM.Data.Validation
                 foreach (var player in catalog.Players)
                 {
                     if (player?.Id != null) _players[player.Id] = player;
+                }
+
+                // Fiches de pack déjà écartées à la lecture (Validate en échec, id en double) : une référence vers elles
+                // se traite comme une fiche écartée par cette passe, jamais comme « introuvable » (qui citerait l'id).
+                // Un doublon de pack d'un id resté chargé (jeu de base ou autre pack) n'y entre pas : la fiche chargée
+                // garde ses contrôles et son libellé.
+                foreach (var discarded in catalog.DiscardedPackEntities)
+                {
+                    string id = discarded.Entity?.Id;
+                    if (id == null) continue;
+                    if (discarded.Entity is Organization && !_organizations.ContainsKey(id)) _gone["o|" + id] = discarded.PackId;
+                    else if (discarded.Entity is Player && !_players.ContainsKey(id)) _gone["p|" + id] = discarded.PackId;
                 }
             }
 
@@ -508,7 +537,7 @@ namespace EM.Data.Validation
                     foreach (var membership in player.Memberships)
                     {
                         if (membership == null || !membership.ValidFrom.IsSet) continue;
-                        string what = "appartenance à " + (membership.OrganizationId ?? membership.OrganizationName ?? "?") + " (" + membership.ValidFrom + ")";
+                        string what = "appartenance à " + OrganizationLabel(source, membership.OrganizationId, membership.OrganizationName) + " (" + membership.ValidFrom + ")";
                         CheckLife(source, "joueur " + player.Id, what, membership, player.Birth, membership.OrganizationId);
                     }
                 }
@@ -520,10 +549,22 @@ namespace EM.Data.Validation
                     foreach (var position in staff.Positions)
                     {
                         if (position == null || !position.ValidFrom.IsSet) continue;
-                        string what = "poste " + position.Position + " à " + (position.OrganizationId ?? position.OrganizationName ?? "?") + " (" + position.ValidFrom + ")";
+                        string what = "poste " + position.Position + " à " + OrganizationLabel(source, position.OrganizationId, position.OrganizationName) + " (" + position.ValidFrom + ")";
                         CheckLife(source, "staff " + staff.Id, what, position, staff.Birth, position.OrganizationId);
                     }
                 }
+            }
+
+            /// <summary>La structure est celle d'un pack, chargée ou écartée (à la lecture, ou par cette passe).</summary>
+            private bool IsPackOrganization(string id) =>
+                id != null && (_catalog.PackOf<Organization>(id) != null
+                               || (!_organizations.ContainsKey(id) && _gone.ContainsKey("o|" + id)));
+
+            /// <summary>Structure citée dans un message d'Errors : une entité de base ne cite pas l'id d'une structure de pack, même écartée.</summary>
+            private string OrganizationLabel(string source, string id, string name)
+            {
+                if (source == null && IsPackOrganization(id)) return "une structure d'un pack";
+                return id ?? name ?? "?";
             }
 
             /// <summary>Seules les impossibilités certaines, quelle que soit la lecture des dates partielles, sont signalées.</summary>
@@ -536,6 +577,10 @@ namespace EM.Data.Validation
                 }
 
                 if (string.IsNullOrWhiteSpace(organizationId) || !_organizations.TryGetValue(organizationId, out var organization)) return;
+
+                // Une entité de base qui vise une organisation de pack : la référence est déjà une erreur (détail dans
+                // PackIssues) ; ses dates ne se contrôlent pas ici, Errors ne citerait que l'id et les dates du pack.
+                if (source == null && IsPackOrganization(organizationId)) return;
                 if (organization.FoundedOn != null && organization.FoundedOn.Value.IsSet && latestStart < organization.FoundedOn.Value.Earliest)
                 {
                     Problem(source, label, what + " : commence avant la fondation de la structure (" + organization.FoundedOn.Value + ")");
@@ -626,21 +671,109 @@ namespace EM.Data.Validation
             {
                 public string Pack;
                 public string Detail;
+
+                /// <summary>Identifiant de l'entrée d'un pack de noms ; null pour une entité.</summary>
+                public string EntryId;
+            }
+
+            /// <summary>
+            /// Termes gardés. Words : termes d'au moins MinTermLength caractères, cherchés comme mots entiers dans les
+            /// champs de nom. Exact : termes plus courts (pseudos de 2 ou 3 lettres, abréviations), comparés à la valeur
+            /// entière d'un champ nickname, aliases, shortName, defaultName ou organizationName seulement.
+            /// </summary>
+            private sealed class Terms
+            {
+                public readonly Dictionary<string, List<Owner>> Words = new Dictionary<string, List<Owner>>(StringComparer.OrdinalIgnoreCase);
+                public readonly Dictionary<string, List<Owner>> Exact = new Dictionary<string, List<Owner>>(StringComparer.OrdinalIgnoreCase);
             }
 
             /// <summary>
             /// Dès qu'un pack Real ou Names est chargé, aucun .json de Data/ (hors _cache/) n'a, dans un champ de nom (valeur
-            /// décodée, forme NFC, sans la provenance), un nom d'entité d'un pack Real, un OrganizationName de ses fiches, ni
-            /// un nom de circuit, de palier ou de sponsor d'un pack de noms, comme mot entier (limite testée du côté où le
-            /// terme commence ou finit par une lettre ou un chiffre) et sans tenir compte de la casse. Errors cite le
-            /// fichier et le pack, jamais l'entité ni le nom ; le détail est dans PackIssues.
+            /// décodée, forme NFC, sans la provenance), un nom d'entité d'un pack Real (ni son OrganizationName), ni un nom
+            /// de circuit, de palier ou de sponsor d'un pack de noms (entrée sans cible comprise, d'après son id dans le jeu
+            /// de base), comme mot entier (limite testée du côté où le terme commence ou finit par une lettre ou un
+            /// chiffre) et sans tenir compte de la casse. Un nom complet se compare aussi en « givenName familyName ». Un
+            /// terme de moins de MinTermLength caractères (de toute source) ne se garde qu'en égalité avec la valeur entière d'un champ
+            /// nickname, aliases, shortName, defaultName ou organizationName. Un terme égal au nom affiché d'une carte, d'un objet ou d'un module n'est jamais gardé (ADR-031) ; label n'est pas comparé. Une entrée de noms égale à un nom de Data/ est signalée à part. Un fichier de pack Real ou Names refusé à la lecture est compté par pack (nom relu en souple si le JSON se lit). Les constats vont dans LeakGuardIssues (non bloquant pour jouer, bloquant
+            /// dans Tools/validators) : ils citent le fichier et le pack, jamais l'entité ni le nom ; le détail est dans
+            /// PackIssues.
             /// </summary>
             public void LeakGuard(string dataDirectory)
             {
                 bool guarded = _catalog.Packs.Exists(p => p.Kind == PackKind.Real || p.Kind == PackKind.Names);
                 if (!guarded) return;
+
+                // Fichiers d'un pack Real ou Names refusés à la lecture : comptés par pack, sans nom (erreur de garde).
+                foreach (var pair in _catalog.UnreadPackFileCounts)
+                {
+                    _catalog.LeakGuardIssues.Add("pack " + pair.Key + " : " + pair.Value + " fichier(s) illisible(s) ou écarté(s) à la lecture (détail dans PackIssues) : leurs noms ne sont gardés que si leur JSON se relit en souple");
+                }
+
                 var terms = CollectTerms();
-                if (terms.Count == 0 || !Directory.Exists(dataDirectory)) return;
+                if ((terms.Words.Count == 0 && terms.Exact.Count == 0) || !Directory.Exists(dataDirectory)) return;
+                var wordKeys = SortedKeys(terms.Words);
+                var exactKeys = SortedKeys(terms.Exact);
+
+                var redundant = new HashSet<string>();
+                string root = Path.GetFullPath(dataDirectory).TrimEnd(Path.DirectorySeparatorChar);
+                var files = new List<string>();
+                Collect(root, Path.Combine(root, "_cache"), files);
+                files.Sort(StringComparer.Ordinal);
+                foreach (var file in files)
+                {
+                    string relative = "Data/" + file.Substring(root.Length + 1).Replace(Path.DirectorySeparatorChar, '/');
+                    var values = new List<string>();
+                    var exactValues = new List<string>();
+                    try
+                    {
+                        CollectNameValues(JsonDataLoader.ParseObject(File.ReadAllText(file), file), values, exactValues);
+                    }
+                    catch (Exception e) when (e is IOException || e is UnauthorizedAccessException || e is InvalidDataException)
+                    {
+                        _catalog.LeakGuardIssues.Add("fichier " + relative + " : illisible pour la garde des noms réels (" + e.GetType().Name + ")");
+                        continue;
+                    }
+
+                    var packsReported = new HashSet<string>();
+                    var detailsReported = new HashSet<string>();
+                    foreach (var key in wordKeys)
+                    {
+                        if (!values.Exists(v => ContainsWholeWord(v, key))) continue;
+                        Report(relative, terms.Words[key], values.Exists(v => string.Equals(v, key, StringComparison.OrdinalIgnoreCase)), packsReported, detailsReported, redundant);
+                    }
+
+                    foreach (var key in exactKeys)
+                    {
+                        if (exactValues.Exists(v => string.Equals(v, key, StringComparison.OrdinalIgnoreCase))) Report(relative, terms.Exact[key], true, packsReported, detailsReported, redundant);
+                    }
+                }
+            }
+
+            /// <param name="equalsAValue">Le terme est la valeur entière d'un champ de nom du fichier : une entrée d'un pack de noms qui égale un nom de Data/ y est aussi signalée à part (redondante, ou fuite d'un vrai nom : à trancher en lisant Data/).</param>
+            private void Report(string relative, List<Owner> owners, bool equalsAValue, HashSet<string> packsReported, HashSet<string> detailsReported, HashSet<string> redundant)
+            {
+                foreach (var owner in owners)
+                {
+                    if (equalsAValue && owner.EntryId != null && redundant.Add(owner.Pack + "|" + owner.EntryId))
+                    {
+                        _catalog.LeakGuardIssues.Add("pack " + owner.Pack + " : entrée " + owner.EntryId + " : nom identique à un nom du jeu de base, à retirer du pack local");
+                    }
+
+                    if (packsReported.Add(owner.Pack))
+                    {
+                        _catalog.LeakGuardIssues.Add("fichier " + relative + " : contient un nom d'une entité du pack " + owner.Pack + " (détail dans PackIssues)");
+                    }
+
+                    if (detailsReported.Add(owner.Pack + "|" + owner.Detail))
+                    {
+                        _catalog.PackIssues.Add("pack " + owner.Pack + " : garde des noms réels : " + relative + " contient un nom de " + owner.Detail);
+                    }
+                }
+            }
+
+            /// <summary>Clés triées (casse ignorée, puis ordinal) et propriétaires triés : sortie stable.</summary>
+            private static List<string> SortedKeys(Dictionary<string, List<Owner>> terms)
+            {
                 var keys = new List<string>(terms.Keys);
                 keys.Sort((a, b) =>
                 {
@@ -656,53 +789,20 @@ namespace EM.Data.Validation
                     });
                 }
 
-                string root = Path.GetFullPath(dataDirectory).TrimEnd(Path.DirectorySeparatorChar);
-                var files = new List<string>();
-                Collect(root, Path.Combine(root, "_cache"), files);
-                files.Sort(StringComparer.Ordinal);
-                foreach (var file in files)
-                {
-                    string relative = "Data/" + file.Substring(root.Length + 1).Replace(Path.DirectorySeparatorChar, '/');
-                    var values = new List<string>();
-                    try
-                    {
-                        CollectNameValues(JsonDataLoader.ParseObject(File.ReadAllText(file), file), values);
-                    }
-                    catch (Exception e) when (e is IOException || e is UnauthorizedAccessException || e is InvalidDataException)
-                    {
-                        _catalog.Errors.Add("fichier " + relative + " : illisible pour la garde des noms réels (" + e.GetType().Name + ")");
-                        continue;
-                    }
-
-                    var packsReported = new HashSet<string>();
-                    var detailsReported = new HashSet<string>();
-                    foreach (var key in keys)
-                    {
-                        if (!values.Exists(v => ContainsWholeWord(v, key))) continue;
-                        foreach (var owner in terms[key])
-                        {
-                            if (packsReported.Add(owner.Pack))
-                            {
-                                _catalog.Errors.Add("fichier " + relative + " : contient un nom d'une entité du pack " + owner.Pack + " (détail dans PackIssues)");
-                            }
-
-                            if (detailsReported.Add(owner.Pack + "|" + owner.Detail))
-                            {
-                                _catalog.PackIssues.Add("pack " + owner.Pack + " : garde des noms réels : " + relative + " contient un nom de " + owner.Detail);
-                            }
-                        }
-                    }
-                }
+                return keys;
             }
 
-            private Dictionary<string, List<Owner>> CollectTerms()
+            private Terms CollectTerms()
             {
-                var terms = new Dictionary<string, List<Owner>>(StringComparer.OrdinalIgnoreCase);
+                var terms = new Terms();
+                var index = new BaseIdIndex(_catalog);
                 var entities = new List<KeyValuePair<IDataEntity, string>>();
                 foreach (var organization in _catalog.Organizations) entities.Add(new KeyValuePair<IDataEntity, string>(organization, _catalog.PackOf<Organization>(organization?.Id)));
                 foreach (var player in _catalog.Players) entities.Add(new KeyValuePair<IDataEntity, string>(player, _catalog.PackOf<Player>(player?.Id)));
                 foreach (var staff in _catalog.Staff) entities.Add(new KeyValuePair<IDataEntity, string>(staff, _catalog.PackOf<StaffMember>(staff?.Id)));
                 foreach (var tournament in _catalog.Tournaments) entities.Add(new KeyValuePair<IDataEntity, string>(tournament, _catalog.PackOf<Tournament>(tournament?.Id)));
+
+                // Fiches écartées, dès la lecture ou par cette passe : leurs noms restent gardés.
                 foreach (var discarded in _catalog.DiscardedPackEntities) entities.Add(new KeyValuePair<IDataEntity, string>(discarded.Entity, discarded.PackId));
 
                 foreach (var pair in entities)
@@ -744,22 +844,127 @@ namespace EM.Data.Validation
                     }
                 }
 
-                // Noms de circuits, de paliers et de sponsors des packs de noms ; cartes, objets et module admis (ADR-031).
+                // Noms des packs de noms : circuits, paliers et sponsors gardés ; cartes, objets et module admis (ADR-031).
+                // Aucune exclusion « égal au nom de base » : une entrée égale à un nom de Data/ est signalée par la garde.
                 foreach (var source in _catalog.NameSources)
                 {
                     if (source.Kind != PackKind.Real && source.Kind != PackKind.Names) continue;
                     foreach (var entry in source.Pack.Names)
                     {
                         if (entry == null) continue;
-                        if (entry.Target != NameTarget.Circuit && entry.Target != NameTarget.Tier && entry.Target != NameTarget.Sponsor) continue;
-                        AddTerm(terms, source.PackId, "le nom " + entry.Target + " " + entry.Id + " du pack de noms " + source.Pack.Id, entry.Name);
+                        NameTarget target;
+                        if (entry.Target != null) target = entry.Target.Value;
+                        else if (!index.TryResolve(entry.Id, out target)) continue;
+                        if (target != NameTarget.Circuit && target != NameTarget.Tier && target != NameTarget.Sponsor) continue;
+                        AddTerm(terms, source.PackId, "le nom " + target + " " + entry.Id + " du pack de noms " + source.Pack.Id, entry.Name, entry.Id);
                     }
+                }
+
+                // Fichiers d'un pack refusés par la lecture stricte : leurs champs de nom, relus en souple.
+                foreach (var soft in _catalog.SoftPackFiles)
+                {
+                    var softPack = _catalog.Packs.Find(p => p.Id == soft.PackId);
+                    if (softPack == null || (softPack.Kind != PackKind.Real && softPack.Kind != PackKind.Names)) continue;
+                    AddSoftTerms(terms, soft.PackId, index, soft.Root);
+                }
+
+                // Noms affichés des cartes, objets et modules de jeu : admis (ADR-031), jamais gardés.
+                foreach (var dictionary in new[] { terms.Words, terms.Exact })
+                {
+                    foreach (var key in new List<string>(dictionary.Keys))
+                    {
+                        if (index.AdmittedNames.Contains(AdmittedForm(key))) dictionary.Remove(key);
+                    }
+                }
+
+                // Décompte par pack Real ou Names chargé (0 compris : un pack qui ne protège rien se voit).
+                foreach (var manifest in _catalog.Packs)
+                {
+                    if (manifest.Kind != PackKind.Real && manifest.Kind != PackKind.Names) continue;
+                    var distinct = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                    foreach (var dictionary in new[] { terms.Words, terms.Exact })
+                    {
+                        foreach (var term in dictionary)
+                        {
+                            if (term.Value.Exists(o => o.Pack == manifest.Id)) distinct.Add(term.Key);
+                        }
+                    }
+
+                    _catalog.GuardedNameCounts[manifest.Id] = distinct.Count;
                 }
 
                 return terms;
             }
 
-            private static void AddIdentityTerms(Dictionary<string, List<Owner>> terms, string pack, string owner, PersonIdentity identity)
+            /// <summary>
+            /// Ce que le jeu de base nomme : circuits et paliers (avec leurs noms neutres), sponsors, cartes, objets et
+            /// modules de jeu. Sert à lire une entrée de pack de noms sans cible d'après son identifiant.
+            /// </summary>
+            private sealed class BaseIdIndex
+            {
+                private readonly HashSet<string> _ignored = new HashSet<string>();
+                private readonly Dictionary<string, NameTarget> _kinds = new Dictionary<string, NameTarget>();
+
+                /// <summary>Noms affichés des cartes, objets et modules de jeu du jeu de base (identifiant lu comme un nom, préfixe de carte retiré), admis par l'ADR-031.</summary>
+                public HashSet<string> AdmittedNames { get; } = new HashSet<string>();
+
+                public BaseIdIndex(GameDataCatalog catalog)
+                {
+                    foreach (var ecosystem in catalog.Ecosystems)
+                    {
+                        if (ecosystem == null) continue;
+                        if (ecosystem.GameModuleId != null) _ignored.Add(ecosystem.GameModuleId);
+                        foreach (var circuit in ecosystem.Circuits) Guard(circuit?.Id, NameTarget.Circuit);
+                        foreach (var tier in ecosystem.Tiers) Guard(tier?.Id, NameTarget.Tier);
+                    }
+
+                    foreach (var organization in catalog.Organizations)
+                    {
+                        if (organization == null || catalog.PackOf<Organization>(organization.Id) != null) continue;
+                        foreach (var snapshot in organization.Snapshots)
+                        {
+                            if (snapshot == null) continue;
+                            foreach (var sponsor in snapshot.SponsorIds) Guard(sponsor, NameTarget.Sponsor);
+                        }
+                    }
+
+                    foreach (var world in catalog.WorldParams)
+                    {
+                        if (world?.GameModuleId != null) _ignored.Add(world.GameModuleId);
+                    }
+
+                    foreach (var ruleset in catalog.Rulesets.All)
+                    {
+                        foreach (var map in ruleset.MapPool) _ignored.Add(map);
+                        foreach (var kit in ruleset.BuyKits) foreach (var item in kit?.ItemIds ?? new List<string>()) _ignored.Add(item);
+                        foreach (var item in ruleset.Items) _ignored.Add(item?.Id);
+                    }
+
+                    foreach (var id in _ignored)
+                    {
+                        if (id == null) continue;
+                        AdmittedNames.Add(AdmittedForm(id));
+                        int prefix = id.IndexOf('_');
+                        if (prefix > 0 && prefix <= MaxMapPrefixLength && prefix < id.Length - 1) AdmittedNames.Add(AdmittedForm(id.Substring(prefix + 1)));
+                    }
+                }
+
+                private void Guard(string id, NameTarget target)
+                {
+                    if (id == null) return;
+                    if (!_kinds.ContainsKey(id)) _kinds[id] = target;
+                }
+
+                /// <summary>Nature d'une entrée sans cible : circuit, palier ou sponsor du jeu de base, sinon carte, objet ou module (false : ignorée), sinon inconnue (gardée, comme un circuit).</summary>
+                public bool TryResolve(string id, out NameTarget target)
+                {
+                    if (id != null && _kinds.TryGetValue(id, out target)) return true;
+                    target = NameTarget.Circuit;
+                    return id == null || !_ignored.Contains(id);
+                }
+            }
+
+            private static void AddIdentityTerms(Terms terms, string pack, string owner, PersonIdentity identity)
             {
                 if (identity == null) return;
                 AddTerm(terms, pack, owner, identity.Nickname);
@@ -772,18 +977,74 @@ namespace EM.Data.Validation
                 }
             }
 
-            private static void AddTerm(Dictionary<string, List<Owner>> terms, string pack, string owner, string term)
+            /// <summary>Un terme de moins de MinTermLength caractères, de toute source, se garde en égalité exacte avec la valeur entière d'un champ.</summary>
+            private static void AddTerm(Terms terms, string pack, string owner, string term, string entryId = null)
             {
                 if (term == null) return;
                 term = Nfc(term.Trim());
-                if (term.Length < MinTermLength) return;
-                if (!terms.TryGetValue(term, out var owners))
+                if (term.Length == 0) return;
+                Dictionary<string, List<Owner>> target = term.Length < MinTermLength ? terms.Exact : terms.Words;
+
+                if (!target.TryGetValue(term, out var owners))
                 {
                     owners = new List<Owner>();
-                    terms[term] = owners;
+                    target[term] = owners;
                 }
 
-                if (!owners.Exists(o => o.Pack == pack && o.Detail == owner)) owners.Add(new Owner { Pack = pack, Detail = owner });
+                if (!owners.Exists(o => o.Pack == pack && o.Detail == owner)) owners.Add(new Owner { Pack = pack, Detail = owner, EntryId = entryId });
+            }
+
+            /// <summary>Forme comparée aux noms affichés des cartes, objets et modules : sans casse, « _ » et « - » lus comme des espaces.</summary>
+            private static string AdmittedForm(string text) => Nfc(text.Trim()).ToLowerInvariant().Replace('_', ' ').Replace('-', ' ').Trim();
+
+            /// <summary>
+            /// Termes d'un fichier de pack refusé par la lecture stricte (JSON relu en souple) : pseudo, alias, abréviation,
+            /// noms de structure, « givenName familyName », et « name » d'une entrée de noms (hors carte, objet, module).
+            /// </summary>
+            private static void AddSoftTerms(Terms terms, string pack, BaseIdIndex index, JToken token)
+            {
+                const string owner = "un fichier refusé à la lecture";
+                if (token is JArray array)
+                {
+                    foreach (var item in array) AddSoftTerms(terms, pack, index, item);
+                    return;
+                }
+
+                if (!(token is JObject obj)) return;
+                var given = obj.GetValue("givenName", StringComparison.OrdinalIgnoreCase);
+                var family = obj.GetValue("familyName", StringComparison.OrdinalIgnoreCase);
+                if (given != null && family != null && given.Type == JTokenType.String && family.Type == JTokenType.String)
+                {
+                    AddTerm(terms, pack, owner, ((string)given).Trim() + " " + ((string)family).Trim());
+                }
+
+                foreach (var property in obj.Properties())
+                {
+                    if (string.Equals(property.Name, "provenance", StringComparison.OrdinalIgnoreCase)) continue;
+                    if (property.Value.Type == JTokenType.String)
+                    {
+                        string text = (string)property.Value;
+                        if (SoftKeys.Contains(property.Name)) AddTerm(terms, pack, owner, text);
+                        else if (string.Equals(property.Name, "name", StringComparison.OrdinalIgnoreCase)) AddSoftEntry(terms, pack, index, obj, text);
+                    }
+                    else if (string.Equals(property.Name, "aliases", StringComparison.OrdinalIgnoreCase) && property.Value is JArray aliases)
+                    {
+                        foreach (var alias in aliases)
+                        {
+                            if (alias.Type == JTokenType.String) AddTerm(terms, pack, owner, (string)alias);
+                        }
+                    }
+                    else AddSoftTerms(terms, pack, index, property.Value);
+                }
+            }
+
+            private static void AddSoftEntry(Terms terms, string pack, BaseIdIndex index, JObject entry, string name)
+            {
+                string id = entry.GetValue("id", StringComparison.OrdinalIgnoreCase)?.Type == JTokenType.String ? (string)entry.GetValue("id", StringComparison.OrdinalIgnoreCase) : null;
+                string kind = entry.GetValue("target", StringComparison.OrdinalIgnoreCase)?.Type == JTokenType.String ? (string)entry.GetValue("target", StringComparison.OrdinalIgnoreCase) : null;
+                if (kind != null && (string.Equals(kind, nameof(NameTarget.Map), StringComparison.OrdinalIgnoreCase) || string.Equals(kind, nameof(NameTarget.Item), StringComparison.OrdinalIgnoreCase) || string.Equals(kind, nameof(NameTarget.GameModule), StringComparison.OrdinalIgnoreCase))) return;
+                if (kind == null && id != null && !index.TryResolve(id, out _)) return;
+                AddTerm(terms, pack, "une entrée de noms d'un fichier refusé à la lecture", name, id);
             }
 
             private static string Nfc(string text)
@@ -798,21 +1059,38 @@ namespace EM.Data.Validation
                 }
             }
 
-            /// <summary>Valeurs de chaîne des champs de nom d'un fichier : jamais les clés, ni la provenance, ni les identifiants.</summary>
-            private static void CollectNameValues(JToken token, List<string> values)
+            /// <summary>
+            /// Valeurs de chaîne des champs de nom d'un fichier : jamais les clés, ni la provenance, ni les identifiants.
+            /// exact reçoit en plus celles des champs nickname, aliases, shortName, defaultName et organizationName (égalité des termes courts). Un objet
+            /// qui porte givenName et familyName ajoute aussi « givenName familyName ».
+            /// </summary>
+            private static void CollectNameValues(JToken token, List<string> values, List<string> exact)
             {
                 if (token is JObject obj)
                 {
+                    var given = obj.GetValue("givenName", StringComparison.OrdinalIgnoreCase);
+                    var family = obj.GetValue("familyName", StringComparison.OrdinalIgnoreCase);
+                    if (given != null && family != null && given.Type == JTokenType.String && family.Type == JTokenType.String)
+                    {
+                        string full = Nfc(((string)given).Trim() + " " + ((string)family).Trim());
+                        values.Add(full);
+                        exact.Add(full);
+                    }
+
                     foreach (var property in obj.Properties())
                     {
                         if (string.Equals(property.Name, "provenance", StringComparison.OrdinalIgnoreCase)) continue;
-                        if (NameKeys.Contains(property.Name) && IsStringOrStringList(property.Value)) AddValues(property.Value, values);
-                        else CollectNameValues(property.Value, values);
+                        if (NameKeys.Contains(property.Name) && IsStringOrStringList(property.Value))
+                        {
+                            AddValues(property.Value, values);
+                            if (ExactKeys.Contains(property.Name)) AddValues(property.Value, exact);
+                        }
+                        else CollectNameValues(property.Value, values, exact);
                     }
                 }
                 else if (token is JArray array)
                 {
-                    foreach (var item in array) CollectNameValues(item, values);
+                    foreach (var item in array) CollectNameValues(item, values, exact);
                 }
             }
 
@@ -832,9 +1110,9 @@ namespace EM.Data.Validation
             {
                 if (token is JArray array)
                 {
-                    foreach (var item in array) values.Add(Nfc((string)item));
+                    foreach (var item in array) values.Add(Nfc(((string)item).Trim()));
                 }
-                else values.Add(Nfc((string)token));
+                else values.Add(Nfc(((string)token).Trim()));
             }
 
             private static void Collect(string directory, string skip, List<string> files)

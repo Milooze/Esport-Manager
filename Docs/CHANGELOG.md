@@ -2,6 +2,20 @@
 
 Format : une section par jalon, du plus récent au plus ancien.
 
+## Non publié — garde des noms réels, troisième et quatrième tours (2026-12-08)
+
+- Quatrième tour : un doublon de pack d'un identifiant de structure du jeu de base ne masque plus les contrôles de dates de cette structure ni son libellé (régression trouvée par le vérificateur, test ajouté) ; hook projet : lecture de `tool_input.command` par python3, python ou `py -3`, sinon sed. Restes connus (fichiers de pack hors des dossiers lus, hook qui lit `git status` avant la commande, filtre des formes de carte et d'objet trop large, mutations survivantes) : `Docs/QA/2026-12-05-revue-validateurs.md`, quatrième tour.
+
+- Entrées d'un pack de noms sans cible : lues d'après leur identifiant dans le jeu de base (circuit, palier, sponsor ou inconnu : gardée ; carte, objet, module : ignorée). L'exclusion « nom égal au nom de base du même identifiant », calculée sur l'arbre de travail et donc contournable (un vrai nom recopié dans le `defaultName` du même circuit passait), est supprimée : une entrée égale (NFC, casse ignorée) à un nom de `Data/` produit en plus un constat distinct « entrée <id> : nom identique à un nom du jeu de base, à retirer du pack local » (sans le nom). Le constat ne dit pas si la redondance est inoffensive ou si c'est `Data/` qui fuit : il faut lire `Data/` avant de retirer l'entrée.
+- Pack local `noms-reels` nettoyé (copie `.bak.txt` à côté du dossier du pack, hors dépôt) : deux entrées redondantes retirées ; 8 noms gardés, l'outil sort avec 0.
+- `GameDataCatalog.LeakGuardIssues` : les constats de la garde ne sont plus dans `Errors` (non bloquants pour jouer) ; `Tools/validators` les compte comme des erreurs. `GameDataCatalog.GuardedNameCounts` : noms gardés par pack.
+- Champs de `Data/` : « givenName familyName » comparé quand un objet porte les deux ; `label` n'est plus comparé (un libellé cite des cartes et des armes admises) ; un terme égal à une forme tirée d'un identifiant de carte, d'objet ou de module de jeu n'est jamais gardé (ADR-031 ; filtre trop large, à restreindre) ; les termes de moins de 4 caractères, de toute source (pseudo, alias, abréviation, nom de structure, de tournoi, de participant, entrée de noms), sont gardés en égalité exacte avec la valeur entière de `nickname`, `aliases`, `shortName`, `defaultName`, `organizationName` ; fiches réelles écartées dès la lecture gardées aussi.
+- Fichier d'un pack `Real` ou `Names` illisible ou écarté à la lecture (lecture stricte, `Validate`, identifiant en double) : compté par pack, sans nom, comme constat de la garde (code 1) ; si son JSON se lit en souple, ses champs de nom sont gardés quand même.
+- `Errors` sans id de structure de pack, même écartée à la lecture ou en cascade ; dates d'une structure de pack visée par une entité de base non contrôlées.
+- `Tools/validators` : résumé après la garde (pack demandé non chargé compté), nombre de noms gardés par pack, pack `Real` ou `Names` sans nom gardé ou pack local illisible = code 1, une erreur par pack, aide à jour.
+- Hook de commit (projet, non installé) : lit seulement `tool_input.command`, se déclenche dès que la commande contient le mot git puis le mot commit (casse ignorée, faux positifs acceptés) si `Data/` est modifié, exclut `commit-tree` et `--grep commit` ; `Tools/validators/garde-commit.essai.sh` rejoue 45 cas sur un dépôt jetable (45 sur 45 par sed, et par python).
+- Tests : 402 (366 avant la garde des noms réels du 2026-12-08, plus 36) ; aucun test automatique pour `Program.cs` ; le script d'essai du hook est versionné.
+
 ## Non publié — validateurs entre fichiers (2026-12-01)
 
 - `EM.Data.Validation.DataValidator`, appelé par `GameDataCatalog.Load` : références (organisations avec portée des packs et `dependsOn`, joueur du staff, circuit et cartes d'un tournoi, régions et paliers de `WorldParams`, prérequis de technologie sans cycle), circuit des instantanés d'organisation, dates impossibles, appartenances `Active` et postes qui se chevauchent, une année de `WorldParams` par jeu, garde contre la fuite de noms d'un pack réel dans `Data/`.

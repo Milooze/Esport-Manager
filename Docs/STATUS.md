@@ -1,6 +1,6 @@
 # STATUS
 
-Mise à jour : 2026-12-05, validateurs entre fichiers relus, corrigés et commités (ADR-038) ; garde des noms réels encore incomplète.
+Mise à jour : 2026-12-08, garde des noms réels : troisième et quatrième tours de corrections commités (ADR-038, complément) ; restes listés ci-dessous.
 
 ## Où on en est
 
@@ -37,13 +37,14 @@ Mise à jour : 2026-12-05, validateurs entre fichiers relus, corrigés et commit
 
 ## Prochaine action
 
-1. Garde des noms réels, avant l'import Liquipedia (relecture du 2026-12-05, `Docs/QA/2026-12-05-revue-validateurs.md`, deuxième tour) :
-   - lire les entrées sans cible d'un pack de noms d'après leur id dans le jeu de base (circuit, palier, sponsor gardés ; carte, objet, module ignorés ; nom égal au nom de base ignoré), sinon la garde ne protège rien sur ce poste ;
-   - constats de la garde dans une liste non bloquante pour jouer, bloquante dans `Tools/validators` ;
-   - nom complet réel écrit en `givenName` + `familyName` dans `Data/` ; termes de moins de 4 caractères en égalité exacte ; champ `label` des règles ; fiches réelles écartées dès la lecture gardées aussi ;
-   - `Errors` sans entité de pack (dates d'une organisation de pack, fiche écartée dès la lecture) ; résumé de l'outil après la garde ; pack local illisible signalé ;
-   - tests : sept mutations survivent (nom de tournoi, participants seuls, résultats seuls, tri, filtre `Custom`, NFC des termes) ;
-   - hook `.claude/hooks/garde-commit.sh` (projet : `Tools/validators/garde-commit.projet.sh`, non déclaré) : déclencher sur `git status --porcelain -- Data/`, reconnaître `commit` comme sous-commande de git, tester `-am`, `add && commit`, chemin, `git log --grep commit`, puis l'installer.
+1. Garde des noms réels, cinquième tour, avant l'import Liquipedia (restes du quatrième tour : `Docs/QA/2026-12-05-revue-validateurs.md`, dernière section ; 403 tests, outil code 0 avec 8 noms gardés) :
+   - parcourir tout l'arbre d'un pack `Real` ou `Names` : un `.json` à la racine, dans un dossier inconnu ou dans un sous-dossier n'est aujourd'hui ni gardé ni compté (premier piège de l'import) ; afficher le nombre de `PackIssues` de chaque pack local ;
+   - hook git `pre-commit` versionné (`core.hooksPath`) qui lit l'index au moment du commit : le hook Claude projet lit `git status` avant la commande et laisse passer « écrire dans `Data/` puis commiter » dans une même commande, merge et cherry-pick ;
+   - retirer le filtre des formes de carte, d'objet et de module (68 formes tirées des identifiants, dont flash, smoke, scout : jamais gardées), ou le limiter aux cartes ;
+   - constat « nom identique » : citer le fichier et le rang de l'entrée quand son id est inconnu du jeu de base (il peut être réel) ;
+   - tests des 16 mutations survivantes (champs souples, filtres d'entrée, comptes, pack Custom avec un pack de noms, joueur lié de base vers un joueur de pack écarté, deux packs au même id d'entrée), formes NFD échappées, pseudo hors liste dans le test du vrai `Data/` ;
+   - session principale : installer le hook (projet `Tools/validators/garde-commit.projet.sh`, essai `Tools/validators/garde-commit.essai.sh`) et mettre à jour `.claude/` (voir plus haut).
+   - Utilisateur : un nom réel (celui qu'un pack local donne à une entrée de circuit) reste dans l'historique publié de `Docs/BACKLOG.md` depuis 0cf1a90 ; le retirer demande une réécriture de l'historique et un push forcé.
 2. Import Liquipedia (P0 n°2) : essai borné de trois pages, puis pack réel daté ; `RatingModel` et méthode d'estimation des attributs avant.
 3. Personnalités sourcées des joueurs les plus connus (P0 n°3) ; note de collectif et tirage des traits de fiction (P0 n°4, ADR-037).
 4. Utilisateur : activer « Keep my email private » dans GitHub (ADR-031).
