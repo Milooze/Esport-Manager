@@ -66,7 +66,7 @@ Plan court → une fonctionnalité à la fois → implémentation → vérificat
 
 Vérifications :
 - Hors Unity : `dotnet test Tools/SimHarness/EM.Sim.Tests` (compile avec les contraintes d'Unity et lance les tests NUnit).
-- Avant tout commit qui touche `Data/` : `dotnet run --project Tools/validators` doit sortir avec 0 (contrôle aussi les noms des packs locaux, ADR-038).
+- Avant tout commit qui touche `Data/` : `dotnet run --project Tools/validators` doit sortir avec 0 (contrôle aussi les noms des packs locaux, ADR-038) ; sinon, le hook `.claude/hooks/garde-commit.sh` refuse le commit.
 - Dans Unity : tests EditMode par la CLI (`unity test D:\JEUX\CLAUDE --mode EditMode`, éditeur fermé) ou depuis l'éditeur ouvert ; console sans erreur ; capture d'écran relue pour tout changement visible.
 - Runner headless (`Tools/runner`, skill `simuler-periode`) : données et calendrier depuis la phase 3 ; critères de calibration avec le moteur de saison (phase 5).
 

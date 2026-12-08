@@ -26,6 +26,11 @@
           {
             "type": "command",
             "command": "bash \"$CLAUDE_PROJECT_DIR/.claude/hooks/garde-sources.sh\""
+          },
+          {
+            "type": "command",
+            "command": "bash \"$CLAUDE_PROJECT_DIR/.claude/hooks/garde-commit.sh\"",
+            "timeout": 180
           }
         ]
       }

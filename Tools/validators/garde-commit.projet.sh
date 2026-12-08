@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Garde avant commit (ADR-038, .claude/rules/data.md) : projet de hook, NON installé (la session principale le copie
-# dans .claude/hooks/garde-commit.sh et le déclare dans .claude/settings.json). Appelé avant chaque commande Bash ou
+# Garde avant commit (ADR-038, .claude/rules/data.md) : projet de hook, installé le 2026-12-08 dans .claude/hooks/garde-commit.sh
+# (déclaré dans .claude/settings.json) ; toute modification s'y reporte, par la session principale. Appelé avant chaque commande Bash ou
 # PowerShell, il reçoit un JSON sur l'entrée standard : seul tool_input.command est lu (une description qui cite
 # « git commit » ne déclenche rien).
 #
