@@ -9,7 +9,7 @@ namespace EM.Sim.Games.CounterStrike
 
         public string Id => ModuleId;
 
-        /// <summary>Nom neutre du jeu de base ; le pack de noms réels affiche le vrai nom.</summary>
+        /// <summary>Nom par défaut du jeu de base (neutre, sans champ de provenance : voir BACKLOG P0 n°7) ; le pack de noms réels affiche le vrai nom.</summary>
         public string DefaultDisplayName => "FPS tactique 5v5";
     }
 

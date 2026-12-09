@@ -2,6 +2,30 @@
 
 Format : une section par jalon, du plus récent au plus ancien.
 
+## Non publié — vrais noms dans `Data/`, garde retirée (2026-12-09, ADR-039)
+
+- Chargeur : `Data/` admet les entités `Fictional` et `Real` ; `Generated`, `Custom` et une origine absente y restent refusées.
+- Contrôle « rien de privé dans `Data/` » (`PublicDataRules`, `EM.Data.Validation`) : une entité réelle de `Data/` est `Sourced` avec au moins une source (fichier et blocs), naissance à l'année, sans personnalité, tempérament, défaut, attributs, contrat, instantané de structure, note ni doute sur une personne ; liste blanche écrite dans `Docs/DATA_SCHEMA.md`.
+- Garde des noms réels retirée (code, `LeakGuardIssues`, `GuardedNameCounts`, `--no-local-packs`, contrôle des packs locaux par `Tools/validators`) ; `DataValidator.Validate` ne prend plus la racine du projet. Les packs de `UserData/` ne se chargent que par `--packs`.
+- `Data/LICENSES.md` : attribution Liquipedia (CC-BY-SA 3.0), liste des fichiers importés vide.
+- `Tools/validators/garde-commit.projet.sh` : commentaires et message à jour (plus de noms réels).
+- Tests : suppression des tests de la garde ; 358 tests verts hors Unity ; nouveaux tests du contrôle (entité propre acceptée, chaque bloc interdit refusé, bloc non `Sourced`, `Sourced` sans source, note et doute, naissance complète, `Generated` et `Custom`, pack `Real` qui garde sa personnalité, type inconnu).
+- Pack local `noms-reels` non versé (provenance `Unverified`, sans source).
+- Second tour (revue du vérificateur) : tests de chaque contrôle de bloc (identité du joueur, identité, naissance, profil et poste du staff) avec le message propre à `PublicDataRules` ; cas positif (structure et tournoi réels avec notes et doute acceptés) ; `HasSource` retiré de `PublicDataRules` (redondant avec `Provenance.ValidateRequired`, dit dans `Docs/DATA_SCHEMA.md`) ; test d'intégration rétabli (pack `Real` sur une copie du vrai `Data/`, `Errors` et `Warnings` vides) ; fil de détente : une entité `Fictional` de `Data/` avec un `externalIds` non vide est une erreur (`PublicDataRules.CheckFictional`, test) ; commentaires et documents corrigés ; BACKLOG P0 n°6 (complément de pack) et n°7 (provenance des noms de circuits, paliers et module) ajoutés, sans implémentation ; 361 tests verts hors Unity.
+
+- Troisième tour (2026-12-09, décisions du directeur technique) :
+  - Profil d'une personne réelle de `Data/` : les rôles seuls ; `occupation` non nulle et `languages` non vides (joueur), `languages` non vides (staff) sont refusées (`PublicDataRules.OccupationRefused`, `LanguagesRefused`), un cas de test par champ et un cas positif ; écrit dans `Docs/DATA_SCHEMA.md` et dans le complément de l'ADR-039.
+  - Classification figée par réflexion (`DataValidatorTests`) : toutes les propriétés publiques lisibles et écrivables et tous les champs publics de `Player`, `StaffMember`, `Organization`, `Tournament` et de leurs blocs imbriqués sont rangés dans une table (admis, interdit, ou interdit sur une personne seulement) ; le test échoue pour une propriété non classée ou une entrée disparue ; un second test remplit chaque propriété interdite et vérifie son refus. Le mot « liste blanche » de `DATA_SCHEMA` est corrigé : liste blanche par type, liste noire de champs figée par ce test.
+  - Test d'intégration `A_real_pack_on_a_copy_of_the_real_data_does_not_block_the_base_game` : la structure, le staff et le joueur du pack se chargent sur la copie du vrai `Data/` (aucun écart de `Errors`, `Warnings`, un seul constat attendu dans `PackIssues`, un doute de la fixture).
+  - Documents : renvois au BACKLOG de `DATA_SCHEMA` (n°6 et n°7), BACKLOG n°1 et n°2, GDD, ARCHITECTURE, commentaire de `DataMigrator`, rapport du runner (« jeu de base versionné »).
+
+- Quatrième tour (2026-12-09, décisions du directeur technique) :
+  - Contrat de lecture aligné sur l'écrivain : `JsonDataLoader` retire du contrat les propriétés sans setter public ; une clé JSON qui en vise une est refusée comme un champ inconnu (test `A_key_aimed_at_a_read_only_property_is_refused_like_an_unknown_field`). Tout `Data/` se charge encore.
+  - Classification figée : parcours des propriétés publiques en lecture seule de type référence, de chaque argument générique (Dictionary compris) et des struct du projet (`PartialDate` feuille) ; les cinq propriétés calculées de type valeur sont exclues explicitement et vérifiées.
+  - Test `A_note_or_a_doubt_is_refused_on_every_provenance_of_a_real_person` : chaque provenance atteignable depuis `Player` et `StaffMember` (énumérée par réflexion), un cas de note et un cas de doute.
+  - Test d'intégration : la structure du pack garde un instantané sur un circuit du vrai `Data/`, et le test vérifie qu'il est chargé.
+  - Documents : `DATA_SCHEMA` (état cible du complément de pack, contrat du lecteur), `DECISIONS`, BACKLOG n°6 (occupation, langues, fusion par champ du profil).
+
 ## Non publié — garde des noms réels, troisième et quatrième tours (2026-12-08)
 
 - Quatrième tour : un doublon de pack d'un identifiant de structure du jeu de base ne masque plus les contrôles de dates de cette structure ni son libellé (régression trouvée par le vérificateur, test ajouté) ; hook projet : lecture de `tool_input.command` par python3, python ou `py -3`, sinon sed. Restes connus (fichiers de pack hors des dossiers lus, hook qui lit `git status` avant la commande, filtre des formes de carte et d'objet trop large, mutations survivantes) : `Docs/QA/2026-12-05-revue-validateurs.md`, quatrième tour.

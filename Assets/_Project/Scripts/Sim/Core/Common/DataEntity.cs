@@ -32,7 +32,7 @@ namespace EM.Sim.Core.Common
         /// <summary>Origine absente : refusée. Ne s'écrit jamais dans un fichier.</summary>
         Unknown = 0,
 
-        /// <summary>Personne, structure ou tournoi réels : seulement dans un pack réel de UserData/, jamais dans Data/.</summary>
+        /// <summary>Personne, structure ou tournoi réels : Data/ n'en admet que l'identité publique, les équipes et les résultats sourcés (ADR-039) ; le reste (personnalité, attributs estimés, finances) vit dans un pack réel de UserData/.</summary>
         Real = 1,
 
         /// <summary>Entité écrite à la main pour le jeu de base (Data/).</summary>

@@ -8,7 +8,7 @@ Mise à jour : 2026-12-01, schéma de données version 1 (ADR-033 à 036), aprè
 - **Données d'abord** : aucun paramètre de gameplay dans le code. Tout vient de `Data/`, lu en mode strict (un champ JSON inconnu est une erreur).
 - **Provenance obligatoire** : chaque fichier de données porte `provenance.status` (`Sourced`, `Estimated`, `Unverified`, `Design`). Une valeur `Unverified` ne s'affiche jamais comme un fait. Chaque `Validate()` signale une provenance absente ou sans statut (`ProvenanceStatus.Unknown`), et `GameDataCatalog.Errors` le rapporte au chargement (ADR-032).
 - **Explicable** : chaque mécanique peut écrire dans un `DecisionLog` (« pourquoi une eco ? », « pourquoi cette perte de cohésion ? »).
-- **Jeu de base neutre + packs locaux** (ADR-033, ADR-034) : `Data/` (dépôt public) n'admet que des entités fictives et des noms neutres. Le monde réel (joueurs, équipes, staffs, tournois) vit dans un pack de `UserData/packs/` (jamais versionné), chargé seulement à la demande par `GameDataCatalog.Load(racine, packs)` ; ni les tests ni le runner n'en lisent. Armes et cartes : identifiants et libellés réels admis dans `Data/eras/`, le jeu n'étant pas distribué (ADR-031, ADR-033).
+- **`Data/` public (entités fictives et réelles sourcées) + packs locaux privés** (ADR-033, ADR-034) : `Data/` (dépôt public) admet les entités fictives et les entités réelles `Sourced` (identité publique, équipes, résultats, année de naissance seule ; contrôle `PublicDataRules`, ADR-039). Ce qui est privé ou estimé (personnalités, attributs, finances, notes, images) vit dans un pack de `UserData/packs/` (jamais versionné), chargé seulement à la demande par `GameDataCatalog.Load(racine, packs)` ; ni les tests ni le runner n'en lisent. Armes et cartes : identifiants et libellés réels admis dans `Data/eras/`, le jeu n'étant pas distribué (ADR-031, ADR-033).
 - **Lecture stricte** (ADR-034) : `schemaVersion` vérifiée avant tout, clés en double refusées, champs obligatoirement écrits (`FieldPresence`), dates partielles (`PartialDate`) ; `Tools/migrations` met les fichiers à la version courante.
 - **Toujours compilable** : `dotnet test Tools/SimHarness/EM.Sim.Tests` compile le code avec les contraintes d'Unity 6 (netstandard2.1, C# 9) et lance les tests.
 
@@ -37,7 +37,7 @@ Espaces de noms : `EM.Sim.Core.*`, `EM.Sim.Games.CounterStrike.*`, `EM.Data.*`, 
 
 | | Mode A « From Zero to Major » | Mode B « Équipe établie » |
 | --- | --- | --- |
-| Données d'entrée | `ModeAProfile` (`Data/world/careers`) | `Organization` (`Data/teams` ; clubs réels ou personnalisés par pack) et son instantané au départ |
+| Données d'entrée | `ModeAProfile` (`Data/world/careers`) | `Organization` (`Data/teams` ; clubs réels sourcés de `Data/` (ADR-039), fictifs, ou personnalisés par pack) et son instantané au départ |
 | Structure | créée de zéro ou mix amateur repris ; trésorerie quasi nulle ; aucun sponsor ; pas de gaming house | club existant : trésorerie, sponsors, gaming house, budget de transferts |
 | Équipe | recrues générées avec défauts (`Flaw`) et occupations (`Occupation`) | ADN hérité (`TeamDna` : style, autorité de l'IGL, hiérarchie, rigidité du système) et climat du vestiaire (`TeamClimate` : cohésion, moral, tensions d'ego, crise, livres tactiques par carte ; neutre s'il n'est pas documenté) |
 | Direction | aucune (`Expectations` = null) | `BoardExpectations` : palier minimal, patience, pression des fans |

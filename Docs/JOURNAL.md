@@ -68,3 +68,17 @@ Horodaté, honnête : ce qui ne marche pas y est écrit. Le plus récent en bas.
 - **Hook de commit installé** (session principale) : `.claude/hooks/garde-commit.sh`, copie de `Tools/validators/garde-commit.projet.sh`, déclaré dans `.claude/settings.json` (PreToolUse, `Bash|PowerShell`, délai 180 s) ; essai 45 sur 45. Il ne s'applique qu'aux sessions lancées après l'installation.
 - **Vrais noms dans `Data/` (ADR-039)** : l'utilisateur garde l'historique tel quel et veut que le jeu n'utilise que les vrais noms. Entre trois options, il a choisi d'écrire les vrais noms dans `Data/` en laissant le dépôt public. Le contrôle automatique des permissions a refusé que l'agent modifie `CLAUDE.md` pour assouplir ses règles sur les données réelles : modifications annulées, décision consignée en ADR-039 « application en attente », `CLAUDE.md` et `.claude/rules/data.md` laissés à l'utilisateur ou à la session principale. Le cinquième tour de la garde est suspendu.
 - **Vrais noms dans `Data/` (ADR-039), règles appliquées** (session principale, à la demande de l'utilisateur) : `CLAUDE.md`, `.claude/rules/data.md`, agents `critique-qa` et `ingenieur-donnees`, skill `ajouter-entite`. Le code refuse encore une entité réelle dans `Data/`, et la garde des noms réels tourne toujours.
+
+## 2026-12-09
+
+- **ADR-039 dans le code** : quatre tours, chacun mené par un ingénieur (`ingenieur-donnees`) puis relu par un vérificateur (`critique-qa`, mutations sur une copie).
+  - Le chargeur admet les entités réelles dans `Data/`.
+  - `PublicDataRules` refuse tout contenu privé d'une entité réelle : personnalité, tempérament, défauts, attributs, contrats, instantanés, occupation, langues, notes et doutes sur une personne, blocs non sourcés.
+  - Une classification par réflexion fige chaque propriété des types contrôlés, et le lecteur JSON refuse une clé qui vise une propriété en lecture seule.
+  - La garde des noms réels est retirée, avec l'accord de l'utilisateur, et `Data/LICENSES.md` est créé.
+- **Ce que la relecture a trouvé en chemin** : le profil laissait passer l'occupation (études, emploi), qui relève de la vie privée ; des contrôles de bloc n'étaient tenus par aucun test ; une propriété en lecture seule aurait été remplie par le lecteur sans être classée. Tout est corrigé et tenu par des tests. Restent neuf mutations mineures, sans fuite possible sur le modèle actuel (BACKLOG P0 n°8).
+- **Pas encore fait** :
+  - Pack `noms-reels` : non versé dans `Data/`, car ses entrées ne sont pas sourcées et les circuits n'ont pas de champ provenance (P0 n°7).
+  - Complément de pack : rien ne rattache encore les blocs privés d'un pack à une entité réelle de `Data/`. Il est à concevoir avant l'import (P0 n°6).
+- **Piège** : `Is.AnyOf` n'existe pas dans le NUnit d'Unity. L'éditeur ouvert en batch a quitté sur l'erreur de compilation (`OPEN_EDITOR_EXITED_BEFORE_READY`, cause lisible dans `Editor.log`), alors que le harnais dotnet, plus récent, compilait. Corrigé.
+- **Vérifié** : 368 tests verts hors Unity et dans l'éditeur, console sans erreur ni avertissement, `Tools/validators` code 0, script d'essai du hook 45 sur 45.

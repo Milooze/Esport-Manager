@@ -75,7 +75,7 @@ namespace EM.Data.Migrations
         }
 
         /// <summary>
-        /// ClubProfile (version 0) → Organization (version 1). Le club est fictif (Data/ n'admet que des entités fictives) ;
+        /// ClubProfile (version 0) → Organization (version 1). Le club d'origine est fictif (les archétypes de la version 0 sont inventés ; Data/ admet aussi des entités réelles sourcées, ADR-039, mais la migration n'en produit pas) ;
         /// sa fondation garde la seule année connue, et son état devient un instantané daté du début du premier écosystème
         /// qui contient son circuit (snapshotDate), pour qu'il ne cite pas un circuit ou une carte d'une autre époque.
         /// </summary>

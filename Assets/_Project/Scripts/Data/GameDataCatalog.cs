@@ -12,7 +12,6 @@ using EM.Sim.Core.World;
 using EM.Sim.Games.CounterStrike.Economy;
 using EM.Sim.Games.CounterStrike.Meta;
 using EM.Sim.Games.CounterStrike.Rules;
-using Newtonsoft.Json.Linq;
 
 namespace EM.Data
 {
@@ -70,9 +69,9 @@ namespace EM.Data
         public List<string> Errors { get; } = new List<string>();
 
         /// <summary>
-        /// Problèmes des packs (fiche ou pack écartés, dates impossibles, chevauchements, doutes préfixés « doute : »,
-        /// détail de la garde des noms réels) : non bloquants, montrés à l'utilisateur. Leur texte cite des identifiants et
-        /// des noms réels : il ne se recopie jamais dans un fichier versionné (rapport de calibration, document).
+        /// Problèmes des packs (fiche ou pack écartés, dates impossibles, chevauchements, doutes préfixés « doute : ») :
+        /// non bloquants, montrés à l'utilisateur. Leur texte cite des identifiants et peut citer des données privées d'un
+        /// pack : il ne se recopie jamais dans un fichier versionné (rapport de calibration, document).
         /// </summary>
         public List<string> PackIssues { get; } = new List<string>();
 
@@ -80,81 +79,10 @@ namespace EM.Data
         public List<string> Warnings { get; } = new List<string>();
 
         /// <summary>
-        /// Constats de la garde des noms réels (ADR-038, complément du 2026-12-08) : un fichier de Data/ contient un nom
-        /// d'un pack Real ou Names. Liste séparée de Errors, non bloquante pour jouer (une coïncidence, par exemple un
-        /// pseudo égal à un mot d'un nom de club fictif, ne doit pas empêcher de charger une partie) ; bloquante dans
-        /// Tools/validators (code 1) et dans le hook de commit. Le texte cite le fichier de Data/ et le pack, jamais le
-        /// nom ni l'identifiant d'une entité (le détail est dans PackIssues).
-        /// </summary>
-        public List<string> LeakGuardIssues { get; } = new List<string>();
-
-        /// <summary>
-        /// Nombre de noms distincts que la garde surveille, par pack Real ou Names chargé (identifiant du pack, ordre
-        /// ordinal) ; un pack à 0 ne protège rien. Rempli par la garde, qui ne tourne que pour un pack de ces natures.
-        /// </summary>
-        public SortedDictionary<string, int> GuardedNameCounts { get; } = new SortedDictionary<string, int>(StringComparer.Ordinal);
-
-        /// <summary>Noms de chaque pack de noms chargé (dossier names/), avec son pack et sa nature : pour la garde des noms réels.</summary>
-        internal List<NameSource> NameSources { get; } = new List<NameSource>();
-
-        /// <summary>
         /// Fiches de packs écartées (dès la lecture : Validate en échec, id en double ; ou par les validateurs), gardées
-        /// pour la garde des noms réels et pour traiter une référence vers elles comme une fiche écartée.
+        /// pour traiter une référence vers elles comme une fiche écartée.
         /// </summary>
         internal List<DiscardedEntity> DiscardedPackEntities { get; } = new List<DiscardedEntity>();
-
-        /// <summary>
-        /// Fichiers d'un pack Real ou Names qui n'ont pas pu être lus, ou ont été écartés à la lecture (lecture stricte,
-        /// Validate, identifiant en double), par pack (ordre ordinal). La garde les signale comme erreur : leurs noms ne
-        /// sont gardés que si leur JSON se lit en souple (SoftPackFiles).
-        /// </summary>
-        internal SortedDictionary<string, int> UnreadPackFileCounts { get; } = new SortedDictionary<string, int>(StringComparer.Ordinal);
-
-        /// <summary>JSON relus en souple d'un fichier de pack refusé par la lecture stricte : seuls leurs champs de nom servent la garde.</summary>
-        internal List<SoftFile> SoftPackFiles { get; } = new List<SoftFile>();
-
-        internal sealed class SoftFile
-        {
-            public SoftFile(string packId, JToken root)
-            {
-                PackId = packId;
-                Root = root;
-            }
-
-            public string PackId { get; }
-            public JToken Root { get; }
-        }
-
-        /// <summary>Un fichier d'un pack refusé à la lecture : compté pour la garde et, si soft, relu en souple pour garder ses noms.</summary>
-        private void NoteUnreadPackFile(PackManifest manifest, string file, bool soft)
-        {
-            if (manifest.Kind != PackKind.Real && manifest.Kind != PackKind.Names) return;
-            UnreadPackFileCounts.TryGetValue(manifest.Id, out int count);
-            UnreadPackFileCounts[manifest.Id] = count + 1;
-            if (!soft) return;
-            try
-            {
-                SoftPackFiles.Add(new SoftFile(manifest.Id, JToken.Parse(File.ReadAllText(file))));
-            }
-            catch (Exception e) when (!(e is OutOfMemoryException))
-            {
-                // JSON illisible même en souple : compté, rien de plus à garder.
-            }
-        }
-
-        internal sealed class NameSource
-        {
-            public NameSource(string packId, PackKind kind, NamePack pack)
-            {
-                PackId = packId;
-                Kind = kind;
-                Pack = pack;
-            }
-
-            public string PackId { get; }
-            public PackKind Kind { get; }
-            public NamePack Pack { get; }
-        }
 
         internal sealed class DiscardedEntity
         {
@@ -170,7 +98,7 @@ namespace EM.Data
 
         /// <summary>
         /// Écarte une fiche de pack (structure, joueur, staff ou tournoi) : retirée de sa liste et de l'index des
-        /// identifiants. Elle reste dans DiscardedPackEntities pour la garde des noms réels.
+        /// identifiants. Elle reste dans DiscardedPackEntities pour les références qui la visent.
         /// </summary>
         internal void DiscardPackEntity(IDataEntity entity, string packId)
         {
@@ -212,7 +140,7 @@ namespace EM.Data
             catalog.CheckStrayFiles(data);
             catalog.Names = new DisplayNames();
             if (packIds != null) catalog.LoadPacks(ProjectPaths.PacksDirectory(projectRoot), packIds);
-            DataValidator.Validate(catalog, projectRoot);
+            DataValidator.Validate(catalog);
             return catalog;
         }
 
@@ -398,17 +326,14 @@ namespace EM.Data
                     {
                         foreach (var error in errors) PackIssues.Add("pack " + manifest.Id + " : noms " + names.Id + " : " + error);
                         PackIssues.Add("pack " + manifest.Id + " : noms " + names.Id + " écartés");
-                        NoteUnreadPackFile(manifest, file, true);
                         continue;
                     }
 
                     Names.AddPack(names);
-                    NameSources.Add(new NameSource(manifest.Id, manifest.Kind, names));
                 }
                 catch (Exception e) when (!(e is OutOfMemoryException))
                 {
                     PackIssues.Add("pack " + manifest.Id + " : " + Path.GetFileName(file) + " illisible (" + e.GetType().Name + ") : " + e.Message + " ; fichier écarté");
-                    NoteUnreadPackFile(manifest, file, true);
                 }
             }
         }
@@ -419,7 +344,6 @@ namespace EM.Data
             if (files.Length > 0 && manifest.Kind == PackKind.Names)
             {
                 PackIssues.Add("pack " + manifest.Id + " : un pack de noms ne contient que names/ ; dossier " + folder + " écarté");
-                foreach (var ignored in files) NoteUnreadPackFile(manifest, ignored, true);
                 return;
             }
 
@@ -435,7 +359,6 @@ namespace EM.Data
                         foreach (var error in errors) PackIssues.Add(prefix + error);
                         PackIssues.Add(prefix + "fiche écartée");
                         DiscardedPackEntities.Add(new DiscardedEntity(entity, manifest.Id));
-                        NoteUnreadPackFile(manifest, file, false);
                         continue;
                     }
 
@@ -444,19 +367,17 @@ namespace EM.Data
                     {
                         PackIssues.Add(prefix + duplicate + " ; fiche écartée");
                         DiscardedPackEntities.Add(new DiscardedEntity(entity, manifest.Id));
-                        NoteUnreadPackFile(manifest, file, false);
                     }
                     else target.Add(entity);
                 }
                 catch (Exception e) when (!(e is OutOfMemoryException))
                 {
                     PackIssues.Add("pack " + manifest.Id + " : " + Path.GetFileName(file) + " illisible (" + e.GetType().Name + ") : " + e.Message + " ; fichier écarté");
-                    NoteUnreadPackFile(manifest, file, true);
                 }
             }
         }
 
-        /// <summary>Identifiant au bon format et égal au nom du fichier, Validate(), origine admise à cet emplacement.</summary>
+        /// <summary>Identifiant au bon format et égal au nom du fichier, Validate(), origine admise à cet emplacement, et, pour une entité réelle de Data/, le contrôle « rien de privé ».</summary>
         private static List<string> CheckEntity(string path, IDataEntity entity, PackManifest pack)
         {
             var errors = new List<string>();
@@ -467,13 +388,17 @@ namespace EM.Data
 
             if (entity is IOriginEntity withOrigin && withOrigin.Origin != EntityOrigin.Unknown)
             {
-                if (pack == null && withOrigin.Origin != EntityOrigin.Fictional)
+                if (pack == null)
                 {
-                    errors.Add(withOrigin.Origin == EntityOrigin.Real
-                        ? "une entité réelle n'a pas sa place dans Data/ (dépôt public) : elle va dans un pack de UserData/packs/ (ADR-033)"
-                        : "une entité " + withOrigin.Origin + " n'a pas sa place dans Data/, qui n'admet que des entités Fictional");
+                    // Data/ (dépôt public) admet les entités Fictional et Real (ADR-039) ; une entité Real n'y porte rien de privé.
+                    if (withOrigin.Origin == EntityOrigin.Real) errors.AddRange(PublicDataRules.Check(withOrigin));
+                    else if (withOrigin.Origin == EntityOrigin.Fictional) errors.AddRange(PublicDataRules.CheckFictional(withOrigin));
+                    else
+                    {
+                        errors.Add("une entité " + withOrigin.Origin + " n'a pas sa place dans Data/, qui n'admet que des entités Fictional et Real");
+                    }
                 }
-                else if (pack != null && withOrigin.Origin != pack.AllowedOrigin)
+                else if (withOrigin.Origin != pack.AllowedOrigin)
                 {
                     errors.Add("origine " + withOrigin.Origin + " dans un pack " + pack.Kind + ", qui n'admet que " + pack.AllowedOrigin);
                 }

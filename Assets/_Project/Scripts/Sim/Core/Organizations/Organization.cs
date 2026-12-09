@@ -19,7 +19,7 @@ namespace EM.Sim.Core.Organizations
         public string GameModuleId { get; set; }
         public ExternalIds ExternalIds { get; set; }
 
-        /// <summary>Nom courant (à la date de référence du pack) ; neutre dans Data/.</summary>
+        /// <summary>Nom courant (à la date de référence) : le vrai nom d'une structure réelle sourcée de Data/ (ADR-039), le nom inventé d'une structure fictive.</summary>
         public string DefaultName { get; set; }
 
         /// <summary>Abréviation affichée dans les tableaux (facultative).</summary>

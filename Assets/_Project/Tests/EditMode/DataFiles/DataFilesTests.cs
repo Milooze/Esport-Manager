@@ -1,6 +1,7 @@
 using System;
 using System.IO;
 using EM.Data;
+using EM.Data.Validation;
 using EM.Sim.Core.Common;
 using EM.Sim.Core.Competition;
 using EM.Sim.Games.CounterStrike.Rules;
@@ -97,13 +98,21 @@ namespace EM.Tests.DataFiles
         }
 
         [Test]
-        public void The_public_base_game_holds_only_fictional_entities()
+        public void The_public_base_game_holds_only_fictional_or_public_real_entities()
         {
-            foreach (var club in _catalog.Organizations) Assert.That(club.Origin, Is.EqualTo(EntityOrigin.Fictional), club.Id);
-            foreach (var player in _catalog.Players) Assert.That(player.Origin, Is.EqualTo(EntityOrigin.Fictional), player.Id);
-            foreach (var staff in _catalog.Staff) Assert.That(staff.Origin, Is.EqualTo(EntityOrigin.Fictional), staff.Id);
-            foreach (var tournament in _catalog.Tournaments) Assert.That(tournament.Origin, Is.EqualTo(EntityOrigin.Fictional), tournament.Id);
+            foreach (var club in _catalog.Organizations) AssertPublic(club);
+            foreach (var player in _catalog.Players) AssertPublic(player);
+            foreach (var staff in _catalog.Staff) AssertPublic(staff);
+            foreach (var tournament in _catalog.Tournaments) AssertPublic(tournament);
             Assert.That(_catalog.Packs, Is.Empty, "les tests ne chargent jamais un pack local");
+        }
+
+        /// <summary>Fictional ou Real, jamais Generated ni Custom ; une entité réelle ne porte rien de privé (ADR-039).</summary>
+        private static void AssertPublic(IOriginEntity entity)
+        {
+            // Is.AnyOf n'existe pas dans le NUnit d'Unity (3.5) : écrire la condition à la main.
+            Assert.That(entity.Origin == EntityOrigin.Fictional || entity.Origin == EntityOrigin.Real, Is.True, entity.Id);
+            Assert.That(PublicDataRules.Check(entity), Is.Empty, entity.Id);
         }
     }
 }

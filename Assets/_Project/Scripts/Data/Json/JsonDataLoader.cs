@@ -153,10 +153,34 @@ namespace EM.Data.Json
                 DateParseHandling = DateParseHandling.None,
                 DateTimeZoneHandling = DateTimeZoneHandling.Unspecified,
             };
+            settings.ContractResolver = new ReadContractResolver();
             settings.Converters.Add(new StrictEnumConverter());
             settings.Converters.Add(new PartialDateConverter());
             settings.Converters.Add(new StrictDateConverter());
             return settings;
+        }
+
+        /// <summary>
+        /// Même contrat que l'écrivain (DataJsonWriter) : une propriété sans setter public n'est jamais écrite, donc jamais
+        /// lue. Sans cela, Newtonsoft remplit une liste ou un objet en lecture seule déjà initialisé ; avec cela, une clé
+        /// qui la vise est refusée comme un champ inconnu (MissingMemberHandling.Error).
+        /// </summary>
+        private sealed class ReadContractResolver : Newtonsoft.Json.Serialization.DefaultContractResolver
+        {
+            protected override System.Collections.Generic.IList<Newtonsoft.Json.Serialization.JsonProperty> CreateProperties(Type type, MemberSerialization memberSerialization)
+            {
+                // Retirée du contrat (et non Ignored, que Newtonsoft saute sans erreur) : la clé devient un membre inconnu.
+                var properties = base.CreateProperties(type, memberSerialization);
+                var kept = new List<Newtonsoft.Json.Serialization.JsonProperty>(properties.Count);
+                foreach (var property in properties)
+                {
+                    var info = type.GetProperty(property.UnderlyingName, System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
+                    if (info != null && info.GetSetMethod() == null && info.GetIndexParameters().Length == 0 && property.UnderlyingName == info.Name) continue;
+                    kept.Add(property);
+                }
+
+                return kept;
+            }
         }
 
         /// <summary>

@@ -59,6 +59,20 @@ namespace EM.Tests.DataFiles
         }
 
         [Test]
+        public void A_key_aimed_at_a_read_only_property_is_refused_like_an_unknown_field()
+        {
+            // Le lecteur suit le contrat de l'écrivain : une propriété sans setter public n'est ni écrite ni lue.
+            using (var root = TestRoot.Create(false))
+            {
+                var json = Json(TestWorld.Organization());
+                json["externalIds"] = new JObject { ["isEmpty"] = true };
+                string path = root.Write(Path.Combine(root.Data, "teams", "club-test.json"), json.ToString());
+                var e = Assert.Throws<InvalidDataException>(() => JsonDataLoader.LoadFile<Organization>(path));
+                StringAssert.Contains("isEmpty", e.Message);
+            }
+        }
+
+        [Test]
         public void The_last_representable_year_is_refused_so_that_the_day_after_never_overflows()
         {
             Assert.That(PartialDate.TryParse("9999", out _), Is.False);
@@ -183,16 +197,16 @@ namespace EM.Tests.DataFiles
             StringAssert.Contains("à la casse près", e.Message);
         }
 
-        // --- Garde de Data/ ---
+        // --- Contenu de Data/ ---
 
         [Test]
-        public void A_real_entity_in_the_base_game_is_an_error()
+        public void A_real_entity_with_private_content_in_the_base_game_is_an_error()
         {
             using (var root = TestRoot.Create())
             {
                 root.WriteBase("players", TestPeople.RealPlayer());
                 var catalog = GameDataCatalog.Load(root.Root);
-                Assert.That(catalog.Errors.Exists(m => m.Contains("n'a pas sa place dans Data/")), Is.True, string.Join("\n", catalog.Errors));
+                Assert.That(catalog.Errors.Exists(m => m.Contains("attributs de jeu interdits dans Data/")), Is.True, string.Join("\n", catalog.Errors));
             }
         }
 

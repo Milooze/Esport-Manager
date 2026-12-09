@@ -2,9 +2,9 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
-using System.Text;
+using System.Reflection;
 using EM.Data;
-using EM.Data.Json;
+using EM.Data.Validation;
 using EM.Sim.Core.Common;
 using EM.Sim.Core.Competition;
 using EM.Sim.Core.Organizations;
@@ -114,9 +114,6 @@ namespace EM.Tests.DataFiles
         private static void AssertPackIssue(GameDataCatalog catalog, string fragment) =>
             Assert.That(catalog.PackIssues.Exists(e => e.Contains(fragment)), Is.True, "attendu « " + fragment + " » dans PackIssues :\n" + string.Join("\n", catalog.PackIssues));
 
-        private static void AssertLeakIssue(GameDataCatalog catalog, string fragment) =>
-            Assert.That(catalog.LeakGuardIssues.Exists(e => e.Contains(fragment)), Is.True, "attendu « " + fragment + " » dans LeakGuardIssues :\n" + string.Join("\n", catalog.LeakGuardIssues));
-
         private static void AssertNoError(GameDataCatalog catalog, string fragment) =>
             Assert.That(catalog.Errors.Exists(e => e.Contains(fragment)), Is.False, "« " + fragment + " » inattendu dans Errors :\n" + string.Join("\n", catalog.Errors));
 
@@ -124,15 +121,14 @@ namespace EM.Tests.DataFiles
         private static void AssertClean(GameDataCatalog catalog)
         {
             Assert.That(catalog.Errors, Is.Empty, string.Join("\n", catalog.Errors));
-            Assert.That(catalog.LeakGuardIssues, Is.Empty, string.Join("\n", catalog.LeakGuardIssues));
             var problems = catalog.PackIssues.FindAll(i => !i.Contains(" : doute : "));
             Assert.That(problems, Is.Empty, string.Join("\n", problems));
         }
 
-        /// <summary>Errors, Warnings et LeakGuardIssues ne citent ni nom ni identifiant d'une entité de pack, sans tenir compte de la casse.</summary>
+        /// <summary>Errors et Warnings ne citent ni nom ni identifiant d'une entité de pack, sans tenir compte de la casse.</summary>
         private static void AssertNoPackName(GameDataCatalog catalog, params string[] forbidden)
         {
-            foreach (var line in catalog.Errors.Concat(catalog.Warnings).Concat(catalog.LeakGuardIssues))
+            foreach (var line in catalog.Errors.Concat(catalog.Warnings))
             {
                 foreach (var name in forbidden)
                 {
@@ -172,29 +168,6 @@ namespace EM.Tests.DataFiles
             tournament.DefaultName = "Tournoi Inventé Open";
             tournament.Provenance = new Provenance { Status = ProvenanceStatus.Sourced, Sources = { "Source de test, consultée le 2026-11-30" } };
             return tournament;
-        }
-
-        /// <summary>Pack de noms (names/noms.json) d'un pack de la nature donnée.</summary>
-        private static void NamesPack(TestRoot root, string packId, PackKind kind, params NameEntry[] entries)
-        {
-            if (kind == PackKind.Names) root.WritePack(TestPacks.Manifest(packId, kind));
-            var names = new NamePack { SchemaVersion = DataSchema.CurrentVersion, Id = "noms" };
-            names.Names.AddRange(entries);
-            root.Write(Path.Combine(root.Packs, packId, "names", "noms.json"), DataJsonWriter.Serialize(names));
-        }
-
-        /// <summary>Copie tout le vrai Data/ (hors _cache) dans la racine temporaire.</summary>
-        private static void CopyRealData(TestRoot root)
-        {
-            string source = ProjectPaths.DataDirectory(DataFilesTests.FindRoot());
-            foreach (var file in Directory.GetFiles(source, "*.json", SearchOption.AllDirectories))
-            {
-                string relative = file.Substring(source.Length + 1);
-                if (relative.StartsWith("_cache" + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase)) continue;
-                string target = Path.Combine(root.Data, relative);
-                Directory.CreateDirectory(Path.GetDirectoryName(target));
-                File.Copy(file, target, true);
-            }
         }
 
         private static Organization CustomOrganization()
@@ -868,454 +841,6 @@ namespace EM.Tests.DataFiles
             AssertNoPackName(catalog, "exemple", "equipe-reelle-test");
         }
 
-        // --- Garde contre la fuite de noms réels ---
-
-        private const string GuardedFile = "Data/teams/club-test.json";
-
-        /// <summary>Le nom placé dans le fichier de base est signalé : fichier et pack dans LeakGuardIssues (Errors reste vide), détail dans PackIssues, aucun nom réel ni identifiant.</summary>
-        private static GameDataCatalog AssertLeak(Action<World> arrange, Action<TestRoot> pack, string file, string detail, params string[] forbidden)
-        {
-            var catalog = Load(arrange, pack, RealPackId);
-            Assert.That(catalog.Errors, Is.Empty, "une fuite n'est pas une erreur bloquante :\n" + string.Join("\n", catalog.Errors));
-            Assert.That(catalog.LeakGuardIssues.Exists(e => e.StartsWith("fichier " + file)), Is.True, "LeakGuardIssues :\n" + string.Join("\n", catalog.LeakGuardIssues) + "\nPackIssues :\n" + string.Join("\n", catalog.PackIssues));
-            AssertLeakIssue(catalog, "fichier " + file + " : contient un nom d'une entité du pack " + RealPackId + " (détail dans PackIssues)");
-            AssertPackIssue(catalog, "garde des noms réels : " + file + " contient un nom de " + detail);
-            AssertNoPackName(catalog, forbidden);
-            return catalog;
-        }
-
-        [Test]
-        public void A_real_name_in_a_base_file_is_an_error_without_copying_the_name_or_the_id()
-        {
-            var catalog = AssertLeak(w => w.Org.DefaultName = "Club EXEMPLE de test", root => RealPack(root), GuardedFile, "le joueur exemple-reel", "exemple", "equipe-reelle-test");
-            Assert.That(catalog.LeakGuardIssues.Count, Is.EqualTo(1), string.Join("\n", catalog.LeakGuardIssues));
-        }
-
-        [Test]
-        public void A_person_alias_is_guarded()
-        {
-            AssertLeak(w => w.Org.DefaultName = "Pseudoalias Club", root => RealPack(root, player: p => p.Identity.Aliases.Add("PseudoAlias")), GuardedFile, "le joueur exemple-reel", "pseudoalias", "exemple");
-        }
-
-        [Test]
-        public void A_full_name_is_guarded_but_the_given_name_alone_is_not()
-        {
-            Action<Player> named = p =>
-            {
-                p.Identity.GivenName = "Prenomtest";
-                p.Identity.FamilyName = "Nomtest";
-            };
-            AssertLeak(w => w.Org.DefaultName = "Prenomtest Nomtest Club", root => RealPack(root, player: named), GuardedFile, "le joueur exemple-reel", "prenomtest", "nomtest");
-            AssertClean(Load(w => w.Org.DefaultName = "Prenomtest Club", root => RealPack(root, player: named), RealPackId));
-            AssertClean(Load(w => w.Org.DefaultName = "Nomtest Club", root => RealPack(root, player: named), RealPackId));
-        }
-
-        [Test]
-        public void A_staff_nickname_is_guarded()
-        {
-            AssertLeak(w => w.Org2.DefaultName = "Preparateur Inconnu FC", root => RealPack(root, staff: s => s.Identity.Nickname = "Preparateur Inconnu"), "Data/teams/club-deux.json", "le staff coach-reel-test", "preparateur", "coach-reel-test");
-        }
-
-        [TestCase("default")]
-        [TestCase("short")]
-        [TestCase("alias")]
-        [TestCase("former-default")]
-        [TestCase("former-short")]
-        public void Every_organization_name_of_a_pack_is_guarded(string field)
-        {
-            Action<Organization> org = o =>
-            {
-                o.DefaultName = "Nomstructure Defaut";
-                o.ShortName = "Abrevstruct";
-                o.Aliases.Add("Aliasstruct");
-                o.FormerNames.Add(new OrganizationName { DefaultName = "Ancienmot Structure", ShortName = "Ancabrev", ValidFrom = new PartialDate(2018), ValidUntil = new PartialDate(2020) });
-            };
-            string name = field == "default" ? "Nomstructure Defaut" : field == "short" ? "Abrevstruct" : field == "alias" ? "Aliasstruct" : field == "former-default" ? "Ancienmot Structure" : "Ancabrev";
-            AssertLeak(w => w.Org.DefaultName = "Le " + name, root => RealPack(root, org: org), GuardedFile, "la structure equipe-reelle-test", "nomstructure", "abrevstruct", "aliasstruct", "ancienmot", "ancabrev", "equipe-reelle-test");
-        }
-
-        [Test]
-        public void A_pack_tournament_name_is_guarded()
-        {
-            // Participants et résultats du tournoi réel portent des noms distincts de ceux du tournoi de base : seul son nom le désigne.
-            AssertLeak(w => w.Tournament.DefaultName = "Tournoi Inventé Open", root => RealPack(root, tournament: t => RenameTeams(t, null, null)), "Data/tournaments/tournoi-test.json", "le tournoi tournoi-reel-test", "tournoi inventé", "tournoi-reel-test");
-        }
-
-        [Test]
-        public void An_organization_name_outside_the_world_is_guarded_in_memberships_positions_participants_and_results()
-        {
-            AssertLeak(w => w.Org.DefaultName = "Ancienne équipe hors du monde", root => RealPack(root), GuardedFile, "le joueur exemple-reel", "ancienne équipe", "exemple");
-            Action<StaffMember> staff = s => s.Positions.Add(new StaffAssignment { OrganizationName = "Structure externe de test", Position = StaffPosition.Analyst, ValidFrom = new PartialDate(2024) });
-            AssertLeak(w => w.Org.DefaultName = "Structure externe de test", root => RealPack(root, staff: staff), GuardedFile, "le staff coach-reel-test", "structure externe", "coach-reel-test");
-            AssertLeak(w => w.Org.DefaultName = "Équipe d'une autre région", root => RealPack(root, tournament: t => { }), GuardedFile, "le tournoi tournoi-reel-test", "autre région", "tournoi-reel-test");
-            Action<Tournament> result = t =>
-            {
-                t.Participants[2].OrganizationName = "Équipe finaliste de test";
-                t.Results[1].OrganizationName = "Équipe finaliste de test";
-            };
-            AssertLeak(w => w.Org.DefaultName = "Équipe finaliste de test", root => RealPack(root, tournament: result), GuardedFile, "le tournoi tournoi-reel-test", "finaliste", "tournoi-reel-test");
-        }
-
-        [TestCase(NameTarget.Circuit)]
-        [TestCase(NameTarget.Tier)]
-        [TestCase(NameTarget.Sponsor)]
-        public void Names_of_circuits_tiers_and_sponsors_of_a_names_pack_are_guarded(NameTarget target)
-        {
-            Action<TestRoot> names = root => NamesPack(root, "noms-reels-test", PackKind.Names, new NameEntry { Id = "id-autre", Target = target, Name = "Nomreel Special" });
-            var catalog = Load(w =>
-            {
-                w.Eco.Circuits[0].DefaultName = "Nomreel Special";
-                w.Eco.Tiers[0].DefaultName = "Nomreel Special";
-            }, names, "noms-reels-test");
-            AssertLeakIssue(catalog, "fichier Data/world/ecosystems/test-eco.json : contient un nom d'une entité du pack noms-reels-test (détail dans PackIssues)");
-            AssertPackIssue(catalog, "garde des noms réels : Data/world/ecosystems/test-eco.json contient un nom de le nom " + target + " id-autre du pack de noms noms");
-            AssertNoPackName(catalog, "nomreel");
-        }
-
-        [Test]
-        public void Names_of_maps_items_and_modules_are_not_guarded()
-        {
-            Action<TestRoot> names = root => NamesPack(root, "noms-reels-test", PackKind.Names,
-                new NameEntry { Id = "map-a", Target = NameTarget.Map, Name = "Nomcarte Speciale" },
-                new NameEntry { Id = "item-a", Target = NameTarget.Item, Name = "Nomobjet Special" },
-                new NameEntry { Id = "cs", Target = NameTarget.GameModule, Name = "Nommodule Special" });
-            AssertClean(Load(w => w.Org.DefaultName = "Nomcarte Speciale Nomobjet Special Nommodule Special", names, "noms-reels-test"));
-        }
-
-        [Test]
-        public void The_names_folder_of_a_real_pack_is_guarded()
-        {
-            AssertLeak(w => w.Eco.Circuits[1].DefaultName = "Nomreel Special", root =>
-            {
-                RealPack(root);
-                NamesPack(root, RealPackId, PackKind.Real, new NameEntry { Id = "id-autre", Target = NameTarget.Circuit, Name = "Nomreel Special" });
-            }, "Data/world/ecosystems/test-eco.json", "le nom Circuit id-autre du pack de noms noms", "nomreel");
-        }
-
-        [Test]
-        public void A_discarded_pack_entity_still_feeds_the_guard()
-        {
-            AssertLeak(w => w.Org.DefaultName = "Équipe Inventée", root => RealPack(root, org: o => o.ParentOrganizationId = "equipe-absente"), GuardedFile, "la structure equipe-reelle-test", "inventée", "equipe-reelle-test");
-        }
-
-        [Test]
-        public void Files_under_the_cache_folder_are_not_guarded()
-        {
-            var catalog = Load(null, root =>
-            {
-                RealPack(root);
-                root.Write(Path.Combine(root.Data, "_cache", "page.json"), "{ \"defaultName\": \"Exemple\" }");
-            }, RealPackId);
-            AssertClean(catalog);
-        }
-
-        [Test]
-        public void The_word_limit_is_tested_only_on_the_side_where_the_term_starts_or_ends_with_a_letter_or_digit()
-        {
-            AssertClean(Load(w => w.Org.DefaultName = "XExemple Club", root => RealPack(root), RealPackId));
-            AssertClean(Load(w => w.Org.DefaultName = "Exemplesque Club", root => RealPack(root), RealPackId));
-            AssertLeak(w => w.Org.DefaultName = "Club-Exemple", root => RealPack(root), GuardedFile, "le joueur exemple-reel", "exemple");
-            AssertLeak(w => w.Org.DefaultName = "Exemple-Club", root => RealPack(root), GuardedFile, "le joueur exemple-reel", "exemple");
-
-            // Un terme qui finit par une ponctuation : la limite après lui ne compte pas.
-            AssertLeak(w => w.Org.DefaultName = "Club Pointfinal.Suite", root => RealPack(root, player: p => p.Identity.Nickname = "Pointfinal."), GuardedFile, "le joueur exemple-reel", "pointfinal");
-        }
-
-        [Test]
-        public void A_name_written_with_a_json_escape_or_in_another_unicode_form_is_guarded()
-        {
-            Action<TestRoot> escaped = root =>
-            {
-                RealPack(root, player: p => p.Identity.Nickname = "Éclair");
-                string path = Path.Combine(root.Data, "teams", "club-test.json");
-                File.WriteAllText(path, File.ReadAllText(path, Encoding.UTF8).Replace("\"Club de test\"", "\"Club \\u00c9clair\""), new UTF8Encoding(false));
-            };
-            AssertLeak(null, escaped, GuardedFile, "le joueur exemple-reel", "éclair", "eclair");
-
-            Action<TestRoot> decomposed = root =>
-            {
-                RealPack(root, player: p => p.Identity.Nickname = "Éclair");
-                string path = Path.Combine(root.Data, "teams", "club-test.json");
-                File.WriteAllText(path, File.ReadAllText(path, Encoding.UTF8).Replace("\"Club de test\"", "\"Club E\\u0301clair\""), new UTF8Encoding(false));
-            };
-            AssertLeak(null, decomposed, GuardedFile, "le joueur exemple-reel", "éclair", "eclair");
-        }
-
-        [Test]
-        public void The_provenance_of_a_base_file_is_not_guarded()
-        {
-            AssertClean(Load(w =>
-            {
-                w.Org.Provenance.Notes = "Voir la page Exemple et equipe-reelle-test";
-                w.Org.Provenance.Sources.Add("Exemple, https://exemple.test/exemple, consulté le 2026-12-05");
-            }, root => RealPack(root), RealPackId));
-        }
-
-        [Test]
-        public void Ids_and_keys_are_not_guarded()
-        {
-            // L'identifiant « club-deux » et la clé « defaultName » ne sont pas des valeurs de nom.
-            AssertClean(Load(null, root => RealPack(root, player: p => p.Identity.Nickname = "defaultName"), RealPackId));
-            AssertClean(Load(null, root => RealPack(root, player: p => p.Identity.Nickname = "club-deux"), RealPackId));
-        }
-
-        [Test]
-        public void A_real_pack_on_a_copy_of_the_real_data_does_not_block_the_base_game()
-        {
-            // Une abréviation qui est un mot des sources et un pseudo égal à un nom de carte : aucune fuite, Errors vide.
-            Action<TestRoot> arrange = root =>
-            {
-                RealPack(root, org: o => { o.ShortName = "consulté"; }, player: p => p.Identity.Nickname = "Inferno");
-            };
-            using (var root = TestRoot.Create(false))
-            {
-                CopyRealData(root);
-                arrange(root);
-                var catalog = GameDataCatalog.Load(root.Root, new[] { RealPackId });
-                Assert.That(catalog.Errors, Is.Empty, string.Join("\n", catalog.Errors));
-                Assert.That(catalog.Warnings, Is.Empty);
-                Assert.That(catalog.LeakGuardIssues, Is.Empty, string.Join("\n", catalog.LeakGuardIssues));
-            }
-        }
-
-        [Test]
-        public void The_guard_runs_for_a_names_pack_but_not_for_a_custom_pack()
-        {
-            Action<TestRoot> names = root => NamesPack(root, "noms-reels-test", PackKind.Names, new NameEntry { Id = "id-autre", Target = NameTarget.Circuit, Name = "Exemple Circuit" });
-            AssertLeakIssue(Load(w => w.Org.DefaultName = "Exemple Circuit", names, "noms-reels-test"), "contient un nom d'une entité du pack noms-reels-test");
-            AssertClean(Load(w => w.Org.DefaultName = "Exemple Club", CustomPack, CustomPackId));
-        }
-
-        [Test]
-        public void A_real_name_shorter_than_four_characters_is_guarded_only_as_the_whole_value_of_a_name_field()
-        {
-            Action<TestRoot> pack = root => RealPack(root, player: p => p.Identity.Nickname = "Zed");
-            AssertLeak(w => w.Player.Identity.Nickname = "zED", pack, "Data/players/joueur-test.json", "le joueur exemple-reel", "zed");
-            AssertLeak(w => w.Player.Identity.Aliases.Add("Zed"), pack, "Data/players/joueur-test.json", "le joueur exemple-reel", "zed");
-            AssertLeak(w => w.Org.ShortName = "Zed", pack, GuardedFile, "le joueur exemple-reel", "zed");
-
-            // Le nom d'un club (defaultName) se compare aussi à la valeur entière ; jamais comme partie d'une valeur, ni avec une autre lettre.
-            AssertLeak(w => w.Org.DefaultName = "Zed", pack, GuardedFile, "le joueur exemple-reel", "zed");
-            AssertClean(Load(w => w.Org.DefaultName = "Zed Club", pack, RealPackId));
-            AssertClean(Load(w => w.Player.Identity.Nickname = "Zed2", pack, RealPackId));
-            AssertClean(Load(w => w.Player.Identity.Nickname = "Zéd", pack, RealPackId));
-        }
-
-        [Test]
-        public void A_short_real_name_is_compared_in_nfc()
-        {
-            AssertLeak(w => w.Player.Identity.Nickname = "\u00c9a", root => RealPack(root, player: p => p.Identity.Nickname = "E\u0301a"), "Data/players/joueur-test.json", "le joueur exemple-reel", "éa");
-        }
-
-        [Test]
-        public void A_real_name_written_in_decomposed_form_in_the_pack_is_guarded()
-        {
-            AssertLeak(w => w.Org.DefaultName = "Club \u00c9clair", root => RealPack(root, player: p => p.Identity.Nickname = "E\u0301clair"), GuardedFile, "le joueur exemple-reel", "éclair", "eclair");
-        }
-
-        // --- Entrées d'un pack de noms sans cible : lues d'après l'identifiant dans le jeu de base ---
-
-        private static Action<TestRoot> NamesOnly(params NameEntry[] entries) => root => NamesPack(root, "noms-reels-test", PackKind.Names, entries);
-
-        [TestCase("league")]
-        [TestCase("t2")]
-        [TestCase("sponsor-a")]
-        [TestCase("id-inconnu-du-jeu")]
-        public void A_name_entry_without_target_is_guarded_when_its_id_is_a_circuit_a_tier_a_sponsor_or_unknown(string id)
-        {
-            var catalog = Load(w => w.Org.DefaultName = "Nomreel Sanscible", NamesOnly(new NameEntry { Id = id, Name = "Nomreel Sanscible" }), "noms-reels-test");
-            Assert.That(catalog.Errors, Is.Empty);
-            AssertLeakIssue(catalog, "fichier " + GuardedFile + " : contient un nom d'une entité du pack noms-reels-test (détail dans PackIssues)");
-            AssertPackIssue(catalog, "garde des noms réels : " + GuardedFile + " contient un nom de le nom ");
-            AssertNoPackName(catalog, "nomreel");
-            Assert.That(catalog.GuardedNameCounts["noms-reels-test"], Is.EqualTo(1));
-        }
-
-        [TestCase("map-a")]
-        [TestCase("awp")]
-        [TestCase("cs")]
-        public void A_name_entry_without_target_is_ignored_when_its_id_is_a_map_an_item_or_a_game_module(string id)
-        {
-            var catalog = Load(w => w.Org.DefaultName = "Nomreel Sanscible", NamesOnly(new NameEntry { Id = id, Name = "Nomreel Sanscible" }), "noms-reels-test");
-            AssertClean(catalog);
-            Assert.That(catalog.GuardedNameCounts["noms-reels-test"], Is.EqualTo(0));
-        }
-
-        private const string Redundant = "pack noms-reels-test : entrée ";
-        private const string RedundantTail = " : nom identique à un nom du jeu de base, à retirer du pack local";
-
-        [Test]
-        public void A_name_entry_equal_to_a_base_name_is_reported_as_redundant_even_for_the_same_id()
-        {
-            // Palier « t2 » : nom de base « Tier 2 » ; casse ignorée. Aucune exclusion calculée sur Data/ : le constat vient toujours.
-            var same = Load(null, NamesOnly(new NameEntry { Id = "t2", Name = "TIER 2" }), "noms-reels-test");
-            AssertLeakIssue(same, Redundant + "t2" + RedundantTail);
-            Assert.That(same.GuardedNameCounts["noms-reels-test"], Is.EqualTo(1));
-            AssertNoPackName(same, "tier 2");
-            Assert.That(same.Errors, Is.Empty);
-
-            // Avec une cible écrite, même résultat.
-            AssertLeakIssue(Load(null, NamesOnly(new NameEntry { Id = "t2", Target = NameTarget.Tier, Name = "Tier 2" }), "noms-reels-test"), Redundant + "t2" + RedundantTail);
-
-            // Un vrai nom recopié dans le defaultName du même id : le constat vient aussi (retirer l'entrée sans lire Data/ cacherait la fuite).
-            string circuit = TestWorld.Ecosystem().Circuits[0].Id;
-            AssertLeakIssue(Load(w => w.Eco.Circuits[0].DefaultName = "Nomreel Special", NamesOnly(new NameEntry { Id = circuit, Name = "Nomreel Special" }), "noms-reels-test"), Redundant + circuit + RedundantTail);
-        }
-
-        [Test]
-        public void A_name_entry_is_compared_in_nfc_whatever_the_form_written_in_data_or_in_the_pack()
-        {
-            AssertLeakIssue(Load(w => w.Eco.Tiers[1].DefaultName = "Ligué", NamesOnly(new NameEntry { Id = "t1", Name = "Ligué" }), "noms-reels-test"), Redundant + "t1" + RedundantTail);
-            AssertLeakIssue(Load(w => w.Eco.Tiers[1].DefaultName = "Ligué", NamesOnly(new NameEntry { Id = "t1", Name = "Ligué" }), "noms-reels-test"), Redundant + "t1" + RedundantTail);
-        }
-
-        [Test]
-        public void A_name_entry_that_only_appears_inside_a_longer_name_is_a_leak_but_not_redundant()
-        {
-            var catalog = Load(w => w.Org.DefaultName = "Tier Deux Special Club", NamesOnly(new NameEntry { Id = "t2", Name = "Tier Deux Special" }), "noms-reels-test");
-            AssertLeakIssue(catalog, "contient un nom d'une entité du pack noms-reels-test");
-            Assert.That(catalog.LeakGuardIssues.Exists(i => i.Contains("nom identique")), Is.False);
-        }
-
-        [Test]
-        public void An_unreadable_data_file_is_a_leak_guard_issue_and_not_an_error()
-        {
-            var catalog = Load(null, root =>
-            {
-                NamesPack(root, "noms-reels-test", PackKind.Names, new NameEntry { Id = "league", Name = "Nomreel Un" });
-                root.Write(Path.Combine(root.Data, "autre", "illisible.json"), "{ pas du json");
-            }, "noms-reels-test");
-            AssertLeakIssue(catalog, "fichier Data/autre/illisible.json : illisible pour la garde des noms réels");
-            Assert.That(catalog.Errors.Exists(e => e.Contains("illisible pour la garde")), Is.False, string.Join("\n", catalog.Errors));
-        }
-
-        [Test]
-        public void Each_names_pack_is_counted_on_its_own_terms()
-        {
-            Action<TestRoot> two = root =>
-            {
-                NamesPack(root, "noms-un", PackKind.Names, new NameEntry { Id = "league", Name = "Nomreel Un" });
-                NamesPack(root, "noms-deux", PackKind.Names, new NameEntry { Id = "league", Name = "Nomreel Deux" }, new NameEntry { Id = "tier2", Name = "Nomreel Trois" });
-            };
-            var catalog = Load(null, two, "noms-un", "noms-deux");
-            Assert.That(catalog.GuardedNameCounts["noms-un"], Is.EqualTo(1));
-            Assert.That(catalog.GuardedNameCounts["noms-deux"], Is.EqualTo(2));
-        }
-
-        [Test]
-        public void A_pack_that_gives_no_guarded_name_is_counted_as_zero_and_one_that_does_as_its_distinct_names()
-        {
-            Action<TestRoot> two = root => NamesPack(root, "noms-reels-test", PackKind.Names,
-                new NameEntry { Id = "league", Name = "Nomreel Un" },
-                new NameEntry { Id = "tier2", Name = "Nomreel Deux" },
-                new NameEntry { Id = "map-a", Name = "Nomcarte Speciale" });
-            Assert.That(Load(null, two, "noms-reels-test").GuardedNameCounts["noms-reels-test"], Is.EqualTo(2));
-            Assert.That(Load(null, root => RealPack(root), RealPackId).GuardedNameCounts[RealPackId], Is.GreaterThan(0));
-            Assert.That(Load().GuardedNameCounts, Is.Empty, "sans pack Real ni Names, la garde ne tourne pas");
-        }
-
-        // --- Constats de la garde : liste séparée, non bloquante pour jouer ---
-
-        [Test]
-        public void A_coincidence_with_a_fictional_name_is_a_leak_guard_issue_and_not_an_error()
-        {
-            using (var root = TestRoot.Create(false))
-            {
-                CopyRealData(root);
-                RealPack(root, player: p => p.Identity.Nickname = "Static");
-                var catalog = GameDataCatalog.Load(root.Root, new[] { RealPackId });
-                Assert.That(catalog.Errors, Is.Empty, string.Join("\n", catalog.Errors));
-                Assert.That(catalog.Warnings, Is.Empty);
-                Assert.That(catalog.LeakGuardIssues, Is.EqualTo(new[] { "fichier Data/teams/club-crown-static.json : contient un nom d'une entité du pack " + RealPackId + " (détail dans PackIssues)" }));
-            }
-        }
-
-        // --- Champs de Data/ comparés ---
-
-        [Test]
-        public void A_full_name_written_in_two_fields_of_a_base_person_is_guarded_but_a_single_field_is_not()
-        {
-            Action<Player> named = p =>
-            {
-                p.Identity.GivenName = "Prenomtest";
-                p.Identity.FamilyName = "Nomtest";
-            };
-            AssertLeak(w =>
-            {
-                w.Player.Identity.GivenName = "Prenomtest";
-                w.Player.Identity.FamilyName = "Nomtest";
-            }, root => RealPack(root, player: named), "Data/players/joueur-test.json", "le joueur exemple-reel", "prenomtest", "nomtest");
-            AssertClean(Load(w =>
-            {
-                w.Player.Identity.GivenName = "Prenomtest";
-                w.Player.Identity.FamilyName = "Autrenom";
-            }, root => RealPack(root, player: named), RealPackId));
-        }
-
-        [Test]
-        public void The_label_of_a_dated_ruleset_is_not_compared()
-        {
-            // Un libellé de règles cite des cartes et des armes admises (ADR-031) : ni lui ni aucun label n'est comparé.
-            var catalog = Load(w => w.Ruleset.Label = "Tournoi Inventé Open Inferno", root => RealPack(root, tournament: t => RenameTeams(t, "Équipe distincte de test", "Équipe distincte de test"), player: p => p.Identity.Nickname = "Inferno"), RealPackId);
-            Assert.That(catalog.PackIssues.FindAll(i => !i.Contains(" : doute : ")), Is.Empty, string.Join(" / ", catalog.PackIssues));
-        }
-
-        [Test]
-        public void A_term_equal_to_the_display_name_of_a_map_an_item_or_a_module_is_not_guarded()
-        {
-            var catalog = Load(w =>
-            {
-                w.Ruleset.MapPool.Add("de_testmap");
-                w.Org.DefaultName = "Testmap";
-                w.Org2.DefaultName = "Map A";
-                w.Player.Identity.Nickname = "AWP";
-            }, root => RealPack(root, player: p =>
-            {
-                p.Identity.Nickname = "Testmap";
-                p.Identity.Aliases.Add("map_a");
-                p.Identity.Aliases.Add("awp");
-            }), RealPackId);
-            AssertClean(catalog);
-            Assert.That(catalog.GuardedNameCounts[RealPackId], Is.GreaterThan(0), "les autres noms du pack restent gardés");
-        }
-
-        [Test]
-        public void A_short_name_is_guarded_from_every_source_in_exact_equality_of_the_whole_value()
-        {
-            // defaultName d'une structure de pack, abrégé en shortName de base.
-            AssertLeak(w => w.Org2.ShortName = "Zed", root => RealPack(root, org: o => o.DefaultName = "Zed"), "Data/teams/club-deux.json", "la structure equipe-reelle-test", "zed");
-            AssertClean(Load(w => w.Org2.ShortName = "Zed Club", root => RealPack(root, org: o => o.DefaultName = "Zed"), RealPackId));
-
-            // organizationName d'une appartenance de pack, retrouvé dans un participant de base.
-            AssertLeak(w => { w.Tournament.Participants[2].OrganizationName = "Abc"; w.Tournament.Results[1].OrganizationName = "Abc"; }, root => RealPack(root, player: p => p.Memberships[0].OrganizationName = "Abc"), "Data/tournaments/tournoi-test.json", "le joueur exemple-reel", "abc");
-
-            // entrée d'un pack de noms.
-            var catalog = Load(w => w.Org.DefaultName = "Ab", NamesOnly(new NameEntry { Id = "league", Name = "Ab" }), "noms-reels-test");
-            AssertLeakIssue(catalog, "fichier " + GuardedFile + " : contient un nom d'une entité du pack noms-reels-test");
-            Assert.That(catalog.GuardedNameCounts["noms-reels-test"], Is.EqualTo(1), "un pack dont le seul nom est court protège un nom");
-        }
-
-        [Test]
-        public void A_real_entity_discarded_when_read_still_feeds_the_guard()
-        {
-            // Fiche invalide (code pays) : écartée dès la lecture, son pseudo reste gardé.
-            Action<TestRoot> invalid = root => RealPack(root, player: p =>
-            {
-                p.Identity.Nickname = "Pseudoecarte";
-                p.Identity.Nationalities.Add("zzz1");
-            });
-            AssertLeak(w => w.Org.DefaultName = "Pseudoecarte Club", invalid, GuardedFile, "le joueur exemple-reel", "pseudoecarte");
-
-            // Identifiant déjà pris par une fiche de base : écartée aussi, pseudo gardé.
-            Action<TestRoot> duplicate = root => RealPack(root, player: p =>
-            {
-                p.Id = "joueur-test";
-                p.Identity.Nickname = "Pseudodouble";
-            });
-            var catalog = AssertLeak(w => w.Org.DefaultName = "Pseudodouble Club", duplicate, GuardedFile, "le joueur joueur-test", "pseudodouble");
-            AssertPackIssue(catalog, "identifiant déjà pris");
-        }
-
         // --- Errors sans entité de pack ---
 
         [Test]
@@ -1365,96 +890,6 @@ namespace EM.Tests.DataFiles
             Assert.That(catalog.Errors, Is.Empty);
         }
 
-        // --- Couverture des sources de termes (une source à la fois) ---
-
-        private static void RenameTeams(Tournament tournament, string participant, string result)
-        {
-            tournament.Participants[2].OrganizationName = participant ?? "Participant distinct de test";
-            tournament.Results[1].OrganizationName = result ?? "Résultat distinct de test";
-        }
-
-        [Test]
-        public void A_participant_name_alone_of_a_pack_tournament_is_guarded()
-        {
-            AssertLeak(w => w.Org.DefaultName = "Equipe participante seule", root => RealPack(root, tournament: t => RenameTeams(t, "Equipe participante seule", null)), GuardedFile, "le tournoi tournoi-reel-test", "participante seule", "tournoi-reel-test");
-        }
-
-        [Test]
-        public void A_result_name_alone_of_a_pack_tournament_is_guarded()
-        {
-            AssertLeak(w => w.Org.DefaultName = "Equipe classee seule", root => RealPack(root, tournament: t => RenameTeams(t, null, "Equipe classee seule")), GuardedFile, "le tournoi tournoi-reel-test", "classee seule", "tournoi-reel-test");
-        }
-
-        [Test]
-        public void The_names_of_a_custom_pack_are_not_guarded_even_when_a_real_pack_is_loaded()
-        {
-            Action<TestRoot> both = root =>
-            {
-                CustomPack(root);
-                NamesPack(root, CustomPackId, PackKind.Custom, new NameEntry { Id = "league", Target = NameTarget.Circuit, Name = "Nomperso Special" });
-                RealPack(root);
-            };
-            var catalog = Load(w => w.Org.DefaultName = "Nomperso Special", both, CustomPackId, RealPackId);
-            AssertClean(catalog);
-            Assert.That(catalog.GuardedNameCounts.ContainsKey(CustomPackId), Is.False);
-        }
-
-        [Test]
-        public void The_guard_reports_terms_in_sorted_order_whatever_the_order_they_were_collected_in()
-        {
-            // Collecte : la structure (« Zulu ») avant le joueur (« Alpha »). Ordre attendu : les termes triés.
-            Action<TestRoot> pack = root => RealPack(root, org: o => o.DefaultName = "Zulu Terme", player: p => p.Identity.Nickname = "Alpha Terme");
-            var catalog = Load(w => w.Org.DefaultName = "Zulu Terme Alpha Terme", pack, RealPackId);
-            var lines = catalog.PackIssues.FindAll(i => i.Contains("garde des noms réels"));
-            Assert.That(lines, Is.EqualTo(new[]
-            {
-                "pack " + RealPackId + " : garde des noms réels : " + GuardedFile + " contient un nom de le joueur exemple-reel",
-                "pack " + RealPackId + " : garde des noms réels : " + GuardedFile + " contient un nom de la structure equipe-reelle-test",
-            }));
-        }
-
-        [Test]
-        public void The_guard_reports_the_owners_of_a_term_in_sorted_order()
-        {
-            // Collecte : le joueur avant la structure écartée (fiche invalide, ajoutée en dernier). Ordre attendu : triés.
-            Action<TestRoot> pack = root => RealPack(root, org: o =>
-            {
-                o.CountryCode = "xx1";
-                o.Aliases.Add("Termecommun");
-            }, player: p => p.Identity.Nickname = "Termecommun");
-            var catalog = Load(w => w.Org.DefaultName = "Termecommun Club", pack, RealPackId);
-            var lines = catalog.PackIssues.FindAll(i => i.Contains("garde des noms réels"));
-            Assert.That(lines, Is.EqualTo(new[]
-            {
-                "pack " + RealPackId + " : garde des noms réels : " + GuardedFile + " contient un nom de la structure equipe-reelle-test",
-                "pack " + RealPackId + " : garde des noms réels : " + GuardedFile + " contient un nom de le joueur exemple-reel",
-            }));
-        }
-
-        [Test]
-        public void The_guard_reports_in_a_stable_order()
-        {
-            Action<World> arrange = w =>
-            {
-                w.Org.DefaultName = "Exemple Pseudoalias Prenomtest Nomtest";
-                w.Org2.DefaultName = "Nomstructure Defaut";
-            };
-            Action<TestRoot> pack = root => RealPack(
-                root,
-                player: p =>
-                {
-                    p.Identity.Aliases.Add("Pseudoalias");
-                    p.Identity.GivenName = "Prenomtest";
-                    p.Identity.FamilyName = "Nomtest";
-                },
-                org: o => o.DefaultName = "Nomstructure Defaut");
-            var first = Load(arrange, pack, RealPackId);
-            var second = Load(arrange, pack, RealPackId);
-            Assert.That(first.LeakGuardIssues, Is.EqualTo(second.LeakGuardIssues));
-            Assert.That(first.PackIssues, Is.EqualTo(second.PackIssues));
-            Assert.That(first.PackIssues.FindAll(i => i.Contains("garde des noms réels")).Count, Is.EqualTo(2));
-        }
-
         // --- Errors sans id de structure de pack, même écartée (OrganizationLabel) ---
 
         [Test]
@@ -1501,75 +936,582 @@ namespace EM.Tests.DataFiles
             Assert.That(position.Errors, Has.None.Contains("une structure d'un pack"));
         }
 
-        // --- Fichiers d'un pack refusés à la lecture : comptés, noms gardés quand le JSON se relit ---
+        // --- Contrôle « rien de privé dans Data/ » (ADR-039) ---
 
-        private static string WithUnknownField(string path)
+        private static Provenance SourcedProvenance() => new Provenance { Status = ProvenanceStatus.Sourced, Sources = { "Source de test, consultée le 2026-12-09" } };
+
+        /// <summary>Joueur réel inventé tel que Data/ l'admet : identité, année de naissance, profil et équipes sourcés, rien d'estimé.</summary>
+        private static Player PublicPlayer()
         {
-            File.WriteAllText(path, File.ReadAllText(path, Encoding.UTF8).Replace("\"schemaVersion\": 1,", "\"schemaVersion\": 1,\n  \"champInconnu\": 1,"), new UTF8Encoding(false));
-            return path;
+            var player = TestPeople.RealPlayer();
+            player.Ratings.Clear();
+            player.Profile.Occupation = null;
+            player.Profile.Languages.Clear();
+            player.Profile.Provenance = SourcedProvenance();
+            return player;
+        }
+
+        private static StaffMember PublicStaff()
+        {
+            var staff = TestPacks.RealStaff();
+            staff.Ratings.Clear();
+            return staff;
+        }
+
+        private static Organization PublicOrganization()
+        {
+            var org = TestPacks.RealOrganization();
+            org.Snapshots.Clear();
+            return org;
+        }
+
+        private static void AssertPublicRefusal(Action<World> arrange, string fragment)
+        {
+            var catalog = Load(arrange);
+            AssertError(catalog, fragment);
         }
 
         [Test]
-        public void A_pack_file_refused_by_the_strict_read_is_counted_and_its_names_are_still_guarded()
+        public void A_clean_real_entity_is_accepted_in_data()
         {
-            Action<TestRoot> pack = root =>
+            var catalog = Load(w =>
             {
-                RealPack(root);
-                var second = TestPeople.RealPlayer();
-                second.Id = "exemple-reel-deux";
-                second.Identity.Nickname = "Pseudosouple";
-                WithUnknownField(root.WritePackEntity(RealPackId, "players", second));
+                w.Player = PublicPlayer();
+                w.Staff = PublicStaff();
+                w.Org2 = PublicOrganization();
+                w.Org2.Id = "club-deux";
+                w.Staff.Positions[0].OrganizationId = "club-deux";
+                w.Tournament = RealTournament();
+            });
+            Assert.That(catalog.Errors, Is.Empty, string.Join("\n", catalog.Errors));
+            Assert.That(catalog.Players[0].Origin, Is.EqualTo(EntityOrigin.Real));
+        }
+
+        [Test]
+        public void A_real_player_in_data_carries_no_personality_temperament_flaw_rating_or_contract()
+        {
+            var personality = new PersonalityProfile { Ambition = 14, Provenance = SourcedProvenance(), Evidence = { new TraitEvidence { Trait = PersonalityTrait.Ambition, Sources = { "Source de test" } } } };
+            AssertPublicRefusal(w => { w.Player = PublicPlayer(); w.Player.Personality = personality; }, "personnalité interdite dans Data/");
+            AssertPublicRefusal(w =>
+            {
+                w.Player = PublicPlayer();
+                w.Player.Temperament = new TemperamentProfile { Composure = 12, Provenance = SourcedProvenance(), Evidence = { new TraitEvidence { Trait = PersonalityTrait.Composure, Sources = { "Source de test" } } } };
+            }, "tempérament interdit dans Data/");
+            AssertPublicRefusal(w => { w.Player = PublicPlayer(); w.Player.Flaws.Add(Flaw.TiltProne); }, "défauts interdits dans Data/");
+            AssertPublicRefusal(w => { w.Player = PublicPlayer(); w.Player.Ratings.Add(TestPeople.Ratings(new DateTime(2026, 1, 1))); w.Player.Ratings[0].Provenance = TestPeople.Estimated("Méthode de test."); }, "attributs de jeu interdits dans Data/");
+            AssertPublicRefusal(w =>
+            {
+                w.Player = PublicPlayer();
+                w.Player.Memberships[1].Contract = new ContractTerms { Status = ContractStatus.Professional, Provenance = SourcedProvenance() };
+            }, "contrat interdit dans Data/");
+        }
+
+        [Test]
+        public void A_real_staff_in_data_carries_no_personality_rating_or_contract()
+        {
+            AssertPublicRefusal(w =>
+            {
+                w.Staff = PublicStaff();
+                w.Staff.Personality = new PersonalityProfile { Ambition = 14, Provenance = SourcedProvenance(), Evidence = { new TraitEvidence { Trait = PersonalityTrait.Ambition, Sources = { "Source de test" } } } };
+            }, "personnalité interdite dans Data/");
+            AssertPublicRefusal(w =>
+            {
+                w.Staff = PublicStaff();
+                var ratings = TestPeople.StaffRatings(new DateTime(2026, 1, 1));
+                ratings.ManManagement = AttributeScale.Neutral;
+                ratings.Provenance = TestPeople.Estimated("Méthode de test.");
+                w.Staff.Ratings.Add(ratings);
+            }, "attributs de jeu interdits dans Data/");
+            AssertPublicRefusal(w =>
+            {
+                w.Staff = PublicStaff();
+                w.Staff.Positions[0].Contract = new ContractTerms { Status = ContractStatus.Professional, Provenance = SourcedProvenance() };
+            }, "contrat interdit dans Data/");
+        }
+
+        [Test]
+        public void A_real_organization_in_data_carries_no_snapshot_even_a_sourced_one()
+        {
+            AssertPublicRefusal(w =>
+            {
+                w.Org2 = PublicOrganization();
+                var snapshot = TestWorld.Snapshot(new DateTime(2026, 1, 1));
+                snapshot.Climate = null;
+                snapshot.Provenance = SourcedProvenance();
+                w.Org2.Snapshots.Add(snapshot);
+            }, "instantanés interdits dans Data/");
+        }
+
+        [Test]
+        public void A_real_block_or_file_that_is_not_sourced_is_refused()
+        {
+            // Profil estimé : bloc non Sourced.
+            AssertPublicRefusal(w => { w.Player = PublicPlayer(); w.Player.Profile.Provenance = TestPeople.Estimated("Méthode de test."); }, "profil : Data/ n'admet que des données Sourced");
+
+            // Provenance du fichier non Sourced (Estimated, Unverified), pour chaque type.
+            foreach (var status in new[] { ProvenanceStatus.Estimated, ProvenanceStatus.Unverified })
+            {
+                var provenance = new Provenance { Status = status, Notes = "méthode de test" };
+                AssertPublicRefusal(w => { w.Player = PublicPlayer(); w.Player.Provenance = provenance; }, "fichier : Data/ n'admet que des données Sourced");
+                AssertPublicRefusal(w => { w.Staff = PublicStaff(); w.Staff.Provenance = provenance; }, "fichier : Data/ n'admet que des données Sourced");
+                AssertPublicRefusal(w => { w.Org2 = PublicOrganization(); w.Org2.Provenance = provenance; }, "fichier : Data/ n'admet que des données Sourced");
+                AssertPublicRefusal(w => { w.Tournament = RealTournament(); w.Tournament.Provenance = provenance; }, "fichier : Data/ n'admet que des données Sourced");
+            }
+
+            // Une appartenance Estimated ou Unverified dans un joueur Sourced.
+            AssertPublicRefusal(w => { w.Player = PublicPlayer(); w.Player.Memberships[1].Provenance = TestPeople.Estimated("Méthode de test."); }, "appartenance : Data/ n'admet que des données Sourced");
+
+            // Identité du joueur Estimated, ou Unverified.
+            AssertPublicRefusal(w => { w.Player = PublicPlayer(); w.Player.Identity.Provenance = TestPeople.Estimated("Méthode de test."); }, "identité : Data/ n'admet que des données Sourced");
+            AssertPublicRefusal(w => { w.Player = PublicPlayer(); w.Player.Identity.Provenance = new Provenance { Status = ProvenanceStatus.Unverified, Notes = "non vérifié" }; }, "identité : Data/ n'admet que des données Sourced");
+
+            // Blocs du staff : identité, naissance, profil (Estimated) et poste (Unverified), chacun dans un fichier Sourced.
+            AssertPublicRefusal(w => { w.Staff = PublicStaff(); w.Staff.Identity.Provenance = TestPeople.Estimated("Méthode de test."); }, "identité : Data/ n'admet que des données Sourced");
+            AssertPublicRefusal(w =>
+            {
+                w.Staff = PublicStaff();
+                w.Staff.Birth = new Birth { Date = new PartialDate(1990), Provenance = TestPeople.Estimated("Méthode de test.") };
+            }, "naissance : Data/ n'admet que des données Sourced");
+            AssertPublicRefusal(w =>
+            {
+                w.Staff = PublicStaff();
+                w.Staff.Profile = new StaffProfile { Languages = { "fr" }, Provenance = TestPeople.Estimated("Méthode de test.") };
+            }, "profil : Data/ n'admet que des données Sourced");
+            AssertPublicRefusal(w => { w.Staff = PublicStaff(); w.Staff.Positions[0].Provenance = new Provenance { Status = ProvenanceStatus.Unverified, Notes = "non vérifié" }; }, "poste : Data/ n'admet que des données Sourced");
+        }
+
+        [Test]
+        public void A_real_organization_and_tournament_keep_their_notes_and_doubts_in_data()
+        {
+            // Une structure ou un tournoi n'est pas une personne : notes et doutes sourcés y restent admis.
+            var catalog = Load(w =>
+            {
+                w.Org2 = PublicOrganization();
+                w.Org2.Id = "club-deux";
+                w.Org2.Provenance = new Provenance { Status = ProvenanceStatus.Sourced, Sources = { "Source de test, consultée le 2026-12-09" }, Notes = "Nom exact incertain.", Uncertain = true };
+                w.Tournament = RealTournament();
+                w.Tournament.Provenance = new Provenance { Status = ProvenanceStatus.Sourced, Sources = { "Source de test, consultée le 2026-12-09" }, Notes = "Dotation approximative.", Uncertain = true };
+            });
+            Assert.That(catalog.Errors, Is.Empty, string.Join("\n", catalog.Errors));
+        }
+
+        [Test]
+        public void A_real_person_profile_in_data_keeps_the_roles_only()
+        {
+            // Cas positif : rôles seuls, pour le joueur ; profil de staff sans langue.
+            var clean = Load(w =>
+            {
+                w.Player = PublicPlayer();
+                w.Staff = PublicStaff();
+                w.Staff.Profile = new StaffProfile { Provenance = SourcedProvenance() };
+                w.Org2 = PublicOrganization();
+                w.Org2.Id = "club-deux";
+                w.Staff.Positions[0].OrganizationId = "club-deux";
+            });
+            Assert.That(clean.Errors, Is.Empty, string.Join(", ", clean.Errors));
+            Assert.That(clean.Players[0].Profile.Roles, Has.Count.EqualTo(1));
+
+            // Un cas par champ refusé.
+            AssertPublicRefusal(w => { w.Player = PublicPlayer(); w.Player.Profile.Occupation = Occupation.Student; }, PublicDataRules.OccupationRefused);
+            AssertPublicRefusal(w => { w.Player = PublicPlayer(); w.Player.Profile.Occupation = Occupation.FullTimePlayer; }, PublicDataRules.OccupationRefused);
+            AssertPublicRefusal(w => { w.Player = PublicPlayer(); w.Player.Profile.Languages.Add("fr"); }, PublicDataRules.LanguagesRefused);
+            AssertPublicRefusal(w => { w.Staff = PublicStaff(); w.Staff.Profile = new StaffProfile { Languages = { "fr" }, Provenance = SourcedProvenance() }; }, PublicDataRules.LanguagesRefused);
+        }
+
+        // --- Classification figée des propriétés (ADR-039, complément du 2026-12-09) ---
+
+        private enum DataClass
+        {
+            /// <summary>Admis dans Data/ pour une entité réelle.</summary>
+            Admitted,
+
+            /// <summary>Interdit, quel que soit le statut : l'ensemble du sous-arbre l'est aussi.</summary>
+            Forbidden,
+
+            /// <summary>Admis pour une structure ou un tournoi, interdit sur une personne.</summary>
+            ForbiddenOnPerson,
+        }
+
+        private const string PlayerEntityFields = "SchemaVersion Id Origin GameModuleId ExternalIds Identity Birth Profile Provenance";
+
+        /// <summary>Table figée : « Type.Propriété » (type déclarant) vers sa classe. Un nouveau champ doit y être classé.</summary>
+        private static Dictionary<string, DataClass> Classification()
+        {
+            var table = new Dictionary<string, DataClass>(StringComparer.Ordinal);
+            void Add(DataClass kind, string type, string names)
+            {
+                foreach (var name in names.Split(' ')) table[type + "." + name] = kind;
+            }
+
+            Add(DataClass.Admitted, "Player", PlayerEntityFields + " Memberships");
+            Add(DataClass.Forbidden, "Player", "Ratings Personality Temperament Flaws");
+            Add(DataClass.Admitted, "StaffMember", PlayerEntityFields + " PlayerId Positions");
+            Add(DataClass.Forbidden, "StaffMember", "Ratings Personality");
+            Add(DataClass.Admitted, "Organization", "SchemaVersion Id Origin GameModuleId ExternalIds DefaultName ShortName FormerNames Aliases RegionId CountryCode FoundedOn DissolvedOn ParentOrganizationId Provenance");
+            Add(DataClass.Forbidden, "Organization", "Snapshots");
+            Add(DataClass.Admitted, "Tournament", "SchemaVersion Id Origin GameModuleId ExternalIds DefaultName CircuitId SeriesId RegionId Venue StartDate EndDate PrizePool Payouts MapPool Stages Participants Results Provenance");
+            Add(DataClass.Admitted, "ExternalIds", "Liquipedia");
+            Add(DataClass.Admitted, "PersonIdentity", "Nickname Aliases GivenName FamilyName Nationalities Provenance");
+            Add(DataClass.Admitted, "Birth", "Date Provenance");
+            Add(DataClass.Admitted, "PlayerProfile", "Roles Provenance");
+            Add(DataClass.Forbidden, "PlayerProfile", "Occupation Languages");
+            Add(DataClass.Admitted, "StaffProfile", "Provenance");
+            Add(DataClass.Forbidden, "StaffProfile", "Languages");
+            Add(DataClass.Admitted, "RoleAssignment", "Role Primary");
+            Add(DataClass.Admitted, "DatedPeriod", "ValidFrom ValidUntil");
+            Add(DataClass.Admitted, "PlayerMembership", "OrganizationId OrganizationName Status Provenance");
+            Add(DataClass.Forbidden, "PlayerMembership", "Contract");
+            Add(DataClass.Admitted, "StaffAssignment", "OrganizationId OrganizationName Position Provenance");
+            Add(DataClass.Forbidden, "StaffAssignment", "Contract");
+            Add(DataClass.Admitted, "OrganizationName", "DefaultName ShortName");
+            Add(DataClass.Admitted, "Payout", "PlaceFrom PlaceTo Prize RankingPoints");
+            Add(DataClass.Admitted, "TournamentStage", "Id DefaultName Format BestOf DecidersBestOf FinalBestOf TeamCount AdvancingCount StartDate EndDate");
+            Add(DataClass.Admitted, "TournamentParticipant", "OrganizationId OrganizationName Entry StartStageId Seed");
+            Add(DataClass.Admitted, "TournamentResult", "OrganizationId OrganizationName PlaceFrom PlaceTo");
+            Add(DataClass.Admitted, "Provenance", "Status Sources");
+            Add(DataClass.ForbiddenOnPerson, "Provenance", "Notes Uncertain");
+            return table;
+        }
+
+        /// <summary>Struct du projet lues par un convertisseur (une seule valeur JSON) : feuilles, jamais parcourues.</summary>
+        private static readonly HashSet<Type> ConverterLeaves = new HashSet<Type> { typeof(PartialDate) };
+
+        /// <summary>
+        /// Types du projet (classes et struct EM) portés par un membre : le type lui-même, son Nullable, les éléments d'un
+        /// tableau et chaque argument générique (liste, Dictionary et leurs valeurs).
+        /// </summary>
+        private static IEnumerable<Type> ProjectTypesOf(Type memberType)
+        {
+            var type = Nullable.GetUnderlyingType(memberType) ?? memberType;
+            if (type.IsArray)
+            {
+                foreach (var inner in ProjectTypesOf(type.GetElementType())) yield return inner;
+                yield break;
+            }
+
+            if (type.IsGenericType)
+            {
+                foreach (var argument in type.GetGenericArguments())
+                {
+                    foreach (var inner in ProjectTypesOf(argument)) yield return inner;
+                }
+
+                yield break;
+            }
+
+            bool project = type.Namespace != null && type.Namespace.StartsWith("EM.", StringComparison.Ordinal);
+            if (project && (type.IsClass || (type.IsValueType && !type.IsEnum && !type.IsPrimitive)) && !ConverterLeaves.Contains(type)) yield return type;
+        }
+
+        /// <summary>
+        /// Propriétés publiques lisibles et écrivables (celles que le sérialiseur écrit et lit), propriétés publiques en
+        /// lecture seule de type référence (non écrites, non lues, mais gardées pour qu'une régression se voie) et champs
+        /// publics d'instance, de chaque type atteignable depuis une entité, en s'arrêtant aux propriétés interdites.
+        /// Les propriétés calculées de type valeur (DatedPeriod.Start, IsOutsideWorld...) sont exclues : le lecteur les ignore.
+        /// Clés triées.
+        /// </summary>
+        private static SortedSet<string> ReachableMembers(Dictionary<string, DataClass> table, params Type[] roots) =>
+            new SortedSet<string>(ReachableMemberTypes(table, roots).Keys, StringComparer.Ordinal);
+
+        /// <summary>Comme ReachableMembers, avec le type déclaré de chaque membre.</summary>
+        private static SortedDictionary<string, Type> ReachableMemberTypes(Dictionary<string, DataClass> table, params Type[] roots)
+        {
+            var found = new SortedDictionary<string, Type>(StringComparer.Ordinal);
+            var visited = new HashSet<Type>();
+            var queue = new Queue<Type>(roots);
+            while (queue.Count > 0)
+            {
+                var type = queue.Dequeue();
+                if (!visited.Add(type)) continue;
+                var members = new List<(string Key, Type MemberType)>();
+                foreach (var property in type.GetProperties(BindingFlags.Public | BindingFlags.Instance))
+                {
+                    if (property.GetIndexParameters().Length > 0 || property.GetGetMethod() == null) continue;
+                    if (property.GetSetMethod() == null && (property.PropertyType.IsValueType || property.PropertyType == typeof(string))) continue;
+                    members.Add((property.DeclaringType.Name + "." + property.Name, property.PropertyType));
+                }
+
+                foreach (var field in type.GetFields(BindingFlags.Public | BindingFlags.Instance))
+                {
+                    members.Add((field.DeclaringType.Name + "." + field.Name, field.FieldType));
+                }
+
+                members.Sort((a, b) => string.CompareOrdinal(a.Key, b.Key));
+                foreach (var member in members)
+                {
+                    found[member.Key] = member.MemberType;
+                    bool forbidden = table.TryGetValue(member.Key, out var kind) && kind == DataClass.Forbidden;
+                    if (forbidden) continue;
+                    foreach (var next in ProjectTypesOf(member.MemberType)) queue.Enqueue(next);
+                }
+            }
+
+            return found;
+        }
+
+        /// <summary>Propriétés calculées de type valeur, exclues du parcours : sans setter, le lecteur et l'écrivain les ignorent.</summary>
+        private static readonly string[] ComputedValueProperties =
+        {
+            "DatedPeriod.Start", "DatedPeriod.End", "ExternalIds.IsEmpty", "PlayerMembership.IsOutsideWorld", "StaffAssignment.IsOutsideWorld",
+        };
+
+        [Test]
+        public void The_computed_value_properties_excluded_from_the_walk_are_read_only_and_ignored_by_the_reader()
+        {
+            var types = new[] { typeof(DatedPeriod), typeof(ExternalIds), typeof(PlayerMembership), typeof(StaffAssignment) };
+            foreach (var key in ComputedValueProperties)
+            {
+                var parts = key.Split('.');
+                var property = types.Single(t => t.Name == parts[0]).GetProperty(parts[1]);
+                Assert.That(property, Is.Not.Null, key);
+                Assert.That(property.GetSetMethod(), Is.Null, key + " doit rester sans setter public");
+                Assert.That(property.PropertyType.IsValueType, Is.True, key);
+            }
+        }
+
+        [Test]
+        public void Every_property_of_a_real_entity_is_classified_as_admitted_or_forbidden_in_data()
+        {
+            var table = Classification();
+            var found = ReachableMembers(table, typeof(Player), typeof(StaffMember), typeof(Organization), typeof(Tournament));
+            var unclassified = found.Where(k => !table.ContainsKey(k)).ToList();
+            var vanished = table.Keys.Where(k => !found.Contains(k)).OrderBy(k => k, StringComparer.Ordinal).ToList();
+            Assert.That(unclassified, Is.Empty, "propriétés non classées (à ranger dans la table : admis ou interdit dans Data/ pour une entité réelle, puis dans PublicDataRules si interdit) : " + string.Join(", ", unclassified));
+            Assert.That(vanished, Is.Empty, "la table cite des propriétés disparues : " + string.Join(", ", vanished));
+        }
+
+        [Test]
+        public void Every_forbidden_property_is_refused_when_it_is_filled_in()
+        {
+            var personality = new PersonalityProfile { Ambition = 14, Provenance = SourcedProvenance(), Evidence = { new TraitEvidence { Trait = PersonalityTrait.Ambition, Sources = { "Source de test" } } } };
+            var refusals = new Dictionary<string, (Action<World> Arrange, string Fragment)>(StringComparer.Ordinal)
+            {
+                ["Player.Ratings"] = (w => { w.Player = PublicPlayer(); w.Player.Ratings.Add(TestPeople.Ratings(new DateTime(2026, 1, 1))); w.Player.Ratings[0].Provenance = TestPeople.Estimated("Méthode de test."); }, "attributs de jeu interdits dans Data/"),
+                ["Player.Personality"] = (w => { w.Player = PublicPlayer(); w.Player.Personality = personality; }, "personnalité interdite dans Data/"),
+                ["Player.Temperament"] = (w => { w.Player = PublicPlayer(); w.Player.Temperament = new TemperamentProfile { Composure = 12, Provenance = SourcedProvenance(), Evidence = { new TraitEvidence { Trait = PersonalityTrait.Composure, Sources = { "Source de test" } } } }; }, "tempérament interdit dans Data/"),
+                ["Player.Flaws"] = (w => { w.Player = PublicPlayer(); w.Player.Flaws.Add(Flaw.TiltProne); }, "défauts interdits dans Data/"),
+                ["PlayerMembership.Contract"] = (w => { w.Player = PublicPlayer(); w.Player.Memberships[1].Contract = new ContractTerms { Status = ContractStatus.Professional, Provenance = SourcedProvenance() }; }, "appartenance : contrat interdit dans Data/"),
+                ["PlayerProfile.Occupation"] = (w => { w.Player = PublicPlayer(); w.Player.Profile.Occupation = Occupation.Student; }, PublicDataRules.OccupationRefused),
+                ["PlayerProfile.Languages"] = (w => { w.Player = PublicPlayer(); w.Player.Profile.Languages.Add("fr"); }, PublicDataRules.LanguagesRefused),
+                ["StaffMember.Ratings"] = (w =>
+                {
+                    w.Staff = PublicStaff();
+                    var ratings = TestPeople.StaffRatings(new DateTime(2026, 1, 1));
+                    ratings.ManManagement = AttributeScale.Neutral;
+                    ratings.Provenance = TestPeople.Estimated("Méthode de test.");
+                    w.Staff.Ratings.Add(ratings);
+                }, "attributs de jeu interdits dans Data/"),
+                ["StaffMember.Personality"] = (w => { w.Staff = PublicStaff(); w.Staff.Personality = personality; }, "personnalité interdite dans Data/"),
+                ["StaffAssignment.Contract"] = (w => { w.Staff = PublicStaff(); w.Staff.Positions[0].Contract = new ContractTerms { Status = ContractStatus.Professional, Provenance = SourcedProvenance() }; }, "poste : contrat interdit dans Data/"),
+                ["StaffProfile.Languages"] = (w => { w.Staff = PublicStaff(); w.Staff.Profile = new StaffProfile { Languages = { "fr" }, Provenance = SourcedProvenance() }; }, PublicDataRules.LanguagesRefused),
+                ["Organization.Snapshots"] = (w =>
+                {
+                    w.Org2 = PublicOrganization();
+                    var snapshot = TestWorld.Snapshot(new DateTime(2026, 1, 1));
+                    snapshot.Climate = null;
+                    snapshot.Provenance = SourcedProvenance();
+                    w.Org2.Snapshots.Add(snapshot);
+                }, "instantanés interdits dans Data/"),
             };
-            var catalog = Load(w => w.Org.DefaultName = "Pseudosouple Club", pack, RealPackId);
-            AssertLeakIssue(catalog, "pack " + RealPackId + " : 1 fichier(s) illisible(s) ou écarté(s) à la lecture");
-            AssertLeakIssue(catalog, "fichier " + GuardedFile + " : contient un nom d'une entité du pack " + RealPackId);
-            AssertNoPackName(catalog, "pseudosouple", "exemple-reel-deux");
-            Assert.That(catalog.Errors, Is.Empty);
-        }
 
-        [Test]
-        public void A_names_file_refused_when_read_is_counted_and_its_names_are_still_guarded()
-        {
-            // Deux noms du même id sur la même période : Validate refuse le fichier.
-            var catalog = Load(w => w.Org.DefaultName = "Nomreel Un Club", NamesOnly(new NameEntry { Id = "league", Name = "Nomreel Un" }, new NameEntry { Id = "league", Name = "Nomreel Deux" }), "noms-reels-test");
-            AssertLeakIssue(catalog, "pack noms-reels-test : 1 fichier(s) illisible(s) ou écarté(s) à la lecture");
-            AssertLeakIssue(catalog, "fichier " + GuardedFile + " : contient un nom d'une entité du pack noms-reels-test");
-            AssertNoPackName(catalog, "nomreel");
-            Assert.That(catalog.Errors, Is.Empty);
-        }
-
-        [Test]
-        public void A_names_file_that_is_not_json_is_counted_without_a_name()
-        {
-            Action<TestRoot> pack = root =>
+            var expected = Classification().Where(p => p.Value == DataClass.Forbidden).Select(p => p.Key).OrderBy(k => k, StringComparer.Ordinal).ToList();
+            Assert.That(refusals.Keys.OrderBy(k => k, StringComparer.Ordinal).ToList(), Is.EqualTo(expected), "chaque propriété interdite a son cas de refus");
+            foreach (var key in expected)
             {
-                NamesPack(root, "noms-reels-test", PackKind.Names, new NameEntry { Id = "league", Name = "Nomreel Un" });
-                root.Write(Path.Combine(root.Packs, "noms-reels-test", "names", "casse.json"), "{ pas du json");
+                var catalog = Load(refusals[key].Arrange);
+                AssertError(catalog, refusals[key].Fragment);
+            }
+        }
+
+        /// <summary>Cas de remplissage d'une provenance par chemin : clé « type racine : Type.Membre », bloc attendu dans le message et accès.</summary>
+        private static Dictionary<string, (string Block, Action<World, Provenance> Set)> PersonProvenancePaths() =>
+            new Dictionary<string, (string, Action<World, Provenance>)>(StringComparer.Ordinal)
+            {
+                ["Player: Player.Provenance"] = ("fichier", (w, p) => { w.Player = PublicPlayer(); w.Player.Provenance = p; }),
+                ["Player: PersonIdentity.Provenance"] = ("identité", (w, p) => { w.Player = PublicPlayer(); w.Player.Identity.Provenance = p; }),
+                ["Player: Birth.Provenance"] = ("naissance", (w, p) => { w.Player = PublicPlayer(); w.Player.Birth.Provenance = p; }),
+                ["Player: PlayerProfile.Provenance"] = ("profil", (w, p) => { w.Player = PublicPlayer(); w.Player.Profile.Provenance = p; }),
+                ["Player: PlayerMembership.Provenance"] = ("appartenance", (w, p) => { w.Player = PublicPlayer(); w.Player.Memberships[0].Provenance = p; }),
+                ["StaffMember: StaffMember.Provenance"] = ("fichier", (w, p) => { w.Staff = PublicStaff(); w.Staff.Provenance = p; }),
+                ["StaffMember: PersonIdentity.Provenance"] = ("identité", (w, p) => { w.Staff = PublicStaff(); w.Staff.Identity.Provenance = p; }),
+                ["StaffMember: Birth.Provenance"] = ("naissance", (w, p) => { w.Staff = PublicStaff(); w.Staff.Birth = new Birth { Date = new PartialDate(1990), Provenance = p }; }),
+                ["StaffMember: StaffProfile.Provenance"] = ("profil", (w, p) => { w.Staff = PublicStaff(); w.Staff.Profile = new StaffProfile { Provenance = p }; }),
+                ["StaffMember: StaffAssignment.Provenance"] = ("poste", (w, p) => { w.Staff = PublicStaff(); w.Staff.Positions[0].Provenance = p; }),
             };
-            var catalog = Load(null, pack, "noms-reels-test");
-            AssertLeakIssue(catalog, "pack noms-reels-test : 1 fichier(s) illisible(s) ou écarté(s) à la lecture");
-            Assert.That(catalog.GuardedNameCounts["noms-reels-test"], Is.EqualTo(1), "le fichier lisible reste gardé");
-        }
 
         [Test]
-        public void A_real_entity_discarded_when_read_is_counted_and_a_custom_pack_never_is()
+        public void A_note_or_a_doubt_is_refused_on_every_provenance_of_a_real_person()
         {
-            var duplicate = Load(null, root => RealPack(root, player: p => p.Id = "joueur-test"), RealPackId);
-            AssertLeakIssue(duplicate, "pack " + RealPackId + " : 1 fichier(s) illisible(s) ou écarté(s) à la lecture");
+            var table = Classification();
+            var paths = PersonProvenancePaths();
 
-            var custom = Load(null, root =>
+            // Les chemins viennent de la réflexion : une provenance ajoutée à une personne doit recevoir son cas ici.
+            var reflected = new SortedSet<string>(StringComparer.Ordinal);
+            foreach (var root in new[] { typeof(Player), typeof(StaffMember) })
             {
-                CustomPack(root);
-                root.Write(Path.Combine(root.Packs, CustomPackId, "players", "casse.json"), "{ pas du json");
-            }, CustomPackId);
-            Assert.That(custom.LeakGuardIssues, Is.Empty);
+                foreach (var member in ReachableMemberTypes(table, root).Where(m => m.Value == typeof(Provenance))) reflected.Add(root.Name + ": " + member.Key);
+            }
+
+            Assert.That(paths.Keys.OrderBy(k => k, StringComparer.Ordinal).ToList(), Is.EqualTo(reflected.ToList()), "un cas par provenance atteignable depuis une personne");
+            Assert.That(table.Where(p => p.Value == DataClass.ForbiddenOnPerson).Select(p => p.Key).OrderBy(k => k, StringComparer.Ordinal).ToList(),
+                Is.EqualTo(new[] { "Provenance.Notes", "Provenance.Uncertain" }), "les deux champs de provenance interdits sur une personne");
+
+            foreach (var path in paths)
+            {
+                var (block, set) = path.Value;
+                var note = new Provenance { Status = ProvenanceStatus.Sourced, Sources = { "Source de test" }, Notes = "remarque" };
+                AssertError(Load(w => set(w, note)), block + " : note interdite");
+                var doubt = new Provenance { Status = ProvenanceStatus.Sourced, Sources = { "Source de test" }, Uncertain = true, Notes = "doute" };
+                AssertError(Load(w => set(w, doubt)), block + " : doute (uncertain) interdit");
+            }
         }
 
         [Test]
-        public void A_clean_real_pack_reports_no_unread_file()
+        public void The_classification_walk_reaches_the_nested_blocks_and_stops_at_forbidden_roots()
         {
-            var catalog = Load(null, root => RealPack(root), RealPackId);
-            Assert.That(catalog.LeakGuardIssues, Is.Empty);
+            // Garde du parcours lui-même : sans lui, le test de classification passerait à vide.
+            var table = Classification();
+            var found = ReachableMembers(table, typeof(Player), typeof(StaffMember), typeof(Organization), typeof(Tournament));
+            Assert.That(found, Does.Contain("PersonIdentity.Nickname"));
+            Assert.That(found, Does.Contain("DatedPeriod.ValidFrom"));
+            Assert.That(found, Does.Contain("TournamentResult.PlaceTo"));
+            Assert.That(found, Does.Contain("Provenance.Notes"));
+            Assert.That(found, Does.Contain("PlayerMembership.Contract"));
+            Assert.That(found, Does.Not.Contain("ContractTerms.MonthlySalary"));
+            Assert.That(found, Does.Not.Contain("OrganizationSnapshot.Cash"));
+        }
+
+        [Test]
+        public void A_fictional_entity_with_an_external_id_is_refused_in_data()
+        {
+            var externalIds = new ExternalIds { Liquipedia = "Page_Inventee" };
+            AssertPublicRefusal(w => w.Player.ExternalIds = externalIds, "identifiant externe");
+            AssertPublicRefusal(w => w.Staff.ExternalIds = externalIds, "identifiant externe");
+            AssertPublicRefusal(w => w.Org.ExternalIds = externalIds, "identifiant externe");
+            AssertPublicRefusal(w => w.Tournament.ExternalIds = externalIds, "identifiant externe");
+            AssertNoError(Load(w => w.Player.ExternalIds = new ExternalIds()), "identifiant externe");
+        }
+
+        [Test]
+        public void A_sourced_provenance_without_a_source_is_refused_by_the_generic_check()
+        {
+            AssertPublicRefusal(w => { w.Player = PublicPlayer(); w.Player.Provenance = new Provenance { Status = ProvenanceStatus.Sourced }; }, "provenance Sourced sans source");
+            AssertPublicRefusal(w => { w.Player = PublicPlayer(); w.Player.Identity.Provenance = new Provenance { Status = ProvenanceStatus.Sourced, Sources = { "  " } }; }, "provenance Sourced sans source");
+            AssertPublicRefusal(w => { w.Tournament = RealTournament(); w.Tournament.Provenance = new Provenance { Status = ProvenanceStatus.Sourced, Sources = { " " } }; }, "provenance Sourced sans source");
+        }
+
+        [Test]
+        public void A_note_or_a_doubt_about_a_real_person_is_refused_in_data()
+        {
+            AssertPublicRefusal(w => { w.Player = PublicPlayer(); w.Player.Provenance = new Provenance { Status = ProvenanceStatus.Sourced, Sources = { "Source de test" }, Notes = "remarque" }; }, "note interdite sur une personne réelle");
+            AssertPublicRefusal(w => { w.Player = PublicPlayer(); w.Player.Birth.Provenance = new Provenance { Status = ProvenanceStatus.Sourced, Sources = { "Source de test" }, Uncertain = true, Notes = "date contredite" }; }, "doute (uncertain) interdit sur une personne réelle");
+            AssertPublicRefusal(w => { w.Staff = PublicStaff(); w.Staff.Provenance = new Provenance { Status = ProvenanceStatus.Sourced, Sources = { "Source de test" }, Uncertain = true, Notes = "source ambiguë" }; }, "doute (uncertain) interdit sur une personne réelle");
+        }
+
+        [Test]
+        public void A_complete_birth_date_of_a_real_person_is_refused()
+        {
+            AssertPublicRefusal(w => { w.Player = PublicPlayer(); w.Player.Birth.Date = new PartialDate(2001, 4, 12); }, "l'année seule");
+            AssertPublicRefusal(w => { w.Staff = PublicStaff(); w.Staff.Birth = new Birth { Date = new PartialDate(1990, 6) }; }, "l'année seule");
+        }
+
+        [Test]
+        public void A_generated_or_custom_entity_is_refused_in_data()
+        {
+            var generated = TestPeople.FictionalPlayer();
+            generated.Id = "gen-joueur-1";
+            generated.Origin = EntityOrigin.Generated;
+            AssertPublicRefusal(w => w.Player = generated, "n'a pas sa place dans Data/");
+            AssertPublicRefusal(w => w.Player = TestPeople.CustomPlayer(), "n'a pas sa place dans Data/");
+            AssertPublicRefusal(w => w.Org2 = CustomOrganization(), "n'a pas sa place dans Data/");
+        }
+
+        [Test]
+        public void The_private_content_errors_name_no_person()
+        {
+            var catalog = Load(w =>
+            {
+                w.Player = PublicPlayer();
+                w.Player.Personality = PersonalityProfile.Neutral();
+                w.Player.Identity.Nickname = "Pseudoinvente";
+                w.Player.Identity.GivenName = "Prenominvente";
+                w.Player.Identity.FamilyName = "Nominvente";
+            });
+            AssertError(catalog, "personnalité interdite dans Data/");
+            AssertNoPackName(catalog, "pseudoinvente", "prenominvente", "nominvente");
+        }
+
+        [Test]
+        public void A_real_pack_keeps_its_personality_attributes_and_estimates()
+        {
+            var catalog = Load(null, root => RealPack(root, player: p =>
+            {
+                p.Personality = new PersonalityProfile { Ambition = 14, Provenance = SourcedProvenance(), Evidence = { new TraitEvidence { Trait = PersonalityTrait.Ambition, Sources = { "Source de test" } } } };
+                p.Temperament = new TemperamentProfile { Composure = 12, Provenance = SourcedProvenance(), Evidence = { new TraitEvidence { Trait = PersonalityTrait.Composure, Sources = { "Source de test" } } } };
+            }), RealPackId);
+            AssertClean(catalog);
+            var player = catalog.Players.Find(p => p.Id == "exemple-reel");
+            Assert.That(player.Personality, Is.Not.Null);
+            Assert.That(player.Ratings, Is.Not.Empty);
+            Assert.That(catalog.Organizations.Find(o => o.Id == "equipe-reelle-test").Snapshots, Is.Not.Empty);
+        }
+
+        [Test]
+        public void A_real_pack_on_a_copy_of_the_real_data_does_not_block_the_base_game()
+        {
+            using (var root = TestRoot.Create(false))
+            {
+                string source = ProjectPaths.DataDirectory(DataFilesTests.FindRoot());
+                foreach (var file in Directory.GetFiles(source, "*.json", SearchOption.AllDirectories))
+                {
+                    string relative = file.Substring(source.Length + 1);
+                    if (relative.StartsWith("_cache" + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase)) continue;
+                    string target = Path.Combine(root.Data, relative);
+                    Directory.CreateDirectory(Path.GetDirectoryName(target));
+                    File.Copy(file, target, true);
+                }
+
+                // Le circuit du bloc privé de la structure est un circuit du vrai Data/ (copié ci-dessus), et le joueur du pack y
+                // joue : la structure avec son instantané, le staff et le joueur doivent tous se charger.
+                string circuit = RealCircuitId(root.Data);
+                RealPack(root, org: o => o.Snapshots[0].CircuitId = circuit, player: p => p.Memberships[1].OrganizationId = "equipe-reelle-test");
+                var catalog = GameDataCatalog.Load(root.Root, new[] { RealPackId });
+                Assert.That(catalog.Errors, Is.Empty, string.Join(", ", catalog.Errors));
+                Assert.That(catalog.Warnings, Is.Empty, string.Join(", ", catalog.Warnings));
+                Assert.That(catalog.PackOf<Organization>("equipe-reelle-test"), Is.EqualTo(RealPackId));
+                Assert.That(catalog.PackOf<StaffMember>("coach-reel-test"), Is.EqualTo(RealPackId));
+                Assert.That(catalog.PackOf<Player>("exemple-reel"), Is.EqualTo(RealPackId));
+                Assert.That(catalog.Organizations.Exists(o => o.Id == "equipe-reelle-test"), Is.True);
+                Assert.That(catalog.Organizations.Find(o => o.Id == "equipe-reelle-test").Snapshots, Is.Not.Empty, "le bloc privé de la structure est chargé");
+                Assert.That(catalog.Staff.Exists(s => s.Id == "coach-reel-test"), Is.True);
+                Assert.That(catalog.Players.Exists(p => p.Id == "exemple-reel"), Is.True);
+                // Seul constat attendu : le doute de la fixture sur deux appartenances aux dates partielles ; aucune fiche écartée.
+                Assert.That(catalog.PackIssues, Has.Count.EqualTo(1), string.Join(", ", catalog.PackIssues));
+                Assert.That(catalog.PackIssues[0], Does.Contain("pack " + RealPackId + " : joueur exemple-reel : doute : appartenances Active qui se chevauchent peut-être"));
+            }
+        }
+
+        /// <summary>Identifiant d'un circuit de l'écosystème du vrai Data/ copié (le premier du premier fichier).</summary>
+        private static string RealCircuitId(string dataDirectory)
+        {
+            var ecosystems = EM.Data.Json.JsonDataLoader.LoadDirectory<EcosystemDefinition>(Path.Combine(dataDirectory, "world", "ecosystems"));
+            Assert.That(ecosystems, Is.Not.Empty);
+            return ecosystems[0].Circuits[0].Id;
+        }
+
+        [Test]
+        public void An_unknown_entity_type_is_refused_as_a_real_entity_in_data()
+        {
+            Assert.That(PublicDataRules.Check(new UnlistedEntity()), Has.Some.Contains("absent de la liste blanche"));
+        }
+
+        private sealed class UnlistedEntity : IOriginEntity
+        {
+            public int SchemaVersion { get; set; }
+            public string Id => "autre";
+            public EntityOrigin Origin => EntityOrigin.Real;
+            public Provenance Provenance => null;
+            public List<string> Validate() => new List<string>();
         }
     }
 }

@@ -43,7 +43,7 @@ namespace EM.Runner
                 new[] { "Période", "du " + RunnerOptions.FormatDate(options.From) + " au " + RunnerOptions.FormatDate(options.Until) + " (exclu)" },
                 new[] { "Durée de la période", Years(options.Years) + ", " + Number(survey.Days) + " jours" },
                 new[] { "Graines", Number(options.Seeds.Count) + " : " + SeedList(options.Seeds) },
-                new[] { "Données", "`Data/` (jeu de base neutre)" },
+                new[] { "Données", "`Data/` (jeu de base versionné)" },
                 new[] { "Packs locaux", "non chargés : le runner ne lit que le jeu de base, et ce rapport versionné ne cite jamais de donnée réelle (ADR-034)" },
             });
             Line(md);

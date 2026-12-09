@@ -18,7 +18,7 @@ Non-objectifs : multijoueur, services en ligne, monétisation, rendu réaliste d
 
 - **Mode de carrière** (ADR-003) : **A « From Zero to Major »** (structure créée de zéro, trésorerie quasi nulle, aucun sponsor, joueurs semi-pros générés avec défauts et occupations, bas de la pyramide) ; **B « Équipe établie »** (club existant avec son ADN, sa direction, ses fans et son budget).
 - **Mode de monde** : **Histoire** (état réel de départ et calendrier annoncé, puis divergence) ou **Libre** (procédural dès le départ). En v0.1, l'avenir n'étant pas connu, le mode Histoire se limite à l'état réel de départ et au calendrier déjà annoncé (WORLD_MODEL §5).
-- **Données** (ADR-012, ADR-033) : jeu personnel ; le monde réel (joueurs, équipes, staffs, tournois) vient d'un pack local de `UserData/`, chargé d'office quand il est présent ; sans pack, le jeu de base neutre et le générateur peuplent le monde. On peut fonder sa propre équipe (mode A, ou équipe personnalisée à n'importe quel palier) et créer des joueurs personnalisés depuis le menu de triche F1.
+- **Données** (ADR-012, ADR-033) : jeu personnel ; l'identité publique, les équipes et les résultats sourcés du monde réel (joueurs, équipes, staffs, tournois) vivent dans `Data/` (ADR-039) ; personnalités, attributs estimés et images viennent d'un pack local de `UserData/`, chargé d'office quand il est présent ; sans pack, les entités réelles de `Data/` et le générateur peuplent le monde. On peut fonder sa propre équipe (mode A, ou équipe personnalisée à n'importe quel palier) et créer des joueurs personnalisés depuis le menu de triche F1.
 
 ## 3. Boucles de jeu
 
@@ -88,7 +88,7 @@ Détail fonctionnel par domaine : UI_BENCHMARK §3 et §5. La v0.1 contient :
 | Règles | CS2 datées (MR12, prolongations MR3, économie et pool de la date) |
 | Écosystème | `moderne-2025-vrs` (invitations au Major par le classement régional, depuis le 2025-06-11) ; `Unverified`, paliers sous le Tier 2 estimés (questions P1 et P2) |
 | Régions | Europe et Amérique du Nord |
-| Monde | environ 40 équipes établies et 250 joueurs réels, tirés du pack local (ADR-033) ; sans pack, monde généré ; paliers inférieurs peuplés d'équipes générées |
+| Monde | environ 40 équipes établies et 250 joueurs réels (identité publique, équipes et résultats sourcés dans `Data/`, ADR-039 ; personnalités et attributs estimés dans un pack local de `UserData/`, ADR-033) ; sans eux, monde fictif ou généré ; paliers inférieurs peuplés d'équipes générées |
 | Modes | A et B ; Histoire (limité à l'état de départ et au calendrier annoncé) et Libre |
 | Vue de match | radar tactique 2D vectoriel (ADR-020), 3D plus tard |
 | Assets | vectoriels et procéduraux, polices OFL, aucune image générée (ADR-021) |

@@ -45,7 +45,7 @@ namespace EM.Sim.Core.Competition
         public string Id { get; set; }
         public string TierId { get; set; }
 
-        /// <summary>Nom neutre ; le pack de noms réels peut le remplacer.</summary>
+        /// <summary>Nom du circuit dans Data/ (neutre aujourd'hui, sans champ de provenance : voir BACKLOG P0 n°7) ; le pack de noms réels peut le remplacer.</summary>
         public string DefaultName { get; set; }
 
         public CircuitFormat Format { get; set; }

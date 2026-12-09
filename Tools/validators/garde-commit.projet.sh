@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Garde avant commit (ADR-038, .claude/rules/data.md) : projet de hook, installé le 2026-12-08 dans .claude/hooks/garde-commit.sh
+# Hook avant commit (ADR-038, ADR-039, .claude/rules/data.md) : projet de hook, installé le 2026-12-08 dans .claude/hooks/garde-commit.sh
 # (déclaré dans .claude/settings.json) ; toute modification s'y reporte, par la session principale. Appelé avant chaque commande Bash ou
 # PowerShell, il reçoit un JSON sur l'entrée standard : seul tool_input.command est lu (une description qui cite
 # « git commit » ne déclenche rien).
@@ -8,8 +8,8 @@
 # git.exe, un chemin vers git, entre guillemets ou non, sans tenir compte de la casse) puis, plus loin, le mot commit
 # comme mot entier, et que `git status --porcelain -- Data/` n'est pas vide (index, arbre de travail, fichiers non
 # suivis : `commit -am`, `add Data/x && commit` et `commit -- chemin` y sont). Elle lance alors les validateurs
-# (`dotnet run --project Tools/validators`, garde des noms réels des packs locaux comprise) depuis $CLAUDE_PROJECT_DIR
-# et refuse la commande (code 2) si leur code de sortie n'est pas 0. Sinon code 0.
+# (`dotnet run --project Tools/validators` : références, dates, contrôle « rien de privé dans Data/ » des entités
+# réelles) depuis $CLAUDE_PROJECT_DIR et refuse la commande (code 2) si leur code de sortie n'est pas 0. Sinon code 0.
 #
 # Exclusions, et seulement elles : « commit-tree », et « commit » valeur de --grep. Faux positifs acceptés : « git log
 # && echo commit », « git config user.name commit », « -c commit.gpgsign=false log ». Limites connues : un alias de git
@@ -69,7 +69,7 @@ fi
 sortie=$(dotnet run --project Tools/validators 2>&1)
 code=$?
 if [ "$code" -ne 0 ]; then
-  echo "Commit refusé par .claude/hooks/garde-commit.sh : les validateurs de Data/ (dotnet run --project Tools/validators) sortent avec le code $code. Corriger, puis recommencer. Le détail ci-dessous peut citer des noms réels : ne pas le recopier dans un fichier versionné, un commit ni un rapport." >&2
+  echo "Commit refusé par .claude/hooks/garde-commit.sh : les validateurs de Data/ (dotnet run --project Tools/validators) sortent avec le code $code. Corriger, puis recommencer. Le détail ci-dessous cite des identifiants de fichiers de Data/ : ne pas le recopier dans un fichier versionné, un commit ni un rapport." >&2
   printf '%s\n' "$sortie" >&2
   exit 2
 fi

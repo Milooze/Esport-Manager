@@ -1,6 +1,6 @@
 # STATUS
 
-Mise à jour : 2026-12-08, règles du projet alignées sur l'ADR-039 (vrais noms dans `Data/`) ; code encore à adapter.
+Mise à jour : 2026-12-09, ADR-039 appliqué dans le code (vrais noms admis dans `Data/`, contrôle « rien de privé », garde des noms retirée) ; complément de pack à concevoir avant l'import.
 
 ## Où on en est
 
@@ -37,16 +37,16 @@ Mise à jour : 2026-12-08, règles du projet alignées sur l'ADR-039 (vrais noms
 
 ## Prochaine action
 
-0. **ADR-039, décidé par l'utilisateur le 2026-12-08, application en attente** : vrais noms dans `Data/`, dépôt public. L'agent n'a pas pu modifier `CLAUDE.md` (refus du contrôle automatique des permissions : assouplissement des règles sur les données réelles). L'utilisateur ou la session principale doit d'abord modifier `CLAUDE.md` (§1, §4, §5, carte du dépôt) et `.claude/rules/data.md` selon l'ADR-039 ; d'ici là, aucun nom réel dans `Data/`. Ensuite : adapter le chargeur et le test des entités fictives, verser le pack `noms-reels` dans `Data/`, créer `Data/LICENSES.md`, et décider avec l'utilisateur du sort du code de la garde. Le cinquième tour ci-dessous est suspendu, puisque l'ADR-039 lui retire son objet.
-   - Règles appliquées le 2026-12-08 par la session principale, à la demande de l'utilisateur : `CLAUDE.md` (§1, §4, §5, carte), `.claude/rules/data.md`, agents `critique-qa` et `ingenieur-donnees`, skill `ajouter-entite`. Reste le code : chargeur (règle de l'ADR-034), test `The_public_base_game_holds_only_fictional_entities`, garde des noms réels (l'utilisateur a choisi le 2026-12-08 de la retirer et de la remplacer par un contrôle « rien de privé dans `Data/` » : une entité réelle de `Data/` doit être `Sourced` et ne porter ni personnalité, ni tempérament, ni attributs estimés ; à faire avant de verser le pack, car la garde bloquerait l'outil et le hook), versement du pack `noms-reels`.
-1. (Suspendu par l'ADR-039) Garde des noms réels, cinquième tour, avant l'import Liquipedia (restes du quatrième tour : `Docs/QA/2026-12-05-revue-validateurs.md`, dernière section ; 403 tests, outil code 0 avec 8 noms gardés) :
-   - parcourir tout l'arbre d'un pack `Real` ou `Names` : un `.json` à la racine, dans un dossier inconnu ou dans un sous-dossier n'est aujourd'hui ni gardé ni compté (premier piège de l'import) ; afficher le nombre de `PackIssues` de chaque pack local ;
-   - hook git `pre-commit` versionné (`core.hooksPath`) qui lit l'index au moment du commit : le hook Claude projet lit `git status` avant la commande et laisse passer « écrire dans `Data/` puis commiter » dans une même commande, merge et cherry-pick ;
-   - retirer le filtre des formes de carte, d'objet et de module (68 formes tirées des identifiants, dont flash, smoke, scout : jamais gardées), ou le limiter aux cartes ;
-   - constat « nom identique » : citer le fichier et le rang de l'entrée quand son id est inconnu du jeu de base (il peut être réel) ;
-   - tests des 16 mutations survivantes (champs souples, filtres d'entrée, comptes, pack Custom avec un pack de noms, joueur lié de base vers un joueur de pack écarté, deux packs au même id d'entrée), formes NFD échappées, pseudo hors liste dans le test du vrai `Data/` ;
-   - Historique : le nom réel cité autrefois par `Docs/BACKLOG.md` reste dans l'historique publié (depuis 0cf1a90) ; l'utilisateur a choisi de ne pas réécrire l'historique (2026-12-08).
-2. Import Liquipedia (P0 n°2) : essai borné de trois pages, puis pack réel daté ; `RatingModel` et méthode d'estimation des attributs avant.
+0. **ADR-039 appliqué dans le code le 2026-12-09** (vrais noms dans `Data/`, dépôt public) :
+   - le chargeur admet les entités `Fictional` et `Real` dans `Data/` (`Generated`, `Custom` et `Unknown` y restent refusés) ;
+   - `PublicDataRules` refuse tout contenu privé d'une entité réelle de `Data/` : personnalité, tempérament, défauts, attributs, contrats, instantanés de structure, occupation et langues du profil, notes et doutes sur une personne, blocs non `Sourced`, date de naissance complète. Une fiche fictive qui porte un identifiant externe est aussi refusée ;
+   - une classification par réflexion fige chaque propriété des types contrôlés, et le lecteur JSON refuse une clé qui vise une propriété en lecture seule ;
+   - la garde des noms réels est retirée, avec l'option `--no-local-packs` de l'outil ; `Data/LICENSES.md` est créé ;
+   - vérifié : 368 tests verts hors Unity et dans l'éditeur, console propre, outil code 0 ; quatre tours de relecture par mutations.
+   - **Session principale** : aligner `.claude/rules/data.md` (l.21 : le chargeur n'est plus à adapter ; l.52 : l'outil ne lit un pack que par `--packs` ; l.53 : la garde est retirée, remplacée par `PublicDataRules` ; une note de structure ou de tournoi réels ne parle d'aucune personne), `CLAUDE.md` §8 (« contrôle aussi les noms des packs locaux » est faux), l'agent `ingenieur-donnees`, le skill `ajouter-entite` (« packs locaux compris ») ; recopier `Tools/validators/garde-commit.projet.sh` dans `.claude/hooks/garde-commit.sh`.
+   - Pas encore fait : verser le pack `noms-reels`, dont les entrées ne sont pas sourcées (BACKLOG P0 n°7) ; complément de pack, qui rattache les blocs privés d'un pack à une entité réelle de `Data/` (BACKLOG P0 n°6, préalable à l'import) ; tests de garde mineurs (BACKLOG P0 n°8).
+1. Historique : le nom réel cité autrefois par `Docs/BACKLOG.md` reste dans l'historique publié (depuis 0cf1a90) ; l'utilisateur a choisi de ne pas réécrire l'historique (2026-12-08). Le cinquième tour de la garde est abandonné (garde retirée par l'ADR-039).
+2. Import Liquipedia (P0 n°2), après le complément de pack (P0 n°6) : essai borné de trois pages, puis identités, équipes et résultats sourcés dans `Data/` (liste de `Data/LICENSES.md` à tenir), blocs privés dans un pack ; `RatingModel` et méthode d'estimation des attributs avant.
 3. Personnalités sourcées des joueurs les plus connus (P0 n°3) ; note de collectif et tirage des traits de fiction (P0 n°4, ADR-037).
 4. Utilisateur : activer « Keep my email private » dans GitHub (ADR-031).
 
