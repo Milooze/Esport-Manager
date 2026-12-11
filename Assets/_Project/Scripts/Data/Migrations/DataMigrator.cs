@@ -20,7 +20,8 @@ namespace EM.Data.Migrations
     /// UserData/ (local, non versionné) est copié en « .v0.bak » avant d'être transformé.
     /// Version 0 → 1 (ADR-034) : « schemaVersion » ajouté en tête de chaque fichier, sans autre changement de forme ;
     /// ClubProfile de Data/teams/archetypes/ → Organization de Data/teams/ ; pack de noms isolé
-    /// (UserData/packs/&lt;id&gt;.json) → dossier de pack (pack.json de nature Names et names/&lt;id&gt;.json).
+    /// (UserData/packs/&lt;id&gt;.json) → dossier de pack (pack.json de nature Names et names/&lt;id&gt;.json) ; fiche de
+    /// joueur ou de staff : occupation et langues du profil passent dans le bloc « details » (ADR-040), avec la provenance du profil.
     /// </summary>
     public static class DataMigrator
     {
@@ -182,7 +183,9 @@ namespace EM.Data.Migrations
                     continue;
                 }
 
-                if (Path.GetDirectoryName(relative).Replace('\\', '/') == ArchetypesFolder) MigrateClub(data, path, relative, json, dryRun, report);
+                string folder = Path.GetDirectoryName(relative).Replace('\\', '/');
+                if (folder == ArchetypesFolder) MigrateClub(data, path, relative, json, dryRun, report);
+                else if (folder == "players" || folder == "staff") MigratePersonInPlace(path, "Data/" + relative, json, folder == "players", dryRun, report, backup: false);
                 else AddVersionInPlace(path, "Data/" + relative, text, dryRun, report, backup: false);
             }
 
@@ -249,7 +252,15 @@ namespace EM.Data.Migrations
                     if (!TryReadVersion(path, relative, report, out string text, out _, out int version)) continue;
                     if (version == DataSchema.CurrentVersion) continue;
                     if (version > DataSchema.CurrentVersion) report.Errors.Add(relative + " : version " + version + " plus récente que ce code (" + DataSchema.CurrentVersion + ")");
-                    else AddVersionInPlace(path, relative, text, dryRun, report, backup: true);
+                    else
+                    {
+                        string inPack = Relative(directory, path);
+                        int slash = inPack.IndexOf('/');
+                        string folder = slash > 0 ? inPack.Substring(0, slash) : string.Empty;
+                        bool person = (folder == "players" || folder == "staff") && slash == inPack.LastIndexOf('/');
+                        if (person) MigratePersonInPlace(path, relative, JsonDataLoader.ParseObject(text, path), folder == "players", dryRun, report, backup: true);
+                        else AddVersionInPlace(path, relative, text, dryRun, report, backup: true);
+                    }
                 }
             }
         }
@@ -281,6 +292,50 @@ namespace EM.Data.Migrations
             DataJsonWriter.WriteFile(Path.Combine(folder, "pack.json"), DataJsonWriter.Format(pack.manifest));
             DataJsonWriter.WriteFile(Path.Combine(folder, "names", id + ".json"), DataJsonWriter.Format(pack.names));
             File.Delete(path);
+        }
+
+        /// <summary>
+        /// Fiche de joueur ou de staff de la version 0 → version 1 (ADR-040) : l'occupation et les langues du profil passent
+        /// dans « details » (provenance du profil recopiée) ; le profil d'un staff, qui ne portait que les langues, disparaît.
+        /// « schemaVersion » ouvre le fichier.
+        /// </summary>
+        public static JObject PersonToVersion1(JObject person, bool isPlayer)
+        {
+            var result = new JObject { ["schemaVersion"] = DataSchema.CurrentVersion };
+            foreach (var property in person.Properties())
+            {
+                if (property.Name == "schemaVersion") continue;
+                if (property.Name != "profile" || !(property.Value is JObject profile))
+                {
+                    result[property.Name] = property.Value.DeepClone();
+                    continue;
+                }
+
+                var kept = new JObject();
+                var details = new JObject();
+                foreach (var field in profile.Properties())
+                {
+                    bool moved = field.Name == "languages" || (isPlayer && field.Name == "occupation");
+                    if (moved || field.Name == "provenance") details[field.Name] = field.Value.DeepClone();
+                    if (isPlayer && !moved) kept[field.Name] = field.Value.DeepClone();
+                }
+
+                bool hasContent = (details["languages"] is JArray languages && languages.Count > 0) ||
+                    (details["occupation"] != null && details["occupation"].Type != JTokenType.Null);
+                if (isPlayer) result["profile"] = kept;
+                if (hasContent) result["details"] = details;
+            }
+
+            return result;
+        }
+
+        private static void MigratePersonInPlace(string path, string label, JObject json, bool isPlayer, bool dryRun, MigrationReport report, bool backup)
+        {
+            JObject migrated = PersonToVersion1(json, isPlayer);
+            report.Changes.Add(label + " : schemaVersion " + DataSchema.CurrentVersion + " ajouté, occupation et langues déplacées dans details");
+            if (dryRun) return;
+            if (backup) File.Copy(path, path + BackupSuffix, true);
+            DataJsonWriter.WriteFile(path, DataJsonWriter.Format(migrated));
         }
 
         private static void AddVersionInPlace(string path, string label, string text, bool dryRun, MigrationReport report, bool backup)

@@ -2,6 +2,15 @@
 
 Format : une section par jalon, du plus récent au plus ancien.
 
+## Non publié — complément de pack (2026-12-11, ADR-040)
+
+- Types `PlayerComplement`, `StaffComplement`, `OrganizationComplement` (`EM.Data`, `Assets/_Project/Scripts/Data/Complements/`) : un pack `Real` porte, sous `complements/players/`, `staff/` et `teams/`, les blocs privés d'une entité réelle de `Data/` (personnalité, tempérament, attributs, détails, contrats, instantanés), sans `flaws`, avec une provenance propre par bloc, jamais héritée.
+- Schéma version 1 modifié sur place (aucune fiche de joueur ni de staff n'existait) : `occupation` et `languages` sortent de `PlayerProfile` pour `Player.Details` ; `StaffProfile` est remplacé par `StaffMember.Details` ; le bloc est interdit dans `Data/` pour un réel (`PublicDataRules.DetailsRefused`, remplace `OccupationRefused` et `LanguagesRefused`). La migration v0 vers v1 écrit `details` (`DataMigrator.PersonToVersion1`).
+- Fusion (`GameDataCatalog.ApplyComplements`, après les packs, avant `DataValidator`) : cible réelle de `Data/` sans erreur, bloc visé vide, `Validate()` de la cible et contrôle circuit et écosystème des instantanés ensuite, tout annulé en cas d'erreur ; contrats rattachés par structure, début à précision égale (et statut, ou poste) ; tout dans `PackIssues`, sans valeur privée (`AttributeScale.Check` et `IsoCodes.CheckList` ne citent plus la valeur fautive). Orphelin : « cible renommée en Y » par `externalIds`, sans application automatique.
+- Garde à l'écriture : `DataJsonWriter.WriteEntity(racine, entité)` (chemin déduit, tout `CheckEntity` appliqué), `ComplementGuard` (table faible) et refus de sérialiser une entité complétée.
+- `Tools/validators` : sortie par `ValidatorReport` ; comptes par pack et par catégorie, détail avec `--details` sous l'en-tête « privé : ne pas recopier », code 1 pour un complément ou un contrat sans cible.
+- Tests : `PackComplementTests` (fusion de chaque bloc, cible absente, fictive, d'un autre type, en erreur ou renommée, provenance absente, contrats sans correspondance, ambigus, hors monde, à date moins précise, poste double, annulation, instantané hors écosystème ou avant la fondation, dossiers, garde à l'écriture, outil, migration, `details`) ; test par réflexion des membres de chaque complément (`DataValidatorTests`). 426 tests verts hors Unity et dans l'éditeur.
+
 ## Non publié — vrais noms dans `Data/`, garde retirée (2026-12-09, ADR-039)
 
 - Chargeur : `Data/` admet les entités `Fictional` et `Real` ; `Generated`, `Custom` et une origine absente y restent refusées.

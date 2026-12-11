@@ -278,3 +278,58 @@ Les ADR-012 à 021 tranchent les questions Q1 à Q10 de `QUESTIONS.md`, sur la r
   - Profil d'une personne réelle de `Data/` (décision du directeur technique, règle des conflits : la plus stricte s'applique) : les rôles seuls. `occupation` non nulle (études, emploi hors esport : vie privée) et `languages` non vides (souvent déduites, jamais affirmées par une source publique) sont refusées et vont dans un pack de `UserData/`. Si l'utilisateur veut garder l'une des deux dans `Data/`, c'est à lui de le décider.
   - Classification figée : un test par réflexion range chaque propriété de `Player`, `StaffMember`, `Organization`, `Tournament` et de leurs blocs imbriqués (struct et valeurs de dictionnaire compris, propriétés en lecture seule de type référence comprises) comme admise ou interdite dans `Data/` ; une propriété nouvelle échoue tant qu'elle n'est pas rangée. Le lecteur suit le contrat de l'écrivain (une propriété sans setter public n'est ni écrite ni lue : sa clé est refusée) ; chaque provenance d'une personne a son cas de note et de doute. Le contrôle reste une liste blanche par type et une liste noire de champs ; la table et ses tests en font une garantie de classement, pas de contenu.
   - Test `The_public_base_game_holds_only_fictional_entities` remplacé par `The_public_base_game_holds_only_fictional_or_public_real_entities`.
+
+## ADR-040 — Complément de pack : les blocs privés d'une entité réelle de `Data/` (2026-12-11, conception relue)
+- **Contexte** : depuis l'ADR-039, l'identité publique, les équipes et les résultats d'une personne ou d'une structure réelle vont dans `Data/` ; ses blocs privés vont dans `UserData/`. Aujourd'hui rien ne les rattache : une fiche de pack réel au même identifiant qu'une entité de `Data/` est écartée comme doublon. L'import Liquipedia (BACKLOG P0 n°2) en dépend. La conception a été relue avant le code : 15 constats, dont 3 bloquants, tous retenus ci-dessous.
+- **Décisions du directeur technique** :
+  - **Type à part.** Un pack `Real` peut contenir `complements/players/`, `complements/staff/` et `complements/teams/`, avec un fichier par cible, nommé par son identifiant. Les types `PlayerComplement`, `StaffComplement` et `OrganizationComplement` vivent dans `EM.Data`. Ils implémentent `IDataEntity`, sans `IOriginEntity`, et ont leur propre index ; ils ne passent jamais par `Register` ni par `DiscardPackEntity`. Ils sont en version 1 du schéma, lus strictement, et leur `gameModuleId` est exigé, égal à celui de la cible. Un tournoi n'a pas de complément.
+  - **Contenu, limité aux membres interdits dans `Data/`** :
+    - joueur : `personality`, `temperament`, `ratings`, `details`, `contracts` ;
+    - staff : `personality`, `ratings`, `details`, `contracts` ;
+    - structure : `snapshots` ;
+    - plus l'en-tête : `schemaVersion`, `id`, `gameModuleId`, `externalIds` (clé de secours, voir plus bas) et `provenance`.
+  - **Aucun `flaws`.** Un joueur réel n'a jamais de défaut (ADR-015) : `PlayerComplement` n'a pas cette propriété, et la clé est refusée comme champ inconnu. Un test par réflexion vérifie que les membres de chaque complément sont exactement les membres interdits de sa cible, plus les clés de correspondance et l'en-tête.
+  - **Bloc `details` à part au lieu d'une fusion par champ du profil.** `occupation` et `languages` sortent de `PlayerProfile` pour un bloc `Player.Details` (`occupation`, `languages`, `provenance`). `StaffProfile`, qui ne portait que les langues, est remplacé par `StaffMember.Details` (`languages`, `provenance`). Le bloc est interdit dans `Data/` pour une entité réelle et admis pour une entité fictive.
+    - Changement du schéma version 1 sur place, sans nouvelle version : aucune fiche de joueur ni de staff n'existe dans `Data/` ni dans les packs locaux (à vérifier ; s'il y en a, migration obligatoire).
+    - La migration v0 vers v1 écrit `details`.
+    - Le profil d'un joueur ne garde que les rôles et sa provenance.
+  - **Provenance jamais héritée.** Chaque bloc d'un complément porte sa provenance propre : instantané de `ratings`, `personality`, `temperament`, `details`, chaque `ContractTerms`, chaque `snapshot`. Sinon le bloc est refusé. La provenance du fichier du complément ne décrit que le fichier, et ses notes et doutes y restent (`UserData/`).
+  - **Contrats** : une entrée vise une appartenance (joueur) par `organizationId` et `validFrom`, avec `status` facultatif pour lever une ambiguïté ; un poste (staff) se vise par `organizationId`, `position` et `validFrom`.
+    - `validFrom` se compare à précision égale : `2019` n'égale pas `2019-03`. C'est écrit dans `DATA_SCHEMA`.
+    - L'entrée est écartée avec un constat si elle ne trouve aucune correspondance ou en trouve plusieurs, si elle vise une appartenance hors du monde simulé (`organizationName`, contrat sans objet), si l'appartenance porte déjà un contrat, ou si `expires` précède `validFrom`.
+  - **Fusion** : une étape privée `ApplyComplements`, après `LoadPacks` et avant `DataValidator.Validate`, une seule fois par chargement, dans l'ordre ordinal des fichiers.
+    - Écart du complément entier (en-tête fautif) : `id`, nom de fichier, version, module, cible absente, fictive, d'un autre type, ou en erreur dans `Data/` (ensemble tenu par `LoadBase`), ou cible déjà complétée.
+    - Écart bloc par bloc (un constat par bloc) : le bloc visé de la cible doit être vide (null, liste vide, aucun contrat sur l'appartenance visée), et la fusion n'ajoute ni n'écrase jamais.
+    - Après la fusion, `cible.Validate()` et les contrôles de cette cible (circuit et écosystème des instantanés) tournent ; une erreur annule tous les blocs du complément.
+    - Les problèmes vont dans `PackIssues` : « pack P : complément joueur X : … ».
+    - Une table `ComplementSource[(type, id)]` permet à `DataValidator` d'y router ce qui touche un bloc fusionné, jamais vers `Errors`.
+  - **Complément orphelin** :
+    - Si l'`id` a disparu de `Data/` mais qu'une entité porte la même page Liquipedia (`externalIds`), le constat est « cible renommée en Y », sans application automatique.
+    - `Tools/validators --packs` sort avec 1 quand un complément ou un contrat a perdu sa cible : l'import se termine par ce contrôle.
+    - Les identifiants de `Data/` sont figés à la première importation et ne suivent pas les renommages de page (règle pour BACKLOG P0 n°2).
+  - **Fiche réelle de pack au même identifiant** : elle reste un doublon écarté, et le constat renvoie au complément. L'outil de conversion d'une telle fiche en complément est reporté à l'import.
+  - **Dossiers du pack** : `complements` n'est admis que dans un pack `Real`. Un autre pack voit ce dossier écarté avec un constat. Un sous-dossier inconnu de `complements/` ou un `.json` hors d'un dossier lu donnent un constat.
+  - **Garde à l'écriture (défense en profondeur)** : le rempart reste `Tools/validators` sans pack, avec le hook de commit.
+    - `DataJsonWriter.WriteEntity(projectRoot, entity)` calcule le chemin (dossier par type, identifiant) et applique tout `CheckEntity`.
+    - Une entité qui a reçu un complément est marquée (`ConditionalWeakTable` d'`EM.Data`) : `DataJsonWriter` refuse de la sérialiser. La sauvegarde de partie aura son propre format (phase 7).
+  - **Sorties des outils** : avec `--packs`, `Tools/validators` n'affiche par défaut qu'un compte par pack et par catégorie. Le détail ne sort qu'avec `--details`, sous l'en-tête « privé : ne pas recopier ». Le runner ne charge aucun pack ; s'il en charge un un jour (calibration de la phase 5), il écrira dans `UserData/reports/`, jamais dans `Docs/`.
+- **Reporté, avec une entrée au BACKLOG** :
+  - Date d'état de `Data/`, écrite par l'import dans `Data/world/`. Le départ de carrière se fera à cette date (amende l'ADR-036). Un pack de compléments d'une autre `referenceDate` donnera un constat. À faire avec l'import.
+  - Valeurs par défaut pour un réel sans complément : occupation et méthode de déduction des attributs, dans `Data/` avec provenance `Design` (phase 5).
+  - Sauvegarde faite avec un pack réel, marquée non partageable (phase 7).
+- **Conséquences** :
+  - `Docs/DATA_SCHEMA.md` : les trois types, le bloc `details`, la fusion, les clés des contrats.
+  - Classification figée : `Details` interdit pour un réel ; test d'inclusion des compléments.
+  - Tests :
+    - chaque bloc fusionné ;
+    - cible absente, fictive, d'un autre type, en erreur ou renommée ;
+    - bloc de la cible déjà rempli ;
+    - provenance absente d'un bloc ;
+    - contrat sans correspondance, ambigu, hors du monde simulé ou à date moins précise ;
+    - poste double du staff ;
+    - instantané hors écosystème ou antérieur à la fondation, qui va dans `PackIssues` et jamais dans `Errors` ;
+    - écart bloc par bloc ;
+    - garde à l'écriture ;
+    - `Tools/validators --packs` (comptes, code 1 pour un orphelin) ;
+    - aucune donnée réelle dans les tests.
+- **Implémenté le 2026-12-11** : types et fusion (`GameDataCatalog.Complements.cs`), bloc `details`, garde à l'écriture, `ValidatorReport`, migration, tests `PackComplementTests` ; 426 tests verts hors Unity et dans l'éditeur. Reports au BACKLOG (P0 n°9 à n°12, P1 n°18, P2 n°9). Choix pris au contact du code : un fichier illisible n'est cité que par le type de l'exception, jamais par une valeur ; une fin de contrat n'est écartée que si elle est certainement antérieure au début ; un complément dont `externalIds.liquipedia` diffère de sa cible est écarté ; tout `.json` à la racine d'un pack et tout sous-dossier de `complements/<type>/` donnent un constat ; `complements` se compare à la casse exacte ; la région absente d'une structure complétée reste une erreur de `Data/`. Gardes sans test, défense en profondeur : « bloc de la cible non vide » ne s'atteint par fichier que pour un second contrat sur la même appartenance (testé), car une cible dont un bloc privé est rempli est déjà en erreur dans `Data/` ; « cible déjà complétée », l'index des compléments et l'application unique ne s'atteignent pas par fichier.

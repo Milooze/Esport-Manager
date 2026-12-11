@@ -3,7 +3,16 @@ using System.Globalization;
 using System.IO;
 using System.Reflection;
 using System.Text;
+using System.Collections.Generic;
+using EM.Sim.Core.Careers;
 using EM.Sim.Core.Common;
+using EM.Sim.Core.Competition;
+using EM.Sim.Core.Organizations;
+using EM.Sim.Core.People;
+using EM.Sim.Core.World;
+using EM.Sim.Games.CounterStrike.Economy;
+using EM.Sim.Games.CounterStrike.Meta;
+using EM.Sim.Games.CounterStrike.Rules;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Converters;
 using Newtonsoft.Json.Linq;
@@ -31,11 +40,59 @@ namespace EM.Data.Json
             Converters = { new StringEnumConverter(), new PartialDateConverter() },
         });
 
-        /// <summary>Texte JSON d'une entité, terminé par une fin de ligne.</summary>
+        /// <summary>Texte JSON d'une entité, terminé par une fin de ligne. Refusé pour une entité qui a reçu un complément de pack (ADR-040).</summary>
         public static string Serialize(object entity)
         {
             if (entity == null) throw new ArgumentNullException(nameof(entity));
+            if (ComplementGuard.IsComplemented(entity))
+            {
+                throw new InvalidOperationException("Entité complétée par un pack de UserData/ (blocs privés) : elle ne s'écrit pas, Data/ est public (ADR-040).");
+            }
+
             return Format(JToken.FromObject(entity, Serializer));
+        }
+
+        /// <summary>Dossier de Data/ de chaque type d'entité, par type exact (ADR-040) ; un type absent ne s'écrit pas par WriteEntity.</summary>
+        private static readonly Dictionary<Type, string> DataFolders = new Dictionary<Type, string>
+        {
+            { typeof(Player), "players" },
+            { typeof(StaffMember), "staff" },
+            { typeof(Organization), "teams" },
+            { typeof(Tournament), "tournaments" },
+            { typeof(CsRuleset), "eras/rulesets" },
+            { typeof(EcosystemDefinition), "world/ecosystems" },
+            { typeof(ModeAProfile), "world/careers" },
+            { typeof(BuyPolicy), "eras/buy-policies" },
+            { typeof(WorldParams), "world/params" },
+            { typeof(TacticalTechnology), "eras/tech" },
+        };
+
+        /// <summary>
+        /// Écrit une entité dans Data/ : le chemin se déduit du type et de l'identifiant, et tout contrôle du chargeur
+        /// (CheckEntity : identifiant, Validate, origine admise, rien de privé pour une entité réelle) s'applique avant
+        /// l'écriture ; une entité refusée n'écrit rien. Renvoie le chemin écrit (ADR-040, défense en profondeur : le rempart
+        /// reste Tools/validators sans pack).
+        /// </summary>
+        public static string WriteEntity(string projectRoot, IDataEntity entity)
+        {
+            if (projectRoot == null) throw new ArgumentNullException(nameof(projectRoot));
+            if (entity == null) throw new ArgumentNullException(nameof(entity));
+            if (!DataFolders.TryGetValue(entity.GetType(), out string folder))
+            {
+                throw new ArgumentException("Type d'entité sans dossier dans Data/ : " + entity.GetType().Name, nameof(entity));
+            }
+
+            if (!DataIds.IsValid(entity.Id)) throw new InvalidDataException("Écriture refusée dans Data/ pour " + entity.GetType().Name + " : identifiant invalide (kebab-case ASCII attendu).");
+            string path = Path.Combine(ProjectPaths.DataDirectory(projectRoot), folder.Replace('/', Path.DirectorySeparatorChar), entity.Id + ".json");
+            var errors = GameDataCatalog.CheckEntity(path, entity, null);
+            if (errors.Count > 0)
+            {
+                throw new InvalidDataException("Écriture refusée dans Data/ pour " + entity.GetType().Name + " " + entity.Id + " : " + string.Join(" ; ", errors));
+            }
+
+            string json = Serialize(entity);
+            WriteFile(path, json);
+            return path;
         }
 
         /// <summary>Texte JSON d'un arbre déjà construit, terminé par une fin de ligne.</summary>
@@ -177,6 +234,26 @@ namespace EM.Data.Json
         /// </summary>
         private sealed class DataContractResolver : CamelCasePropertyNamesContractResolver
         {
+            private static void RefuseComplemented(object value, System.Runtime.Serialization.StreamingContext context)
+            {
+                if (ComplementGuard.IsComplemented(value))
+                {
+                    throw new InvalidOperationException("Entité complétée par un pack de UserData/ (blocs privés) : elle ne s'écrit pas, Data/ est public (ADR-040).");
+                }
+            }
+
+            /// <summary>La garde vaut à chaque niveau : une liste d'entités ou une entité imbriquée passe aussi par ici.</summary>
+            protected override JsonObjectContract CreateObjectContract(Type objectType)
+            {
+                var contract = base.CreateObjectContract(objectType);
+                if (objectType == typeof(Player) || objectType == typeof(StaffMember) || objectType == typeof(Organization))
+                {
+                    contract.OnSerializingCallbacks.Add(RefuseComplemented);
+                }
+
+                return contract;
+            }
+
             protected override JsonProperty CreateProperty(MemberInfo member, MemberSerialization memberSerialization)
             {
                 var property = base.CreateProperty(member, memberSerialization);

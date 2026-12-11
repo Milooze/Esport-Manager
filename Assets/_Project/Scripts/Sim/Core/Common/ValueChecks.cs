@@ -21,7 +21,7 @@ namespace EM.Sim.Core.Common
         public static void Check(double value, string label, List<string> errors)
         {
             // Écrit ainsi pour refuser aussi NaN.
-            if (!(value >= Min && value <= Max)) errors.Add(label + " hors de [1, 20] : " + value.ToString(System.Globalization.CultureInfo.InvariantCulture));
+            if (!(value >= Min && value <= Max)) errors.Add(label + " hors de [1, 20]");
         }
 
         /// <summary>Niveau décimal sur la même échelle (frontière de niveau, niveau moyen d'un palier).</summary>
@@ -94,8 +94,8 @@ namespace EM.Sim.Core.Common
             var seen = new HashSet<string>();
             foreach (var code in codes)
             {
-                if (!IsTwoLetterCode(code)) errors.Add(label + " : code invalide « " + code + " » (deux lettres minuscules)");
-                else if (!seen.Add(code)) errors.Add(label + " : code en double « " + code + " »");
+                if (!IsTwoLetterCode(code)) errors.Add(label + " : code invalide (deux lettres minuscules)");
+                else if (!seen.Add(code)) errors.Add(label + " : code en double");
             }
         }
     }

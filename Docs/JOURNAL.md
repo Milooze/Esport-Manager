@@ -82,3 +82,10 @@ Horodaté, honnête : ce qui ne marche pas y est écrit. Le plus récent en bas.
   - Complément de pack : rien ne rattache encore les blocs privés d'un pack à une entité réelle de `Data/`. Il est à concevoir avant l'import (P0 n°6).
 - **Piège** : `Is.AnyOf` n'existe pas dans le NUnit d'Unity. L'éditeur ouvert en batch a quitté sur l'erreur de compilation (`OPEN_EDITOR_EXITED_BEFORE_READY`, cause lisible dans `Editor.log`), alors que le harnais dotnet, plus récent, compilait. Corrigé.
 - **Vérifié** : 368 tests verts hors Unity et dans l'éditeur, console sans erreur ni avertissement, `Tools/validators` code 0, script d'essai du hook 45 sur 45.
+
+## 2026-12-11
+
+- **ADR-040, complément de pack** : conception écrite puis relue avant le code (`Docs/memory/DECISIONS.md`) ; constats adoptés : pas de `flaws` pour un réel, provenance jamais héritée après la fusion, revalidation de la cible après la fusion, clés de contrat sans ambiguïté, bloc `details` à la place d'une provenance d'occupation, garde à l'écriture, sorties d'outil sans valeur privée.
+- Implémentation par l'agent `ingenieur-donnees`, puis deux relectures par mutations (`critique-qa`) : premier tour, trois constats importants (message de région absente routé vers `PackIssues` alors que c'est une erreur de `Data/`, test de précision des dates qui ne prouvait rien, test de confidentialité d'un fichier illisible qui ne prouvait rien) et sept mineurs, corrigés ; second tour, aucun point bloquant ni important, cinq mineurs : documents corrigés, deux points de code reportés (BACKLOG P0 n°12).
+- Piège : `Does.Not.Contain(typeof(...))` compile hors Unity mais pas avec le NUnit 3.5 d'Unity (contrainte de chaîne seulement) ; l'éditeur s'est fermé avant d'être prêt. Condition écrite à la main.
+- Vérifié : 426 tests verts hors Unity et dans l'éditeur, console sans erreur ni avertissement, `Tools/validators` code 0.

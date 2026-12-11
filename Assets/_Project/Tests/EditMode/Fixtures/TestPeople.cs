@@ -22,6 +22,7 @@ namespace EM.Tests.Fixtures
             Identity = new PersonIdentity { Nickname = "Testeur", Aliases = { "Testeur2" }, Nationalities = { "fr" } },
             Birth = new Birth { Date = new PartialDate(2003, 4, 12) },
             Profile = Profile(),
+            Details = Details(),
             Memberships =
             {
                 new PlayerMembership
@@ -55,9 +56,13 @@ namespace EM.Tests.Fixtures
             Profile = new PlayerProfile
             {
                 Roles = { new RoleAssignment { Role = PlayerRole.Rifler, Primary = true } },
+                Provenance = Estimated("Rôle d'après la page de la source."),
+            },
+            Details = new PlayerDetails
+            {
                 Occupation = Occupation.FullTimePlayer,
                 Languages = { "fr" },
-                Provenance = Estimated("Rôle d'après la page de la source ; langue d'après la nationalité ; occupation d'après le palier."),
+                Provenance = Estimated("Langue d'après la nationalité ; occupation d'après le palier."),
             },
             Memberships =
             {
@@ -78,6 +83,7 @@ namespace EM.Tests.Fixtures
             Identity = new PersonIdentity { Nickname = "MonJoueur", Nationalities = { "fr" } },
             Birth = new Birth { Date = new PartialDate(2006) },
             Profile = Profile(),
+            Details = Details(),
             Ratings = { Ratings(null) },
             Personality = PersonalityProfile.Neutral(),
             Temperament = TemperamentProfile.Neutral(),
@@ -92,7 +98,7 @@ namespace EM.Tests.Fixtures
             GameModuleId = "cs",
             Identity = new PersonIdentity { Nickname = "Coach Test", Nationalities = { "se" } },
             Birth = new Birth { Date = new PartialDate(1990) },
-            Profile = new StaffProfile { Languages = { "sv", "en" } },
+            Details = new StaffDetails { Languages = { "sv", "en" } },
             Positions = { new StaffAssignment { OrganizationId = "club-test", Position = StaffPosition.Coach, ValidFrom = new PartialDate(2023, 8) } },
             Ratings = { StaffRatings(new DateTime(2024, 1, 1)) },
             Personality = new PersonalityProfile { Ambition = 12, Ego = 8, Discipline = 15, Professionalism = 16, Loyalty = 13, Sportsmanship = 14, SelfControl = 15, Provocation = 4, Sociability = 11 },
@@ -106,6 +112,10 @@ namespace EM.Tests.Fixtures
                 new RoleAssignment { Role = PlayerRole.Sniper, Primary = true },
                 new RoleAssignment { Role = PlayerRole.InGameLeader, Primary = false },
             },
+        };
+
+        public static PlayerDetails Details() => new PlayerDetails
+        {
             Occupation = Occupation.FullTimePlayer,
             Languages = { "fr", "en" },
         };

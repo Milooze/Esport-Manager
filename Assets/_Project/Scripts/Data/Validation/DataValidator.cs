@@ -33,6 +33,51 @@ namespace EM.Data.Validation
             run.WorldParamsYears();
         }
 
+        /// <summary>
+        /// Problèmes de circuit et d'écosystème des instantanés d'une structure (la région doit exister dans un écosystème :
+        /// ce contrôle-là appartient à l'appelant). Messages sans libellé de structure. Sert au passage des validateurs et à
+        /// la fusion des compléments de pack, qui l'applique à sa cible avant de la garder (ADR-040).
+        /// </summary>
+        internal static List<string> SnapshotProblems(GameDataCatalog catalog, Organization organization)
+        {
+            var problems = new List<string>();
+            // Vie certaine de la structure : du dernier jour possible de la fondation au premier jour possible de la dissolution.
+            DateTime lifeFrom = DateTime.MinValue;
+            DateTime lifeTo = DateTime.MaxValue;
+            if (organization.FoundedOn != null && organization.FoundedOn.Value.IsSet) lifeFrom = organization.FoundedOn.Value.LatestExclusive.AddDays(-1);
+            if (organization.DissolvedOn != null && organization.DissolvedOn.Value.IsSet) lifeTo = organization.DissolvedOn.Value.Earliest;
+            var snapshots = organization.Snapshots;
+            for (int i = 0; i < snapshots.Count; i++)
+            {
+                var snapshot = snapshots[i];
+                if (snapshot == null || string.IsNullOrWhiteSpace(snapshot.CircuitId)) continue;
+                DateTime from = snapshot.AsOf ?? DateTime.MinValue;
+                DateTime to = DateTime.MaxValue;
+                if (i + 1 < snapshots.Count && snapshots[i + 1]?.AsOf != null) to = snapshots[i + 1].AsOf.Value;
+                if (lifeFrom > from) from = lifeFrom;
+                if (lifeTo < to) to = lifeTo;
+                if (from >= to) continue;
+                int covering = 0;
+                foreach (var ecosystem in catalog.Ecosystems)
+                {
+                    if (!ecosystem.RegionIds.Contains(organization.RegionId)) continue;
+                    if (ecosystem.ValidFrom >= to || (ecosystem.ValidUntil != null && ecosystem.ValidUntil.Value <= from)) continue;
+                    covering++;
+                    if (!ecosystem.Circuits.Exists(c => c != null && c.Id == snapshot.CircuitId))
+                    {
+                        problems.Add("instantané " + Snapshots.Label(snapshot.AsOf) + " : circuit " + snapshot.CircuitId + " absent de l'écosystème " + ecosystem.Id + ", en vigueur pendant cet instantané");
+                    }
+                }
+
+                if (covering == 0)
+                {
+                    problems.Add("instantané " + Snapshots.Label(snapshot.AsOf) + " : aucun écosystème de la région " + organization.RegionId + " en vigueur pendant cet instantané");
+                }
+            }
+
+            return problems;
+        }
+
         private sealed class Run
         {
             private readonly GameDataCatalog _catalog;
@@ -452,47 +497,19 @@ namespace EM.Data.Validation
                 foreach (var organization in _catalog.Organizations)
                 {
                     if (organization == null || string.IsNullOrWhiteSpace(organization.RegionId)) continue;
-                    string source = _catalog.PackOf<Organization>(organization.Id);
+
+                    // Un instantané fusionné depuis un complément de pack (ADR-040) est un bloc privé : jamais dans Errors.
+                    // La région vient de Data/ : son défaut reste une erreur de Data/, complément ou non.
+                    string baseSource = _catalog.PackOf<Organization>(organization.Id);
+                    string source = baseSource ?? _catalog.ComplementSourceOf<Organization>(organization.Id);
                     string label = "organisation " + organization.Id;
                     if (!AnyEcosystemHasRegion(organization.RegionId))
                     {
-                        Problem(source, label, "région " + organization.RegionId + " absente des écosystèmes");
+                        Problem(baseSource, label, "région " + organization.RegionId + " absente des écosystèmes");
                         continue;
                     }
 
-                    // Vie certaine de la structure : du dernier jour possible de la fondation au premier jour possible de la dissolution.
-                    DateTime lifeFrom = DateTime.MinValue;
-                    DateTime lifeTo = DateTime.MaxValue;
-                    if (organization.FoundedOn != null && organization.FoundedOn.Value.IsSet) lifeFrom = organization.FoundedOn.Value.LatestExclusive.AddDays(-1);
-                    if (organization.DissolvedOn != null && organization.DissolvedOn.Value.IsSet) lifeTo = organization.DissolvedOn.Value.Earliest;
-                    var snapshots = organization.Snapshots;
-                    for (int i = 0; i < snapshots.Count; i++)
-                    {
-                        var snapshot = snapshots[i];
-                        if (snapshot == null || string.IsNullOrWhiteSpace(snapshot.CircuitId)) continue;
-                        DateTime from = snapshot.AsOf ?? DateTime.MinValue;
-                        DateTime to = DateTime.MaxValue;
-                        if (i + 1 < snapshots.Count && snapshots[i + 1]?.AsOf != null) to = snapshots[i + 1].AsOf.Value;
-                        if (lifeFrom > from) from = lifeFrom;
-                        if (lifeTo < to) to = lifeTo;
-                        if (from >= to) continue;
-                        int covering = 0;
-                        foreach (var ecosystem in _catalog.Ecosystems)
-                        {
-                            if (!ecosystem.RegionIds.Contains(organization.RegionId)) continue;
-                            if (ecosystem.ValidFrom >= to || (ecosystem.ValidUntil != null && ecosystem.ValidUntil.Value <= from)) continue;
-                            covering++;
-                            if (!ecosystem.Circuits.Exists(c => c != null && c.Id == snapshot.CircuitId))
-                            {
-                                Problem(source, label, "instantané " + Snapshots.Label(snapshot.AsOf) + " : circuit " + snapshot.CircuitId + " absent de l'écosystème " + ecosystem.Id + ", en vigueur pendant cet instantané");
-                            }
-                        }
-
-                        if (covering == 0)
-                        {
-                            Problem(source, label, "instantané " + Snapshots.Label(snapshot.AsOf) + " : aucun écosystème de la région " + organization.RegionId + " en vigueur pendant cet instantané");
-                        }
-                    }
+                    foreach (var message in SnapshotProblems(_catalog, organization)) Problem(source, label, message);
                 }
             }
 
@@ -640,7 +657,7 @@ namespace EM.Data.Validation
     /// Contrôle « rien de privé dans Data/ » (ADR-039) : Data/ est public, une entité réelle n'y porte que son identité
     /// publique, ses équipes et ses résultats sourcés. Liste blanche par type d'entité ; à l'intérieur d'un type, liste
     /// noire de champs, figée par le test de classification par réflexion (ADR-039, complément du 2026-12-09). Profil d'une
-    /// personne : les rôles seuls. Personnalité, tempérament, défauts, attributs de jeu, occupation, langues, contrats,
+    /// personne : les rôles seuls. Personnalité, tempérament, défauts, attributs de jeu, détails (occupation, langues), contrats,
     /// finances, ADN, climat, notes et doutes sur une personne en sont exclus,
     /// quel que soit leur statut ; tout bloc admis a une provenance effective Sourced avec au moins une source. Les
     /// messages ne citent jamais le nom d'une personne : le chargeur y ajoute l'identifiant de l'entité. Un type
@@ -648,11 +665,11 @@ namespace EM.Data.Validation
     /// </summary>
     public static class PublicDataRules
     {
-        /// <summary>Message du refus de l'occupation (études, emploi hors esport : vie privée).</summary>
-        public const string OccupationRefused = "profil : occupation interdite dans Data/ (pack de UserData/)";
-
-        /// <summary>Message du refus des langues (souvent déduites, jamais affirmées par une source publique).</summary>
-        public const string LanguagesRefused = "profil : langues interdites dans Data/ (pack de UserData/)";
+        /// <summary>
+        /// Message du refus du bloc de détails (ADR-040) : occupation (études, emploi hors esport : vie privée) et langues
+        /// (souvent déduites, jamais affirmées par une source publique). Un complément de pack les apporte.
+        /// </summary>
+        public const string DetailsRefused = "détails (occupation, langues) interdits dans Data/ (complément de pack de UserData/)";
 
         /// <summary>Erreurs d'une entité réelle de Data/ ; vide pour une entité qui n'est pas réelle.</summary>
         public static List<string> Check(IOriginEntity entity)
@@ -666,12 +683,7 @@ namespace EM.Data.Validation
                     Block(player.Identity?.Provenance, "identité", true, errors);
                     Block(player.Birth?.Provenance, "naissance", true, errors);
                     Block(player.Profile?.Provenance, "profil", true, errors);
-                    if (player.Profile != null)
-                    {
-                        if (player.Profile.Occupation != null) errors.Add(OccupationRefused);
-                        if (player.Profile.Languages != null && player.Profile.Languages.Count > 0) errors.Add(LanguagesRefused);
-                    }
-
+                    if (player.Details != null) errors.Add(DetailsRefused);
                     if (player.Ratings.Count > 0) errors.Add("attributs de jeu interdits dans Data/ (estimations : pack de UserData/)");
                     if (player.Personality != null) errors.Add("personnalité interdite dans Data/ (pack de UserData/)");
                     if (player.Temperament != null) errors.Add("tempérament interdit dans Data/ (pack de UserData/)");
@@ -688,8 +700,7 @@ namespace EM.Data.Validation
                     CheckPerson(staff.Provenance, errors);
                     Block(staff.Identity?.Provenance, "identité", true, errors);
                     Block(staff.Birth?.Provenance, "naissance", true, errors);
-                    Block(staff.Profile?.Provenance, "profil", true, errors);
-                    if (staff.Profile?.Languages != null && staff.Profile.Languages.Count > 0) errors.Add(LanguagesRefused);
+                    if (staff.Details != null) errors.Add(DetailsRefused);
                     if (staff.Ratings.Count > 0) errors.Add("attributs de jeu interdits dans Data/ (estimations : pack de UserData/)");
                     if (staff.Personality != null) errors.Add("personnalité interdite dans Data/ (pack de UserData/)");
                     foreach (var position in staff.Positions)

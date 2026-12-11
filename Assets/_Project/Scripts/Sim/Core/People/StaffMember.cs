@@ -19,8 +19,8 @@ namespace EM.Sim.Core.People
         public PersonIdentity Identity { get; set; }
         public Birth Birth { get; set; }
 
-        /// <summary>Langues ; facultatif pour une personne réelle.</summary>
-        public StaffProfile Profile { get; set; }
+        /// <summary>Langues (ADR-040) : requises pour une entité non réelle, facultatives pour une personne réelle, et alors interdites dans Data/.</summary>
+        public StaffDetails Details { get; set; }
 
         /// <summary>Fiche de joueur de la même personne, s'il y en a une (ancien joueur devenu coach).</summary>
         public string PlayerId { get; set; }
@@ -55,8 +55,8 @@ namespace EM.Sim.Core.People
             if (Birth != null) Birth.Validate(Origin, errors);
             else if (!real) errors.Add("naissance manquante");
 
-            if (Profile != null) Profile.Validate(Origin, errors);
-            else if (!real) errors.Add("profil manquant");
+            if (Details != null) Details.Validate(Origin, errors);
+            else if (!real) errors.Add("détails manquants (langues)");
 
             foreach (var position in Positions)
             {
@@ -98,8 +98,8 @@ namespace EM.Sim.Core.People
         }
     }
 
-    /// <summary>Profil actuel d'un membre du staff : ses langues, souvent déduites de sa nationalité.</summary>
-    public sealed class StaffProfile
+    /// <summary>Détails d'un membre du staff (ADR-040) : ses langues, souvent déduites de sa nationalité ; provenance propre, jamais héritée.</summary>
+    public sealed class StaffDetails
     {
         public List<string> Languages { get; set; } = new List<string>();
         public Provenance Provenance { get; set; }
@@ -107,11 +107,11 @@ namespace EM.Sim.Core.People
         public void Validate(EntityOrigin origin, List<string> errors)
         {
             bool real = origin == EntityOrigin.Real;
-            IsoCodes.CheckList(Languages, "profil : langues", !real, errors);
-            Provenance.ValidateBlock(Provenance, "profil", errors);
+            IsoCodes.CheckList(Languages, "détails : langues", !real, errors);
+            Provenance.ValidateBlock(Provenance, "détails", errors);
             if (real && (Provenance == null || (Provenance.Status != ProvenanceStatus.Estimated && Provenance.Status != ProvenanceStatus.Sourced)))
             {
-                errors.Add("profil d'une personne réelle sans provenance propre Estimated ou Sourced");
+                errors.Add("détails d'une personne réelle sans provenance propre Estimated ou Sourced");
             }
         }
     }

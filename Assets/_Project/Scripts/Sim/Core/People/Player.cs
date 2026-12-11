@@ -23,8 +23,14 @@ namespace EM.Sim.Core.People
         /// <summary>Naissance ; facultative pour un joueur réel (souvent absente des sources), l'année seule sinon.</summary>
         public Birth Birth { get; set; }
 
-        /// <summary>Rôles, occupation et langues actuels ; facultatif pour un joueur réel.</summary>
+        /// <summary>Rôles actuels ; facultatif pour un joueur réel (ADR-040 : occupation et langues vont dans Details).</summary>
         public PlayerProfile Profile { get; set; }
+
+        /// <summary>
+        /// Occupation et langues (ADR-040), avec leur provenance propre : requises pour une entité non réelle, facultatives
+        /// pour un joueur réel, et alors interdites dans Data/ (un complément de pack les apporte).
+        /// </summary>
+        public PlayerDetails Details { get; set; }
 
         /// <summary>Historique d'équipes : seule source de vérité des rosters.</summary>
         public List<PlayerMembership> Memberships { get; set; } = new List<PlayerMembership>();
@@ -77,6 +83,9 @@ namespace EM.Sim.Core.People
             if (Profile != null) Profile.Validate(Origin, errors);
             else if (!real) errors.Add("profil manquant");
 
+            if (Details != null) Details.Validate(Origin, errors);
+            else if (!real) errors.Add("détails manquants (occupation et langues)");
+
             foreach (var membership in Memberships)
             {
                 if (membership == null) errors.Add("appartenance vide");
@@ -127,20 +136,13 @@ namespace EM.Sim.Core.People
     }
 
     /// <summary>
-    /// Profil actuel (à la date de référence du pack) : rôles, occupation, langues. Ces valeurs se déduisent souvent plus
-    /// qu'elles ne se lisent (« rifler », langues tirées de la nationalité) : le bloc porte donc sa propre provenance pour
-    /// une personne réelle.
+    /// Profil actuel (à la date de référence du pack) : les rôles. Ils se déduisent souvent plus qu'ils ne se lisent
+    /// (« rifler ») : le bloc porte donc sa propre provenance pour une personne réelle.
     /// </summary>
     public sealed class PlayerProfile
     {
         /// <summary>Rôles ; un seul principal.</summary>
         public List<RoleAssignment> Roles { get; set; } = new List<RoleAssignment>();
-
-        /// <summary>Occupation ; null = inconnue (joueur réel).</summary>
-        public Occupation? Occupation { get; set; }
-
-        /// <summary>Codes langue ISO 639-1.</summary>
-        public List<string> Languages { get; set; } = new List<string>();
 
         public Provenance Provenance { get; set; }
 
@@ -148,13 +150,6 @@ namespace EM.Sim.Core.People
         {
             bool real = origin == EntityOrigin.Real;
             ValidateRoles(Roles, real, errors);
-            if (Occupation == null)
-            {
-                if (!real) errors.Add("profil : occupation manquante");
-            }
-            else if (!Enum.IsDefined(typeof(Occupation), Occupation.Value)) errors.Add("profil : occupation inconnue");
-
-            IsoCodes.CheckList(Languages, "profil : langues", !real, errors);
             Provenance.ValidateBlock(Provenance, "profil", errors);
             if (real && (Provenance == null || (Provenance.Status != ProvenanceStatus.Estimated && Provenance.Status != ProvenanceStatus.Sourced)))
             {
@@ -187,6 +182,39 @@ namespace EM.Sim.Core.People
             }
 
             if (primary != 1) errors.Add("profil : il faut exactement un rôle principal (lu : " + primary + ")");
+        }
+    }
+
+    /// <summary>
+    /// Détails d'un joueur (ADR-040) : occupation et langues. Souvent déduites (langues tirées de la nationalité,
+    /// occupation du palier), parfois vie privée (études, emploi hors esport) : interdits dans Data/ pour une personne
+    /// réelle, ils vivent dans un complément de pack. Le bloc porte sa provenance propre, jamais héritée.
+    /// </summary>
+    public sealed class PlayerDetails
+    {
+        /// <summary>Occupation ; null = inconnue (joueur réel).</summary>
+        public Occupation? Occupation { get; set; }
+
+        /// <summary>Codes langue ISO 639-1.</summary>
+        public List<string> Languages { get; set; } = new List<string>();
+
+        public Provenance Provenance { get; set; }
+
+        public void Validate(EntityOrigin origin, List<string> errors)
+        {
+            bool real = origin == EntityOrigin.Real;
+            if (Occupation == null)
+            {
+                if (!real) errors.Add("détails : occupation manquante");
+            }
+            else if (!Enum.IsDefined(typeof(Occupation), Occupation.Value)) errors.Add("détails : occupation inconnue");
+
+            IsoCodes.CheckList(Languages, "détails : langues", !real, errors);
+            Provenance.ValidateBlock(Provenance, "détails", errors);
+            if (real && (Provenance == null || (Provenance.Status != ProvenanceStatus.Estimated && Provenance.Status != ProvenanceStatus.Sourced)))
+            {
+                errors.Add("détails d'une personne réelle sans provenance propre Estimated ou Sourced");
+            }
         }
     }
 

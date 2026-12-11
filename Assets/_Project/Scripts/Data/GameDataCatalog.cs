@@ -25,12 +25,12 @@ namespace EM.Data
     /// date impossible, un chevauchement ou un doute sont signalés sans écarter la fiche. Errors et Warnings ne citent pas
     /// l'identifiant ni le nom d'une structure de pack, même écartée (visé par des tests, pas exhaustif ; ADR-038).
     /// </summary>
-    public sealed class GameDataCatalog
+    public sealed partial class GameDataCatalog
     {
         private const string BaseSource = "jeu de base";
 
         /// <summary>Sous-dossiers d'un pack ; un autre dossier est signalé et ignoré.</summary>
-        private static readonly string[] PackFolders = { "names", "teams", "players", "staff", "tournaments" };
+        private static readonly string[] PackFolders = { "names", "teams", "players", "staff", "tournaments", ComplementsFolder };
 
         /// <summary>Dossiers de Data/ où un .json est lu (premier niveau seulement) ; un .json ailleurs est une erreur de base.</summary>
         private static readonly string[] BaseFolders =
@@ -140,6 +140,9 @@ namespace EM.Data
             catalog.CheckStrayFiles(data);
             catalog.Names = new DisplayNames();
             if (packIds != null) catalog.LoadPacks(ProjectPaths.PacksDirectory(projectRoot), packIds);
+
+            // Compléments de pack (ADR-040) : après les packs, avant les validateurs, une seule fois par chargement.
+            catalog.ApplyComplements();
             DataValidator.Validate(catalog);
             return catalog;
         }
@@ -229,6 +232,7 @@ namespace EM.Data
             {
                 var errors = CheckEntity(file.Path, file.Value, null);
                 foreach (var error in errors) Errors.Add(label + " " + file.Value.Id + " : " + error);
+                if (errors.Count > 0) _baseErrorIds.Add(typeof(T).Name + "|" + file.Value.Id);
                 string duplicate = Register(file.Value, BaseSource);
                 if (duplicate == null) result.Add(file.Value);
                 else Errors.Add(label + " " + file.Value.Id + " : " + duplicate);
@@ -270,6 +274,15 @@ namespace EM.Data
                 LoadPackEntities(directory, "players", "joueur", manifest, Players);
                 LoadPackEntities(directory, "staff", "staff", manifest, Staff);
                 LoadPackEntities(directory, "tournaments", "tournoi", manifest, Tournaments);
+                LoadComplements(directory, manifest);
+                foreach (var file in JsonDataLoader.JsonFiles(directory))
+                {
+                    if (!string.Equals(Path.GetFileName(file), "pack.json", StringComparison.OrdinalIgnoreCase))
+                    {
+                        PackIssues.Add("pack " + manifest.Id + " : fichier hors d'un dossier lu, ignoré : " + Path.GetFileName(file));
+                    }
+                }
+
                 foreach (var sub in Directory.GetDirectories(directory))
                 {
                     string name = Path.GetFileName(sub);
@@ -365,7 +378,12 @@ namespace EM.Data
                     string duplicate = Register(entity, manifest.Id);
                     if (duplicate != null)
                     {
-                        PackIssues.Add(prefix + duplicate + " ; fiche écartée");
+                        // Une fiche réelle au même identifiant qu'une entité de Data/ reste un doublon (ADR-040) : ses blocs privés
+                        // se rattachent par un complément.
+                        string hint = duplicate.Contains(BaseSource) && manifest.Kind == PackKind.Real
+                            ? " ; pour rattacher des blocs privés à une entité de Data/, utiliser un complément (dossier complements/)"
+                            : string.Empty;
+                        PackIssues.Add(prefix + duplicate + " ; fiche écartée" + hint);
                         DiscardedPackEntities.Add(new DiscardedEntity(entity, manifest.Id));
                     }
                     else target.Add(entity);
@@ -378,7 +396,7 @@ namespace EM.Data
         }
 
         /// <summary>Identifiant au bon format et égal au nom du fichier, Validate(), origine admise à cet emplacement, et, pour une entité réelle de Data/, le contrôle « rien de privé ».</summary>
-        private static List<string> CheckEntity(string path, IDataEntity entity, PackManifest pack)
+        internal static List<string> CheckEntity(string path, IDataEntity entity, PackManifest pack)
         {
             var errors = new List<string>();
             if (!DataIds.IsValid(entity.Id)) errors.Add("identifiant invalide (kebab-case ASCII attendu)");

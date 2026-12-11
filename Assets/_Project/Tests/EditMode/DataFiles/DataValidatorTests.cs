@@ -945,8 +945,7 @@ namespace EM.Tests.DataFiles
         {
             var player = TestPeople.RealPlayer();
             player.Ratings.Clear();
-            player.Profile.Occupation = null;
-            player.Profile.Languages.Clear();
+            player.Details = null;
             player.Profile.Provenance = SourcedProvenance();
             return player;
         }
@@ -1065,18 +1064,13 @@ namespace EM.Tests.DataFiles
             AssertPublicRefusal(w => { w.Player = PublicPlayer(); w.Player.Identity.Provenance = TestPeople.Estimated("Méthode de test."); }, "identité : Data/ n'admet que des données Sourced");
             AssertPublicRefusal(w => { w.Player = PublicPlayer(); w.Player.Identity.Provenance = new Provenance { Status = ProvenanceStatus.Unverified, Notes = "non vérifié" }; }, "identité : Data/ n'admet que des données Sourced");
 
-            // Blocs du staff : identité, naissance, profil (Estimated) et poste (Unverified), chacun dans un fichier Sourced.
+            // Blocs du staff : identité, naissance (Estimated) et poste (Unverified), chacun dans un fichier Sourced.
             AssertPublicRefusal(w => { w.Staff = PublicStaff(); w.Staff.Identity.Provenance = TestPeople.Estimated("Méthode de test."); }, "identité : Data/ n'admet que des données Sourced");
             AssertPublicRefusal(w =>
             {
                 w.Staff = PublicStaff();
                 w.Staff.Birth = new Birth { Date = new PartialDate(1990), Provenance = TestPeople.Estimated("Méthode de test.") };
             }, "naissance : Data/ n'admet que des données Sourced");
-            AssertPublicRefusal(w =>
-            {
-                w.Staff = PublicStaff();
-                w.Staff.Profile = new StaffProfile { Languages = { "fr" }, Provenance = TestPeople.Estimated("Méthode de test.") };
-            }, "profil : Data/ n'admet que des données Sourced");
             AssertPublicRefusal(w => { w.Staff = PublicStaff(); w.Staff.Positions[0].Provenance = new Provenance { Status = ProvenanceStatus.Unverified, Notes = "non vérifié" }; }, "poste : Data/ n'admet que des données Sourced");
         }
 
@@ -1098,12 +1092,11 @@ namespace EM.Tests.DataFiles
         [Test]
         public void A_real_person_profile_in_data_keeps_the_roles_only()
         {
-            // Cas positif : rôles seuls, pour le joueur ; profil de staff sans langue.
+            // Cas positif : rôles seuls, pour le joueur ; ni occupation ni langues (bloc details) pour le joueur et le staff.
             var clean = Load(w =>
             {
                 w.Player = PublicPlayer();
                 w.Staff = PublicStaff();
-                w.Staff.Profile = new StaffProfile { Provenance = SourcedProvenance() };
                 w.Org2 = PublicOrganization();
                 w.Org2.Id = "club-deux";
                 w.Staff.Positions[0].OrganizationId = "club-deux";
@@ -1112,10 +1105,9 @@ namespace EM.Tests.DataFiles
             Assert.That(clean.Players[0].Profile.Roles, Has.Count.EqualTo(1));
 
             // Un cas par champ refusé.
-            AssertPublicRefusal(w => { w.Player = PublicPlayer(); w.Player.Profile.Occupation = Occupation.Student; }, PublicDataRules.OccupationRefused);
-            AssertPublicRefusal(w => { w.Player = PublicPlayer(); w.Player.Profile.Occupation = Occupation.FullTimePlayer; }, PublicDataRules.OccupationRefused);
-            AssertPublicRefusal(w => { w.Player = PublicPlayer(); w.Player.Profile.Languages.Add("fr"); }, PublicDataRules.LanguagesRefused);
-            AssertPublicRefusal(w => { w.Staff = PublicStaff(); w.Staff.Profile = new StaffProfile { Languages = { "fr" }, Provenance = SourcedProvenance() }; }, PublicDataRules.LanguagesRefused);
+            AssertPublicRefusal(w => { w.Player = PublicPlayer(); w.Player.Details = new PlayerDetails { Occupation = Occupation.Student, Provenance = SourcedProvenance() }; }, PublicDataRules.DetailsRefused);
+            AssertPublicRefusal(w => { w.Player = PublicPlayer(); w.Player.Details = new PlayerDetails { Languages = { "fr" }, Provenance = SourcedProvenance() }; }, PublicDataRules.DetailsRefused);
+            AssertPublicRefusal(w => { w.Staff = PublicStaff(); w.Staff.Details = new StaffDetails { Languages = { "fr" }, Provenance = SourcedProvenance() }; }, PublicDataRules.DetailsRefused);
         }
 
         // --- Classification figée des propriétés (ADR-039, complément du 2026-12-09) ---
@@ -1133,6 +1125,7 @@ namespace EM.Tests.DataFiles
         }
 
         private const string PlayerEntityFields = "SchemaVersion Id Origin GameModuleId ExternalIds Identity Birth Profile Provenance";
+        private const string StaffEntityFields = "SchemaVersion Id Origin GameModuleId ExternalIds Identity Birth Provenance";
 
         /// <summary>Table figée : « Type.Propriété » (type déclarant) vers sa classe. Un nouveau champ doit y être classé.</summary>
         private static Dictionary<string, DataClass> Classification()
@@ -1144,9 +1137,9 @@ namespace EM.Tests.DataFiles
             }
 
             Add(DataClass.Admitted, "Player", PlayerEntityFields + " Memberships");
-            Add(DataClass.Forbidden, "Player", "Ratings Personality Temperament Flaws");
-            Add(DataClass.Admitted, "StaffMember", PlayerEntityFields + " PlayerId Positions");
-            Add(DataClass.Forbidden, "StaffMember", "Ratings Personality");
+            Add(DataClass.Forbidden, "Player", "Ratings Personality Temperament Flaws Details");
+            Add(DataClass.Admitted, "StaffMember", StaffEntityFields + " PlayerId Positions");
+            Add(DataClass.Forbidden, "StaffMember", "Ratings Personality Details");
             Add(DataClass.Admitted, "Organization", "SchemaVersion Id Origin GameModuleId ExternalIds DefaultName ShortName FormerNames Aliases RegionId CountryCode FoundedOn DissolvedOn ParentOrganizationId Provenance");
             Add(DataClass.Forbidden, "Organization", "Snapshots");
             Add(DataClass.Admitted, "Tournament", "SchemaVersion Id Origin GameModuleId ExternalIds DefaultName CircuitId SeriesId RegionId Venue StartDate EndDate PrizePool Payouts MapPool Stages Participants Results Provenance");
@@ -1154,9 +1147,6 @@ namespace EM.Tests.DataFiles
             Add(DataClass.Admitted, "PersonIdentity", "Nickname Aliases GivenName FamilyName Nationalities Provenance");
             Add(DataClass.Admitted, "Birth", "Date Provenance");
             Add(DataClass.Admitted, "PlayerProfile", "Roles Provenance");
-            Add(DataClass.Forbidden, "PlayerProfile", "Occupation Languages");
-            Add(DataClass.Admitted, "StaffProfile", "Provenance");
-            Add(DataClass.Forbidden, "StaffProfile", "Languages");
             Add(DataClass.Admitted, "RoleAssignment", "Role Primary");
             Add(DataClass.Admitted, "DatedPeriod", "ValidFrom ValidUntil");
             Add(DataClass.Admitted, "PlayerMembership", "OrganizationId OrganizationName Status Provenance");
@@ -1281,6 +1271,44 @@ namespace EM.Tests.DataFiles
         }
 
         [Test]
+        public void Each_complement_holds_exactly_the_forbidden_members_of_its_target_plus_the_header()
+        {
+            var table = Classification();
+            string[] header = { "SchemaVersion", "Id", "GameModuleId", "ExternalIds", "Provenance" };
+
+            void Check(Type complement, string target, string contractOwner, params string[] excluded)
+            {
+                var expected = new SortedSet<string>(header, StringComparer.Ordinal);
+                foreach (var pair in table)
+                {
+                    if (pair.Value != DataClass.Forbidden) continue;
+                    var parts = pair.Key.Split('.');
+                    if (parts[0] == target && !excluded.Contains(parts[1])) expected.Add(parts[1]);
+                    if (parts[0] == contractOwner && parts[1] == "Contract") expected.Add("Contracts");
+                }
+
+                var actual = new SortedSet<string>(complement.GetProperties(BindingFlags.Public | BindingFlags.Instance).Select(p => p.Name), StringComparer.Ordinal);
+                Assert.That(actual.ToList(), Is.EqualTo(expected.ToList()), complement.Name);
+            }
+
+            // Aucun défaut sur une personne réelle (ADR-015) : le seul membre interdit que le joueur ne reçoit pas.
+            Check(typeof(PlayerComplement), "Player", "PlayerMembership", "Flaws");
+            Check(typeof(StaffComplement), "StaffMember", "StaffAssignment");
+            Check(typeof(OrganizationComplement), "Organization", null);
+            Assert.That(typeof(PlayerComplement).GetProperty("Flaws"), Is.Null);
+
+            // Les clés de correspondance des contrats sont figées : un champ de plus serait lu sans contrôle.
+            void Frozen(Type entry, params string[] members) =>
+                Assert.That(entry.GetProperties(BindingFlags.Public | BindingFlags.Instance).Select(p => p.Name).OrderBy(n => n, StringComparer.Ordinal).ToList(),
+                    Is.EqualTo(members.OrderBy(n => n, StringComparer.Ordinal).ToList()), entry.Name);
+            Frozen(typeof(PlayerContractEntry), "OrganizationId", "OrganizationName", "ValidFrom", "Status", "Contract");
+            Frozen(typeof(StaffContractEntry), "OrganizationId", "OrganizationName", "Position", "ValidFrom", "Contract");
+            // Does.Not.Contain ne vise que les chaînes dans le NUnit d'Unity (3.5) : écrire la condition à la main.
+            foreach (var complementType in new[] { typeof(PlayerComplement), typeof(StaffComplement), typeof(OrganizationComplement) })
+                Assert.That(typeof(IOriginEntity).IsAssignableFrom(complementType), Is.False, complementType.Name + " : un complément n'a pas d'origine ni d'index commun avec les fiches");
+        }
+
+        [Test]
         public void Every_forbidden_property_is_refused_when_it_is_filled_in()
         {
             var personality = new PersonalityProfile { Ambition = 14, Provenance = SourcedProvenance(), Evidence = { new TraitEvidence { Trait = PersonalityTrait.Ambition, Sources = { "Source de test" } } } };
@@ -1291,8 +1319,7 @@ namespace EM.Tests.DataFiles
                 ["Player.Temperament"] = (w => { w.Player = PublicPlayer(); w.Player.Temperament = new TemperamentProfile { Composure = 12, Provenance = SourcedProvenance(), Evidence = { new TraitEvidence { Trait = PersonalityTrait.Composure, Sources = { "Source de test" } } } }; }, "tempérament interdit dans Data/"),
                 ["Player.Flaws"] = (w => { w.Player = PublicPlayer(); w.Player.Flaws.Add(Flaw.TiltProne); }, "défauts interdits dans Data/"),
                 ["PlayerMembership.Contract"] = (w => { w.Player = PublicPlayer(); w.Player.Memberships[1].Contract = new ContractTerms { Status = ContractStatus.Professional, Provenance = SourcedProvenance() }; }, "appartenance : contrat interdit dans Data/"),
-                ["PlayerProfile.Occupation"] = (w => { w.Player = PublicPlayer(); w.Player.Profile.Occupation = Occupation.Student; }, PublicDataRules.OccupationRefused),
-                ["PlayerProfile.Languages"] = (w => { w.Player = PublicPlayer(); w.Player.Profile.Languages.Add("fr"); }, PublicDataRules.LanguagesRefused),
+                ["Player.Details"] = (w => { w.Player = PublicPlayer(); w.Player.Details = new PlayerDetails { Occupation = Occupation.Student, Languages = { "fr" }, Provenance = SourcedProvenance() }; }, PublicDataRules.DetailsRefused),
                 ["StaffMember.Ratings"] = (w =>
                 {
                     w.Staff = PublicStaff();
@@ -1303,7 +1330,7 @@ namespace EM.Tests.DataFiles
                 }, "attributs de jeu interdits dans Data/"),
                 ["StaffMember.Personality"] = (w => { w.Staff = PublicStaff(); w.Staff.Personality = personality; }, "personnalité interdite dans Data/"),
                 ["StaffAssignment.Contract"] = (w => { w.Staff = PublicStaff(); w.Staff.Positions[0].Contract = new ContractTerms { Status = ContractStatus.Professional, Provenance = SourcedProvenance() }; }, "poste : contrat interdit dans Data/"),
-                ["StaffProfile.Languages"] = (w => { w.Staff = PublicStaff(); w.Staff.Profile = new StaffProfile { Languages = { "fr" }, Provenance = SourcedProvenance() }; }, PublicDataRules.LanguagesRefused),
+                ["StaffMember.Details"] = (w => { w.Staff = PublicStaff(); w.Staff.Details = new StaffDetails { Languages = { "fr" }, Provenance = SourcedProvenance() }; }, PublicDataRules.DetailsRefused),
                 ["Organization.Snapshots"] = (w =>
                 {
                     w.Org2 = PublicOrganization();
@@ -1335,7 +1362,6 @@ namespace EM.Tests.DataFiles
                 ["StaffMember: StaffMember.Provenance"] = ("fichier", (w, p) => { w.Staff = PublicStaff(); w.Staff.Provenance = p; }),
                 ["StaffMember: PersonIdentity.Provenance"] = ("identité", (w, p) => { w.Staff = PublicStaff(); w.Staff.Identity.Provenance = p; }),
                 ["StaffMember: Birth.Provenance"] = ("naissance", (w, p) => { w.Staff = PublicStaff(); w.Staff.Birth = new Birth { Date = new PartialDate(1990), Provenance = p }; }),
-                ["StaffMember: StaffProfile.Provenance"] = ("profil", (w, p) => { w.Staff = PublicStaff(); w.Staff.Profile = new StaffProfile { Provenance = p }; }),
                 ["StaffMember: StaffAssignment.Provenance"] = ("poste", (w, p) => { w.Staff = PublicStaff(); w.Staff.Positions[0].Provenance = p; }),
             };
 
