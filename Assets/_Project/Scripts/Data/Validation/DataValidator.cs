@@ -31,6 +31,7 @@ namespace EM.Data.Validation
             run.ImpossibleDates();
             run.Overlaps();
             run.WorldParamsYears();
+            run.EcosystemDesignNames();
         }
 
         /// <summary>
@@ -632,6 +633,31 @@ namespace EM.Data.Validation
                         else if (a.PossiblyOverlaps(b)) Doubt(source, label, what + " qui se chevauchent peut-être, faute de dates précises (début " + a.ValidFrom + " et début " + b.ValidFrom + ")");
                     }
                 }
+            }
+
+            // ---------- Noms des écosystèmes ----------
+
+            /// <summary>
+            /// Un nom Design d'un écosystème du jeu de base porte au moins une source non blanche (la marque qu'il cite, ou le
+            /// document qui fonde le regroupement) et des notes qui disent ce qu'il regroupe (ADR-041). Hors de
+            /// EcosystemDefinition.Validate(), qui reste compatible avec la migration d'un fichier v0.
+            /// </summary>
+            public void EcosystemDesignNames()
+            {
+                foreach (var ecosystem in _catalog.Ecosystems)
+                {
+                    if (ecosystem == null) continue;
+                    foreach (var tier in ecosystem.Tiers) DesignName(ecosystem.Id, "palier " + tier?.Id, tier?.NameProvenance);
+                    foreach (var circuit in ecosystem.Circuits) DesignName(ecosystem.Id, "circuit " + circuit?.Id, circuit?.NameProvenance);
+                }
+            }
+
+            private void DesignName(string ecosystemId, string label, Provenance provenance)
+            {
+                if (provenance == null || provenance.Status != ProvenanceStatus.Design) return;
+                bool hasSource = provenance.Sources != null && provenance.Sources.Exists(s => !string.IsNullOrWhiteSpace(s));
+                if (!hasSource) _catalog.Errors.Add("écosystème " + ecosystemId + " : " + label + " : nom : libellé Design sans source");
+                if (string.IsNullOrWhiteSpace(provenance.Notes)) _catalog.Errors.Add("écosystème " + ecosystemId + " : " + label + " : nom : libellé Design sans notes");
             }
 
             // ---------- Paramètres du monde ----------

@@ -36,6 +36,7 @@ Nouvelles pistes ouvertes par la recherche :
 | P3 | Circuits Tier 2-3 récents | En partie : CCT (août 2022), ESL Challenger League, exigences de Valve depuis 2025 (invitations par le VRS) | format et points de chaque circuit |
 | P4 | Qualifications du Major par année et classement régional de Valve | **Résolue** : Minors (2016-2019), RMR (2020-2024), MRQ (début 2025), invitations par le seul VRS depuis le 11 juin 2025 ; `moderne-2023` découpé en trois écosystèmes datés | quotas par région de chaque Major |
 | P5 | Écosystèmes de 1999 à 2022 pour le mode A | Ouverte (hors périmètre de l'ADR-019) | `Research/histoire/` (ères à compléter) |
+| P6 | Noms réels des circuits (ADR-041, `Research/ecosysteme/noms-des-circuits.md`, revérification du 2026-12-12) | Tous nommés : 55 entrées et le module, 47 confirmés, 9 corrigés, aucun refusé. « Counter-Strike Major » levé : sourcé par le règlement de Valve (« CS Major ») et la page Wikipédia des Majors. Pages FACEIT et ESEA lues par l'API du centre d'aide. CCT non sourcé : retiré du palier Tier 2 faute d'une page lue en Counter-Strike (la seule trouvée parle de Dota 2) ; open-cups et Tier 2 restent en Design | rouvrir le CCT quand une page en Counter-Strike aura été lue ; date exacte de la division Entry et du groupe Open10 (saison 56, janvier 2026), division Entry à modéliser par un écosystème daté ; bornes d'Elo FACEIT (deux articles divergent) ; autres organisateurs Tier 2 (seule l'ESL Challenger League est sourcée) |
 
 ## Recherche de la phase 1 à reprendre
 

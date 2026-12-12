@@ -21,12 +21,15 @@ namespace EM.Data.Migrations
     /// Version 0 → 1 (ADR-034) : « schemaVersion » ajouté en tête de chaque fichier, sans autre changement de forme ;
     /// ClubProfile de Data/teams/archetypes/ → Organization de Data/teams/ ; pack de noms isolé
     /// (UserData/packs/&lt;id&gt;.json) → dossier de pack (pack.json de nature Names et names/&lt;id&gt;.json) ; fiche de
-    /// joueur ou de staff : occupation et langues du profil passent dans le bloc « details » (ADR-040), avec la provenance du profil.
+    /// joueur ou de staff : occupation et langues du profil passent dans le bloc « details » (ADR-040), avec la provenance du profil ;
+    /// écosystème : chaque palier et circuit reçoit « nameProvenance » en Design (ADR-041).
     /// </summary>
     public static class DataMigrator
     {
         private const string ArchetypesFolder = "teams/archetypes";
+        private const string EcosystemsFolder = "world/ecosystems";
         private const string BackupSuffix = ".v0.bak";
+        private const string NeutralNameNotes = "libellé neutre d'avant l'ADR-041";
 
         /// <summary>Dossiers de Data/ que la migration connaît (DATA_SCHEMA) ; le reste, Data/_cache/ compris, n'est pas touché.</summary>
         private static readonly string[] DataFolders =
@@ -186,6 +189,7 @@ namespace EM.Data.Migrations
                 string folder = Path.GetDirectoryName(relative).Replace('\\', '/');
                 if (folder == ArchetypesFolder) MigrateClub(data, path, relative, json, dryRun, report);
                 else if (folder == "players" || folder == "staff") MigratePersonInPlace(path, "Data/" + relative, json, folder == "players", dryRun, report, backup: false);
+                else if (folder == EcosystemsFolder) MigrateEcosystemInPlace(path, "Data/" + relative, json, dryRun, report, backup: false);
                 else AddVersionInPlace(path, "Data/" + relative, text, dryRun, report, backup: false);
             }
 
@@ -327,6 +331,48 @@ namespace EM.Data.Migrations
             }
 
             return result;
+        }
+
+        /// <summary>
+        /// Écosystème de la version 0 → version 1 (ADR-041) : chaque palier et circuit reçoit « nameProvenance » en Design
+        /// (« libellé neutre d'avant l'ADR-041 ») s'il n'en a pas ; « schemaVersion » ouvre le fichier.
+        /// </summary>
+        public static JObject EcosystemToVersion1(JObject ecosystem)
+        {
+            var result = new JObject { ["schemaVersion"] = DataSchema.CurrentVersion };
+            foreach (var property in ecosystem.Properties())
+            {
+                if (property.Name == "schemaVersion") continue;
+                JToken value = property.Value.DeepClone();
+                if ((property.Name == "tiers" || property.Name == "circuits") && value is JArray entries)
+                {
+                    foreach (var entry in entries)
+                    {
+                        if (entry is JObject item && item["nameProvenance"] == null)
+                        {
+                            item["nameProvenance"] = new JObject
+                            {
+                                ["status"] = "Design",
+                                ["sources"] = new JArray(),
+                                ["notes"] = NeutralNameNotes,
+                            };
+                        }
+                    }
+                }
+
+                result[property.Name] = value;
+            }
+
+            return result;
+        }
+
+        private static void MigrateEcosystemInPlace(string path, string label, JObject json, bool dryRun, MigrationReport report, bool backup)
+        {
+            JObject migrated = EcosystemToVersion1(json);
+            report.Changes.Add(label + " : schemaVersion " + DataSchema.CurrentVersion + " ajouté, nameProvenance (Design) ajouté aux paliers et circuits");
+            if (dryRun) return;
+            if (backup) File.Copy(path, path + BackupSuffix, true);
+            DataJsonWriter.WriteFile(path, DataJsonWriter.Format(migrated));
         }
 
         private static void MigratePersonInPlace(string path, string label, JObject json, bool isPlayer, bool dryRun, MigrationReport report, bool backup)

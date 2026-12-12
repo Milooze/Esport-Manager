@@ -329,6 +329,19 @@ namespace EM.Tests.DataFiles
         }
 
         [Test]
+        public void A_design_ecosystem_name_without_source_or_notes_is_an_error_of_the_base_game()
+        {
+            var noSource = Load(w =>
+            {
+                w.Eco.Tiers[1].NameProvenance = new Provenance { Status = ProvenanceStatus.Design, Notes = "Regroupe des ligues." };
+                w.Eco.Circuits[2].NameProvenance = new Provenance { Status = ProvenanceStatus.Design, Notes = "Regroupe.", Sources = new List<string> { "  " } };
+            });
+            AssertError(noSource, "palier t1 : nom : libellé Design sans source");
+            AssertError(noSource, "circuit tier2 : nom : libellé Design sans source");
+            AssertClean(Load());
+        }
+
+        [Test]
         public void A_circuit_that_the_ecosystem_at_the_start_date_lacks_is_an_error()
         {
             // Le circuit existe dans le premier écosystème, mais le tournoi est postérieur au second, qui ne l'a plus.

@@ -1,6 +1,6 @@
 # STATUS
 
-Mise à jour : 2026-12-11, complément de pack implémenté (ADR-040) ; prochaine étape : préalables de l'import Liquipedia (n°7 et n°9 du BACKLOG).
+Mise à jour : 2026-12-13, noms réels des circuits, paliers et du jeu sourcés dans `Data/` (ADR-041) ; prochaine étape : préalables de l'import Liquipedia (date d'état de `Data/`, `RatingModel`).
 
 ## Où on en est
 
@@ -45,14 +45,21 @@ Mise à jour : 2026-12-11, complément de pack implémenté (ADR-040) ; prochain
    - vérifié : 368 tests verts hors Unity et dans l'éditeur, console propre, outil code 0 ; quatre tours de relecture par mutations.
    - **Session principale** : aligner `.claude/rules/data.md` (l.21 : le chargeur n'est plus à adapter ; l.52 : l'outil ne lit un pack que par `--packs` ; l.53 : la garde est retirée, remplacée par `PublicDataRules` ; une note de structure ou de tournoi réels ne parle d'aucune personne), `CLAUDE.md` §8 (« contrôle aussi les noms des packs locaux » est faux), l'agent `ingenieur-donnees`, le skill `ajouter-entite` (« packs locaux compris ») ; recopier `Tools/validators/garde-commit.projet.sh` dans `.claude/hooks/garde-commit.sh`.
    - **Session principale, ajout de l'ADR-040** : `.claude/rules/data.md` l.27 (« absente, il hérite de celle du fichier ») doit ajouter « sauf dans un complément de pack, où chaque bloc exige sa provenance propre (ADR-040) » ; la règle doit aussi citer les dossiers `complements/` d'un pack `Real` et le bloc `details` (occupation, langues), interdit dans `Data/` pour un réel.
-   - Pas encore fait : verser le pack `noms-reels`, dont les entrées ne sont pas sourcées (BACKLOG P0 n°7) ; tests de garde mineurs (BACKLOG P0 n°8 et n°12).
+   - **Session principale, ajout de l'ADR-041** : `.claude/rules/data.md`, section Provenance : « un nom de palier ou de circuit porte sa propre provenance (`nameProvenance`, `Sourced` ou `Design`) ; un nom `Design` de `Data/` a au moins une source et des notes ».
+   - Pas encore fait : tests de garde mineurs (BACKLOG P0 n°8 et n°12).
+   - Utilisateur : le pack local `UserData/packs/noms-reels` est sans objet depuis l'ADR-041 ; il peut le supprimer.
 0 bis. **Complément de pack implémenté le 2026-12-11 (ADR-040)** :
    - un pack `Real` de `UserData/packs/` porte, dans `complements/players|staff|teams/`, les blocs privés d'une entité réelle de `Data/` (personnalité, tempérament, attributs, `details`, contrats, instantanés de structure) ; jamais de `flaws` ;
    - `occupation` et `languages` quittent le profil pour un bloc `details`, interdit dans `Data/` pour un réel (schéma v1 changé sur place : aucune fiche de joueur ni de staff n'existait) ;
    - fusion après les packs et avant les validateurs : provenance propre exigée pour chaque bloc, contrats rattachés à précision égale, annulation du complément si la cible devient invalide, tout dans `PackIssues` sans valeur privée ; garde à l'écriture (`DataJsonWriter.WriteEntity`, `ComplementGuard`) ; `Tools/validators --packs` donne des comptes, le détail avec `--details`, et sort avec 1 pour un complément ou un contrat sans cible ;
    - vérifié : 426 tests verts hors Unity et dans l'éditeur, console sans erreur ni avertissement, outil code 0 ; deux relectures par mutations (100 mutations au second tour, 85 tuées ; survivantes : gardes inaccessibles par fichier, documentées, et BACKLOG P0 n°12).
 1. Historique : le nom réel cité autrefois par `Docs/BACKLOG.md` reste dans l'historique publié (depuis 0cf1a90) ; l'utilisateur a choisi de ne pas réécrire l'historique (2026-12-08). Le cinquième tour de la garde est abandonné (garde retirée par l'ADR-039).
-2. Import Liquipedia (P0 n°2), complément de pack fait ; préalables : provenance des noms (P0 n°7) et date d'état de `Data/` (P0 n°9) : essai borné de trois pages, puis identités, équipes et résultats sourcés dans `Data/` (liste de `Data/LICENSES.md` à tenir), blocs privés dans un pack ; `RatingModel` et méthode d'estimation des attributs avant.
+0 ter. **Noms réels sourcés le 2026-12-13 (ADR-041)** :
+   - chaque palier et circuit des trois écosystèmes porte `nameProvenance` (`Sourced` ou `Design` seulement) ; 55 noms écrits, dont ESEA Open, Intermediate, Main et Advanced, FACEIT (niveaux 1 à 10), Regional Major Rankings (RMR), Major Regional Qualifiers (MRQ) et Counter-Strike Major ; des libellés `Design` pour les regroupements (Tier 1, Tier 2-3) ; le jeu s'appelle « Counter-Strike » ;
+   - recherche bornée et revérifiée source par source : `Research/ecosysteme/noms-des-circuits.md` (47 confirmés, 9 corrigés, aucun refusé ; CCT écarté faute de page lue ; ESEA Open incertain depuis janvier 2026) ;
+   - un nom `Design` de `Data/` a une source et des notes, contrôlé par `DataValidator` ;
+   - vérifié : 502 tests verts hors Unity et dans l'éditeur, console propre, outil code 0 ; trois tours de relecture par mutations.
+2. Import Liquipedia (P0 n°2), complément de pack et noms sourcés faits ; préalables : date d'état de `Data/` (P0 n°9) : essai borné de trois pages, puis identités, équipes et résultats sourcés dans `Data/` (liste de `Data/LICENSES.md` à tenir), blocs privés dans un pack ; `RatingModel` et méthode d'estimation des attributs avant.
 3. Personnalités sourcées des joueurs les plus connus (P0 n°3) ; note de collectif et tirage des traits de fiction (P0 n°4, ADR-037).
 4. Utilisateur : activer « Keep my email private » dans GitHub (ADR-031).
 

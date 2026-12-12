@@ -2,6 +2,15 @@
 
 Format : une section par jalon, du plus récent au plus ancien.
 
+## Non publié — noms réels des paliers, circuits et du jeu (2026-12-12, ADR-041)
+
+- `TierDefinition` et `CircuitDefinition` : `NameProvenance` obligatoire (`[MustBeWritten]`, clé `nameProvenance`) ; `EcosystemDefinition.Validate()` refuse un nom sans provenance, un statut autre que `Sourced` ou `Design`, un `Sourced` sans source, un doute sans notes.
+- `Data/world/ecosystems/` : les trois fichiers portent le vrai nom sourcé (ESEA Open à Advanced, FACEIT, RMR, Major Regional Qualifiers, Counter-Strike Major) ou un libellé `Design` pour une abstraction (Circuit Tier 1, ladders et coupes ouvertes, circuits Tier 2-3) ; le CCT est écarté faute de source lue. `league-open` et `tier-amateur-open` de `moderne-2025-vrs` sont `uncertain` (réforme ESEA de janvier 2026).
+- `CounterStrikeModule.DefaultDisplayName` : « Counter-Strike » (source dans le commentaire).
+- Migration v0 → v1 : un écosystème reçoit `nameProvenance` en `Design` sur chaque palier et circuit (`DataMigrator.EcosystemToVersion1`).
+- Règles ajoutées à la relecture : un nom `Design` sans notes (« libellé Design sans notes ») et un `defaultName` vide (« nom manquant ») sont refusés ; chaque nom `Design` de `Data/` a une source.
+- Tests : `EcosystemNameTests` (table des 55 noms, migration à blanc, nom sourcé conservé) ; fixture `TestWorld.DesignName()` ; 502 tests verts hors Unity et dans l'éditeur. Règle des noms `Design` de `Data/` (source et notes) contrôlée par `DataValidator`.
+
 ## Non publié — complément de pack (2026-12-11, ADR-040)
 
 - Types `PlayerComplement`, `StaffComplement`, `OrganizationComplement` (`EM.Data`, `Assets/_Project/Scripts/Data/Complements/`) : un pack `Real` porte, sous `complements/players/`, `staff/` et `teams/`, les blocs privés d'une entité réelle de `Data/` (personnalité, tempérament, attributs, détails, contrats, instantanés), sans `flaws`, avec une provenance propre par bloc, jamais héritée.

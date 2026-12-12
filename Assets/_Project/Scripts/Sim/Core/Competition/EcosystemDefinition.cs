@@ -37,6 +37,10 @@ namespace EM.Sim.Core.Competition
         public string Id { get; set; }
         public int Rank { get; set; }
         public string DefaultName { get; set; }
+
+        /// <summary>Provenance du seul nom (ADR-041) : Sourced (nom réel, avec source) ou Design (libellé descriptif) ; écrite obligatoirement.</summary>
+        [MustBeWritten]
+        public Provenance NameProvenance { get; set; }
     }
 
     /// <summary>Compétition récurrente d'un palier : ladder, ligue saisonnière, coupe, qualification ou événement.</summary>
@@ -45,8 +49,12 @@ namespace EM.Sim.Core.Competition
         public string Id { get; set; }
         public string TierId { get; set; }
 
-        /// <summary>Nom du circuit dans Data/ (neutre aujourd'hui, sans champ de provenance : voir BACKLOG P0 n°7) ; le pack de noms réels peut le remplacer.</summary>
+        /// <summary>Nom affiché du circuit : le vrai nom quand il est sourcé, sinon un libellé descriptif (ADR-041) ; un NamePack de l'utilisateur peut le remplacer à l'affichage.</summary>
         public string DefaultName { get; set; }
+
+        /// <summary>Provenance du seul nom (ADR-041) : Sourced (nom réel, avec source) ou Design (libellé descriptif) ; écrite obligatoirement.</summary>
+        [MustBeWritten]
+        public Provenance NameProvenance { get; set; }
 
         public CircuitFormat Format { get; set; }
         public bool IsOnline { get; set; }
@@ -100,6 +108,7 @@ namespace EM.Sim.Core.Competition
             foreach (var tier in Tiers)
             {
                 if (!tierIds.Add(tier.Id)) errors.Add("palier en double : " + tier.Id);
+                ValidateName("palier " + tier.Id + " : nom", tier.DefaultName, tier.NameProvenance, errors);
             }
 
             var circuitIds = new HashSet<string>();
@@ -108,6 +117,7 @@ namespace EM.Sim.Core.Competition
             {
                 if (!circuitIds.Add(circuit.Id)) errors.Add("circuit en double : " + circuit.Id);
                 if (!tierIds.Contains(circuit.TierId)) errors.Add("palier inconnu pour " + circuit.Id + " : " + circuit.TierId);
+                ValidateName("circuit " + circuit.Id + " : nom", circuit.DefaultName, circuit.NameProvenance, errors);
                 hasMajor |= circuit.IsMajor;
             }
 
@@ -125,6 +135,29 @@ namespace EM.Sim.Core.Competition
 
             errors.AddRange(Provenance.ValidateRequired(Provenance));
             return errors;
+        }
+
+        /// <summary>Un nom est Sourced ou Design (ADR-041) ; Estimated, Unverified, Unknown et hors énumération sont refusés.</summary>
+        private static void ValidateName(string label, string name, Provenance provenance, List<string> errors)
+        {
+            if (string.IsNullOrWhiteSpace(name)) errors.Add(label + " : nom manquant");
+            if (provenance == null)
+            {
+                errors.Add(label + " : provenance manquante");
+                return;
+            }
+
+            foreach (var error in Provenance.ValidateRequired(provenance)) errors.Add(label + " : " + error);
+            if (provenance.Status == ProvenanceStatus.Design && string.IsNullOrWhiteSpace(provenance.Notes))
+            {
+                errors.Add(label + " : libellé Design sans notes");
+            }
+
+            bool defined = Enum.IsDefined(typeof(ProvenanceStatus), provenance.Status);
+            if (defined && provenance.Status != ProvenanceStatus.Unknown && provenance.Status != ProvenanceStatus.Sourced && provenance.Status != ProvenanceStatus.Design)
+            {
+                errors.Add(label + " : statut " + provenance.Status + " refusé (Sourced ou Design seulement)");
+            }
         }
     }
 }

@@ -13,6 +13,9 @@ namespace EM.Tests.Fixtures
     /// <summary>Monde de test : petite pyramide, profil de mode A et club établi fictifs.</summary>
     public static class TestWorld
     {
+        /// <summary>Provenance d'un nom de palier ou de circuit de test : un libellé descriptif (Design, ADR-041).</summary>
+        public static Provenance DesignName() => new Provenance { Status = ProvenanceStatus.Design, Notes = "Libellé de test.", Sources = new System.Collections.Generic.List<string> { "Source de test" } };
+
         public static EcosystemDefinition Ecosystem() => new EcosystemDefinition
         {
             SchemaVersion = DataSchema.CurrentVersion,
@@ -22,17 +25,17 @@ namespace EM.Tests.Fixtures
             RegionIds = { "europe" },
             Tiers =
             {
-                new TierDefinition { Id = "t0", Rank = 0, DefaultName = "Base" },
-                new TierDefinition { Id = "t1", Rank = 1, DefaultName = "Ligue" },
-                new TierDefinition { Id = "t2", Rank = 2, DefaultName = "Tier 2" },
-                new TierDefinition { Id = "t3", Rank = 3, DefaultName = "Major" },
+                new TierDefinition { Id = "t0", Rank = 0, DefaultName = "Base", NameProvenance = DesignName() },
+                new TierDefinition { Id = "t1", Rank = 1, DefaultName = "Ligue", NameProvenance = DesignName() },
+                new TierDefinition { Id = "t2", Rank = 2, DefaultName = "Tier 2", NameProvenance = DesignName() },
+                new TierDefinition { Id = "t3", Rank = 3, DefaultName = "Major", NameProvenance = DesignName() },
             },
             Circuits =
             {
-                new CircuitDefinition { Id = "ladder", TierId = "t0", Format = CircuitFormat.Ladder, IsOnline = true },
-                new CircuitDefinition { Id = "league", TierId = "t1", Format = CircuitFormat.LeagueSeason, IsOnline = true },
-                new CircuitDefinition { Id = "tier2", TierId = "t2", Format = CircuitFormat.Event, AwardsRankingPoints = true },
-                new CircuitDefinition { Id = "major", TierId = "t3", Format = CircuitFormat.Event, IsMajor = true },
+                new CircuitDefinition { Id = "ladder", DefaultName = "Circuit ladder", TierId = "t0", Format = CircuitFormat.Ladder, IsOnline = true, NameProvenance = DesignName() },
+                new CircuitDefinition { Id = "league", DefaultName = "Circuit league", TierId = "t1", Format = CircuitFormat.LeagueSeason, IsOnline = true, NameProvenance = DesignName() },
+                new CircuitDefinition { Id = "tier2", DefaultName = "Circuit tier2", TierId = "t2", Format = CircuitFormat.Event, AwardsRankingPoints = true, NameProvenance = DesignName() },
+                new CircuitDefinition { Id = "major", DefaultName = "Circuit major", TierId = "t3", Format = CircuitFormat.Event, IsMajor = true, NameProvenance = DesignName() },
             },
             Links =
             {

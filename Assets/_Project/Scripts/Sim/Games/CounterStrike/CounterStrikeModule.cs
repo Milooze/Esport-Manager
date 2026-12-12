@@ -9,8 +9,11 @@ namespace EM.Sim.Games.CounterStrike
 
         public string Id => ModuleId;
 
-        /// <summary>Nom par défaut du jeu de base (neutre, sans champ de provenance : voir BACKLOG P0 n°7) ; le pack de noms réels affiche le vrai nom.</summary>
-        public string DefaultDisplayName => "FPS tactique 5v5";
+        /// <summary>
+        /// Nom de la série chez Valve, vrai pour toutes les ères (ADR-041) ; le nom de version relève des règles datées.
+        /// Source : Steam, « Franchise - Counter-Strike » (© Valve Corporation), https://store.steampowered.com/sale/cs/, consulté le 2026-12-12.
+        /// </summary>
+        public string DefaultDisplayName => "Counter-Strike";
     }
 
     public enum Side

@@ -17,9 +17,9 @@ namespace EM.Sim.Core.Common
     }
 
     /// <summary>
-    /// Pack de noms (dossier names/ d'un pack de UserData/packs/) : il remplace à l'affichage le nom neutre d'entités du
-    /// jeu de base, sans toucher aux identifiants ni au gameplay. Un nom peut viser une nature d'entité et être daté
-    /// (ex. un même circuit nommé autrement selon l'écosystème en vigueur). Sa provenance est celle du manifeste du pack.
+    /// Pack de noms (dossier names/ d'un pack de UserData/packs/) : il remplace à l'affichage le defaultName d'entités du jeu de base par un nom choisi par
+    /// l'utilisateur, sans toucher aux identifiants ni au gameplay. Un nom peut viser une nature d'entité et être daté
+    /// (ex. le surnom personnel d'un sponsor, valable pour une période seulement). Sa provenance est celle du manifeste du pack.
     /// </summary>
     public sealed class NamePack
     {
@@ -105,7 +105,7 @@ namespace EM.Sim.Core.Common
             (ValidUntil == null || other.ValidFrom == null || other.ValidFrom.Value < ValidUntil.Value);
     }
 
-    /// <summary>Résout un nom affiché : le dernier pack chargé est prioritaire, sinon le nom neutre par défaut.</summary>
+    /// <summary>Résout un nom affiché : le dernier pack chargé est prioritaire, sinon le defaultName.</summary>
     public sealed class DisplayNames
     {
         private readonly List<NamePack> _packs = new List<NamePack>();
@@ -119,7 +119,7 @@ namespace EM.Sim.Core.Common
 
         public string Resolve(string id, string defaultName) => Resolve(id, defaultName, null, null);
 
-        /// <summary>Nom affiché d'une entité d'une nature donnée, à une date donnée ; le nom neutre si aucun pack ne le remplace.</summary>
+        /// <summary>Nom affiché d'une entité d'une nature donnée, à une date donnée ; le defaultName si aucun pack ne le remplace.</summary>
         public string Resolve(string id, string defaultName, NameTarget? target, DateTime? date)
         {
             for (int i = _packs.Count - 1; i >= 0; i--)
