@@ -40,7 +40,7 @@ Phase en cours et prochaine action : @Docs/STATUS.md
 
 - **Liquipedia** : API seulement, jamais de scraping HTML. Sans `LPDB_API_KEY` : API MediaWiki (ADR-024), 1 requête toutes les 2 s au plus, `action=parse` évité (1 toutes les 30 s au plus), gzip, un client HTTP réutilisé, une seule IP, cache local systématique dans `Data/_cache/` (ignoré par git).
 - **User-Agent** : `EsportManager/0.1 (<contact>)`, contact lu dans la variable `EM_LIQUIPEDIA_CONTACT` que l'utilisateur définit lui-même ; le script refuse de démarrer sans elle (ADR-026). N'écris jamais l'adresse dans un fichier.
-- Attribution CC-BY-SA 3.0 dans `Data/LICENSES.md` (à créer avant le premier fichier importé) et dans les crédits du jeu. Identités, équipes, tournois et résultats réels vont dans `Data/` ; personnalités, attributs estimés et images dans `UserData/` (ADR-039).
+- Attribution CC-BY-SA 3.0 dans `Data/LICENSES.md` (à tenir à jour à chaque import) et dans les crédits du jeu. Identités, équipes, tournois et résultats réels vont dans `Data/` ; personnalités, attributs estimés et images dans `UserData/` (ADR-039).
 - **HLTV** : aucune extraction automatisée, lecture ponctuelle seulement. `WebFetch` est refusé sur ces deux sites, et un hook refuse les requêtes en ligne de commande vers eux (`.claude/settings.json`, `.claude/hooks/garde-sources.sh`).
 - Toute source : URL et date de consultation dans le fichier de l'entité.
 - Recherche bornée : un sujet à la fois, plafond de requêtes fixé d'avance, fichier écrit au fil de l'eau (ADR-011, ADR-019).
@@ -66,7 +66,7 @@ Plan court → une fonctionnalité à la fois → implémentation → vérificat
 
 Vérifications :
 - Hors Unity : `dotnet test Tools/SimHarness/EM.Sim.Tests` (compile avec les contraintes d'Unity et lance les tests NUnit).
-- Avant tout commit qui touche `Data/` : `dotnet run --project Tools/validators` doit sortir avec 0 (contrôle aussi les noms des packs locaux, ADR-038) ; sinon, le hook `.claude/hooks/garde-commit.sh` refuse le commit.
+- Avant tout commit qui touche `Data/` : `dotnet run --project Tools/validators` doit sortir avec 0 (références, dates, rien de privé dans `Data/`, ADR-038 et ADR-039) ; sinon, le hook `.claude/hooks/garde-commit.sh` refuse le commit.
 - Dans Unity : tests EditMode par la CLI (`unity test D:\JEUX\CLAUDE --mode EditMode`, éditeur fermé) ou depuis l'éditeur ouvert ; console sans erreur ; capture d'écran relue pour tout changement visible.
 - Runner headless (`Tools/runner`, skill `simuler-periode`) : données et calendrier depuis la phase 3 ; critères de calibration avec le moteur de saison (phase 5).
 
@@ -111,7 +111,7 @@ CLAUDE.md · PROMPT_MAITRE.md · QUESTIONS.md
 .claude/       settings.json · agents/ · skills/ · rules/ · hooks/
 Docs/          STATUS · GDD · BACKLOG · JOURNAL · CHANGELOG · TOOLS · DATA_SCHEMA · memory/ · Calibration/ · QA/ · Screenshots/ (à venir)
 Research/      recherche sourcée (genre/, histoire/, economie/, ecosysteme/, questions-ouvertes.md)
-Data/          données du jeu, vrais noms sourcés compris (eras/, world/, teams/, …) · LICENSES.md (à venir, avec la première donnée tirée de Liquipedia) · _cache/ (ignoré)
+Data/          données du jeu, vrais noms sourcés compris (eras/, world/, teams/, …) · LICENSES.md (attributions) · _cache/ (ignoré)
 Tools/         SimHarness/ (tests hors Unity) · runner/ (runner headless) · validators/ (validation entre fichiers, ADR-038) · ingestion/ (à venir, phase 4)
 UserData/      données privées : personnalités, attributs estimés, images, packs personnels (ignoré par git)
 Assets/_Project/  Scripts/ (Sim/Core, Sim/Games/CounterStrike, Data, Game, UI, DebugTools, Editor) · UI/ · Scenes/ · Tests/EditMode/ · Art/ · Audio/ · Data/ · Settings/ · ThirdParty/
