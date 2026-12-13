@@ -35,7 +35,7 @@ namespace EM.Data.Migrations
         private static readonly string[] DataFolders =
         {
             "eras/rulesets", "eras/buy-policies", "eras/tech", "world/ecosystems", "world/careers",
-            "world/params", "world/rating-models", ArchetypesFolder, "teams", "players", "staff", "tournaments",
+            "world/params", "world/rating-models", "world/data-state", ArchetypesFolder, "teams", "players", "staff", "tournaments",
         };
 
         /// <summary>Champs d'un ClubProfile de la version 0 : un champ inattendu arrête sa migration au lieu d'être perdu.</summary>

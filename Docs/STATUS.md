@@ -1,6 +1,6 @@
 # STATUS
 
-Mise à jour : 2026-12-13, `RatingModel` (ADR-042) commité et poussé, constats de la relecture corrigés ; prochaine étape : date d'état de `Data/` (P0 n°9), puis l'essai Liquipedia de trois pages.
+Mise à jour : 2026-12-13, date d'état de `Data/` (ADR-043) commitée et poussée, après le `RatingModel` (ADR-042) ; prochaine étape : l'essai Liquipedia de trois pages (P0 n°2).
 
 ## Où on en est
 
@@ -63,7 +63,12 @@ Mise à jour : 2026-12-13, `RatingModel` (ADR-042) commité et poussé, constats
    - relecture (`Docs/QA/2026-12-13-revue-rating-model.md`) : 3 importants et 9 mineurs, corrigés ; les 8 mutations survivantes et 8 nouvelles, toutes tuées ;
    - vérifié : 581 tests verts hors Unity et dans l'éditeur, console propre, outil code 0 ;
    - reste avec l'import : l'estimateur d'un joueur réel (fenêtre glissante, ancre `TierParams.averageLevel`, `Estimate<T>`), montants de `WorldParams` nullables (P1 n°9).
-2. Import Liquipedia (P0 n°2), complément de pack et noms sourcés faits ; préalables : date d'état de `Data/` (P0 n°9) : essai borné de trois pages, puis identités, équipes et résultats sourcés dans `Data/` (liste de `Data/LICENSES.md` à tenir), blocs privés dans un pack ; `RatingModel` et méthode d'estimation faits (ADR-042), l'estimateur s'écrit avec l'import.
+0 quinquies. **Date d'état de `Data/` (ADR-043), faite le 2026-12-13** :
+   - `DataState` (`Data/world/data-state/etat-cs.json`, null tant qu'aucun import) ; règles dans `DataValidator` ; départ de carrière par `GameDataCatalog.CareerStartIssue` (exactement la date d'état, sinon la `referenceDate` du pack réel) ; constat pour un pack réel d'une autre date ; runner ;
+   - relecture par mutations corrigée ; 611 tests verts hors Unity et dans l'éditeur ;
+   - session principale : `CLAUDE.md` §1 (« sans pack, toute date que couvrent les données ») et `.claude/rules/data.md` (dossier `world/data-state`, règle de départ) à aligner ;
+   - l'import écrira `stateDate` (jour de l'import, `Sourced`, source « consulté le AAAA-MM-JJ »).
+2. Import Liquipedia (P0 n°2), complément de pack et noms sourcés faits ; préalables faits (date d'état de `Data/`, ADR-043) : essai borné de trois pages, puis identités, équipes et résultats sourcés dans `Data/` (liste de `Data/LICENSES.md` à tenir), blocs privés dans un pack ; `RatingModel` et méthode d'estimation faits (ADR-042), l'estimateur s'écrit avec l'import.
 3. Personnalités sourcées des joueurs les plus connus (P0 n°3) ; note de collectif et tirage des traits de fiction (P0 n°4, ADR-037).
 4. Utilisateur : activer « Keep my email private » dans GitHub (ADR-031).
 

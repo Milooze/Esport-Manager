@@ -66,6 +66,7 @@ namespace EM.Data.Json
             { typeof(BuyPolicy), "eras/buy-policies" },
             { typeof(WorldParams), "world/params" },
             { typeof(RatingModel), "world/rating-models" },
+            { typeof(DataState), "world/data-state" },
             { typeof(TacticalTechnology), "eras/tech" },
         };
 

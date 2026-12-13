@@ -13,7 +13,7 @@ Version du schéma : **1** (2026-12-01, ADR-033 à ADR-036). Ce document décrit
 | Identifiants | kebab-case ASCII (`^[a-z0-9]+(-[a-z0-9]+)*$`), uniques par type ; préfixe `custom-` réservé aux entités `Custom`, `gen-` aux entités `Generated`. Une entité réelle dont le slug commencerait par `custom-` ou `gen-` reçoit, à l'ingestion, le préfixe de son type (`team-`, `player-`, `staff-`, `event-`) |
 | Version | `schemaVersion` (entier, 1) dans chaque fichier ; vérifiée avant le reste. Autre version : refus, renvoi à `Tools/migrations` |
 | Lecture | arbre JSON d'abord ; clé en double refusée ; aucune chaîne convertie en date par le lecteur ; contenu après l'objet refusé ; deux clés égales à la casse près refusées ; un entier (`int`, `long`, `short`) exige un jeton entier (11.5 refusé), un nombre décimal accepte un entier, un booléen exige `true` ou `false` ; une liste ne s'écrit jamais `null` ; `schemaVersion` hors de [0, 2147483647] refusée |
-| Dates complètes | exactement `AAAA-MM-JJ` (`DateTime`, sans heure ni fuseau, chaîne vide refusée, lue sans dépendre de la machine) : `asOf`, `validFrom` des règles et des écosystèmes, dates de tournoi, `referenceDate` |
+| Dates complètes | exactement `AAAA-MM-JJ` (`DateTime`, sans heure ni fuseau, chaîne vide refusée, lue sans dépendre de la machine) : `asOf`, `validFrom` des règles et des écosystèmes, dates de tournoi, `referenceDate`, `stateDate` |
 | Dates partielles | `AAAA`, `AAAA-MM` ou `AAAA-MM-JJ` (`PartialDate`), gardées telles quelles, sans jour inventé : bornes des périodes, naissance, fondation, dissolution, fin de contrat, apparition d'une technologie. Résolue au premier jour possible pour la simulation |
 | Argent | dollars US entiers (ADR-017) ; un montant inconnu est `null`, jamais 0 |
 | Attributs | décimaux de 1 à 20 (10 = neutre) ; les entiers sont admis, l'interface arrondit. Niveaux (`WorldParams`) sur la même échelle |
@@ -27,7 +27,7 @@ Version du schéma : **1** (2026-12-01, ADR-033 à ADR-036). Ce document décrit
 
 Vérifiés sur l'arbre JSON avant la désérialisation, avec le chemin du champ manquant dans le message.
 - Tout nombre, booléen, date ou énumération **non nullable** s'écrit, sauf champ marqué `[MayBeOmitted]` (seul `provenance.uncertain` : faux s'il est omis).
-- Les champs `[MustBeWritten]` s'écrivent **même nuls**, parce que `null` y a un sens : `validUntil` des périodes et des écosystèmes (null = ouverte), `dissolvedOn` (null = active), `regionId` d'un tournoi (null = international), `asOf` d'un instantané (null = depuis toujours, premier instantané seulement), `referenceDate` d'un manifeste, `validFrom` d'un modèle de niveau (null = depuis toujours), `nameProvenance` des paliers et des circuits d'un écosystème (la clé est exigée ; `null` s'écrit mais `Validate()` le refuse, ADR-041).
+- Les champs `[MustBeWritten]` s'écrivent **même nuls**, parce que `null` y a un sens : `validUntil` des périodes et des écosystèmes (null = ouverte), `dissolvedOn` (null = active), `regionId` d'un tournoi (null = international), `asOf` d'un instantané (null = depuis toujours, premier instantané seulement), `referenceDate` d'un manifeste, `stateDate` d'une date d'état (null = aucun état réel importé), `validFrom` d'un modèle de niveau (null = depuis toujours), `nameProvenance` des paliers et des circuits d'un écosystème (la clé est exigée ; `null` s'écrit mais `Validate()` le refuse, ADR-041).
 - Les champs nullables sans cet attribut, les listes et les objets facultatifs peuvent être omis : une liste omise est vide.
 
 ## Origine des entités (ADR-033, ADR-034)
@@ -101,7 +101,7 @@ Un pack est un dossier `UserData/packs/<id>/` :
 
 | Fichier ou dossier | Contenu |
 | --- | --- |
-| `pack.json` | `PackManifest` : `schemaVersion`, `id` (= nom du dossier), `kind` (`Real`, `Custom`, `Names`), `label`, `gameModuleId`, `referenceDate` (écrite ; obligatoire pour un pack réel : date de l'état décrit), `attribution` (obligatoire pour un pack réel, ex. « Liquipedia, CC-BY-SA 3.0 »), `dependsOn` (packs référencés), `provenance` |
+| `pack.json` | `PackManifest` : `schemaVersion`, `id` (= nom du dossier), `kind` (`Real`, `Custom`, `Names`), `label`, `gameModuleId`, `referenceDate` (écrite ; obligatoire pour un pack réel : date à laquelle valent ses blocs privés ; elle doit égaler la `stateDate` de `Data/` quand elle existe, sinon un constat, ADR-043), `attribution` (obligatoire pour un pack réel, ex. « Liquipedia, CC-BY-SA 3.0 »), `dependsOn` (packs référencés), `provenance` |
 | `players/`, `staff/`, `teams/`, `tournaments/` | entités, au même schéma que dans `Data/` |
 | `complements/players/`, `complements/staff/`, `complements/teams/` | compléments d'un pack `Real` (ADR-040) : un fichier par entité réelle de `Data/`, nommé par son identifiant |
 | `names/` | `NamePack` |
@@ -113,7 +113,8 @@ Un pack est un dossier `UserData/packs/<id>/` :
 - Un pack `Names` ne contient que `names/`. Un dossier inconnu est signalé et ignoré, comme un `.json` hors d'un dossier lu (racine du pack). `complements/` n'est admis que dans un pack `Real`. Une dépendance non chargée est signalée.
 - **`PackIssues` : non bloquants.** Une fiche invalide, ou dont une référence (structure, joueur) est introuvable ou hors de portée, est écartée et signalée ; une date impossible, un chevauchement ou un doute (préfixe « doute : ») la laisse chargée ; un manifeste invalide écarte le pack. Seules les erreurs de `Data/` (`Errors`) sont bloquantes. Le texte des `PackIssues` peut citer des noms réels : il ne se recopie jamais dans un fichier versionné.
 - Manifeste : un pack réel n'a pas la provenance `Design` ; un pack personnel a `Design`.
-- Départ (ADR-036) : une carrière avec le pack réel commence à sa `referenceDate`, avec les effectifs actuels ; un départ antérieur est refusé. Sans pack, le jeu de base part de toute date que couvrent ses données.
+- Départ (ADR-036, amendé par l'ADR-043) : `GameDataCatalog.CareerStartIssue(jeu, date)` rend null ou la raison d'un refus. Avec une `stateDate` de `Data/` pour ce jeu, la carrière part exactement de cette date ; sans `stateDate` mais avec un pack réel chargé pour ce jeu, exactement de sa `referenceDate` ; sinon de toute date que couvrent les données. Un départ avec une heure est refusé (« départ avec une heure : une date seule est attendue »), puis les jours se comparent à égalité ; seuls les packs `Real` comptent (une `referenceDate` écrite d'un pack `Custom` ou `Names` est sans effet) ; la création de partie (phase 7) l'appelle.
+- Pack réel d'une autre date (ADR-043) : si la `referenceDate` d'un pack réel diffère de la `stateDate` écrite de son jeu, `PackIssues` reçoit « pack P : date de référence AAAA-MM-JJ différente de la date d'état de Data/ (AAAA-MM-JJ) : ses blocs décrivent un autre moment » ; le pack est gardé.
 - État cible : le pack réel ne porte que les blocs privés (personnalité, attributs estimés, contrats, instantanés, occupation, langues) : identité publique, équipes et résultats sourcés viennent de l'ingestion (`Tools/ingestion`, BACKLOG P0 n°2) dans `Data/`. Les blocs privés d'une entité de `Data/` se rattachent par un complément (ADR-040) ; une fiche de pack n'est plus que pour une entité absente de `Data/`. Le pack personnel vient du jeu (menu F1).
 
 ## Compléments de pack (ADR-040)
@@ -152,6 +153,7 @@ Les blocs privés d'une entité réelle de `Data/` (interdits dans `Data/` par `
 | `world/careers/` | | `ModeAProfile` | paramètres de départ du mode A |
 | `world/params/` | | `WorldParams` | paramètres d'une année documentée |
 | `world/rating-models/` | | `RatingModel` | modèle de niveau global (ADR-042) |
+| `world/data-state/` | | `DataState` | date d'état de `Data/`, un fichier par jeu (ADR-043) |
 | `teams/` | `teams/` | `Organization` | structure |
 | `players/` | `players/` | `Player` | joueur |
 | `staff/` | `staff/` | `StaffMember` | membre du staff |
@@ -221,6 +223,15 @@ Modèle du niveau global (ADR-042), provenance `Design` (exigée par `DataValida
 - **Exclus du niveau** : adaptabilité (vitesse d'apprentissage), endurance (fatigue), longévité (déclin), potentiel (plafond caché, que le niveau ne doit pas révéler), tempérament et personnalité (blocs protégés, souvent tirés en fiction : le niveau d'un réel ne dépend jamais d'un tirage de caractère).
 - Le moteur de round ne lit jamais le niveau : il lit les attributs. Le niveau résume, génère, estime et compare (`RatingCalculator`, `AttributeBudget` ; aucun niveau n'est écrit dans un fichier).
 
+### `DataState` (`EM.Data`)
+
+Date d'état de `Data/` pour un jeu (ADR-043) : le jour où l'import a lu l'état courant des pages réelles (identités, appartenances, résultats). Un fichier par jeu ; premier fichier : `etat-cs`.
+- `id`, `gameModuleId`, `stateDate` (date complète `AAAA-MM-JJ`, écrite, null = aucun état réel importé ; une heure est refusée par `Validate()`), `provenance`.
+- Provenance : `Sourced` si la date est écrite, avec une source qui porte cette date au format `AAAA-MM-JJ` (« consulté le AAAA-MM-JJ »), erreur sans valeur privée sinon ; `Design` si elle est null.
+- `Validate()` : identifiant et jeu présents, pas d'heure, provenance requise.
+- Règles de `DataValidator` (erreurs de `Errors`, entités de `Data/` seulement : une entité de pack n'est pas concernée) : au plus une date d'état par jeu ; provenance selon la date (voir plus haut) ; une entité `Real` de `Data/` (joueur, staff, structure, tournoi) exige une `stateDate` écrite pour son jeu (une erreur par jeu : nombre d'entités et la première) ; un tournoi `Real` de `Data/` qui a des résultats et finit le jour de la `stateDate` ou après est refusé (un import du jour de la finale peut avoir lu un classement partiel). Un tournoi futur sans résultat et une appartenance annoncée restent admis (événements programmés, ADR-036).
+- `GameDataCatalog.StateDateOf(jeu)` rend la date ou null ; le rapport du runner affiche une ligne par jeu qui a un fichier de date d'état (« aucune » si null) et un avertissement par jeu si `--from` en diffère, sans le refuser. La règle de départ est celle de la v0.1 (ère moderne) ; la remontée ère par ère demandera un ADR (ADR-043).
+
 ### `Organization` (`EM.Sim.Core.Organizations`)
 
 Une structure. Les rosters ne s'écrivent pas ici : ils se déduisent des appartenances des joueurs et des postes du staff, seule source de vérité.
@@ -237,7 +248,7 @@ Une structure. Les rosters ne s'écrivent pas ici : ils se déduisent des appart
 - `id`, `origin`, `gameModuleId`, `externalIds`.
 - `identity` : `nickname` (courant), `aliases` (non datés), `givenName`, `familyName`, `nationalities` (au moins une), `provenance` (bloc).
 - `birth` : `date` (partielle, obligatoire dans le bloc ; année seule pour un réel), `provenance`. Facultatif pour un réel, obligatoire sinon.
-- `profile` (rôles **actuels**, à la `referenceDate`) : `roles` (`role` : `Rifler`, `Entry`, `SecondEntry`, `Support`, `Lurker`, `Sniper`, `InGameLeader` ; `primary` ; un seul principal), `provenance`. Facultatif pour un réel (rôles exigés sinon).
+- `profile` (rôles **actuels** : à la `referenceDate` du pack pour une entité de pack, à la `stateDate` de `Data/` pour un réel de `Data/`) : `roles` (`role` : `Rifler`, `Entry`, `SecondEntry`, `Support`, `Lurker`, `Sniper`, `InGameLeader` ; `primary` ; un seul principal), `provenance`. Facultatif pour un réel (rôles exigés sinon).
 - `details` (ADR-040) : `occupation` (`FullTimePlayer`, `Student`, `PartTimeJob`, `FullTimeJob`, nullable), `languages`, `provenance` (propre, `Estimated` ou `Sourced` pour un réel). Exigé pour une entité non réelle (occupation et au moins une langue) ; facultatif pour un réel, et alors **interdit dans `Data/`** : il vient d'un complément de pack. Les deux champs sont déduits plus qu'ils ne se lisent, d'où le bloc à part.
 - `memberships` : `organizationId` **ou** `organizationName` (équipe hors du monde simulé, jamais simulée ; l'un ou l'autre), `validFrom`, `validUntil`, `status` (`Active`, `Benched`, `StandIn`, `Loan`, `Inactive`), `contract`, `provenance`.
 - `contract` (`ContractTerms`) : `status` (`Amateur`, `SemiPro`, `Professional`), `monthlySalary`, `expires` (partielle), `buyout` (nullables), `provenance`.

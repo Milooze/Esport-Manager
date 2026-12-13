@@ -36,9 +36,10 @@ namespace EM.Data
         public string GameModuleId { get; set; }
 
         /// <summary>
-        /// Date à laquelle valent les champs actuels des entités (profil, personnalité) : celle de l'état du monde réel que
-        /// décrit le pack. Obligatoire pour un pack réel. Un départ de partie avant cette date est refusé (ADR-036) ; cette
-        /// règle est celle de la création de partie (phase 7), pas du chargement.
+        /// Date à laquelle valent les blocs privés du pack (profil, personnalité, attributs) : celle de l'état du monde réel
+        /// qu'il décrit. Obligatoire pour un pack réel. Le départ d'une carrière se fait à la date d'état de Data/ quand
+        /// elle existe (ADR-043), sinon à cette date (ADR-036) : <see cref="GameDataCatalog.CareerStartIssue"/>. Une
+        /// date différente de celle de Data/ donne un constat au chargement, le pack est gardé.
         /// </summary>
         [MustBeWritten]
         public DateTime? ReferenceDate { get; set; }

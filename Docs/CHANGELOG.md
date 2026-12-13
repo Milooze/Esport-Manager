@@ -2,6 +2,16 @@
 
 Format : une section par jalon, du plus récent au plus ancien.
 
+## Non publié — date d'état de `Data/` (2026-12-13, ADR-043)
+
+- Type `DataState` (`EM.Data`) et dossier `Data/world/data-state/` : `stateDate` (date complète, écrite, null = aucun état réel importé) par jeu ; premier fichier `etat-cs.json`, null et `Design`. Branché dans `GameDataCatalog` (`DataStates`, `StateDateOf`), `DataJsonWriter`, `DataMigrator`.
+- `DataValidator` : une date d'état par jeu ; date écrite = `Sourced` avec une source qui cite la date ; null = `Design` ; une entité réelle de `Data/` exige une date d'état (une erreur par jeu) ; un tournoi réel de `Data/` avec résultats qui finit le jour de la date d'état ou après est refusé.
+- Départ de carrière (amende l'ADR-036) : `GameDataCatalog.CareerStartIssue(jeu, date)` : exactement la date d'état, sinon la `referenceDate` du pack réel chargé, sinon toute date ; un départ avec une heure est refusé. Règle de la v0.1 : la remontée ère par ère demandera des états datés par ère (ADR à venir).
+- Pack réel d'une autre `referenceDate` que la date d'état : un constat dans `PackIssues`, pack gardé.
+- Rapport du runner : date d'état de chaque jeu, et un avertissement si `--from` en diffère.
+- Relecture par mutations : aucun bloquant, 3 importants et 9 mineurs corrigés ; les 3 mutations survivantes et 3 nouvelles, tuées.
+- Tests : `DataValidatorTests.DataState`, fixture `TestDataStates`, ajouts aux tests de données ; 611 tests verts hors Unity et dans l'éditeur.
+
 ## Non publié — niveau global `RatingModel` (2026-12-13, ADR-042)
 
 - Espace de noms `EM.Sim.Core.Ratings` :

@@ -36,7 +36,7 @@ namespace EM.Data
         /// <summary>Dossiers de Data/ où un .json est lu (premier niveau seulement) ; un .json ailleurs est une erreur de base.</summary>
         private static readonly string[] BaseFolders =
         {
-            "eras/rulesets", "world/ecosystems", "world/careers", "eras/buy-policies", "world/params", "world/rating-models",
+            "eras/rulesets", "world/ecosystems", "world/careers", "eras/buy-policies", "world/params", "world/rating-models", "world/data-state",
             "eras/tech", "teams", "players", "staff", "tournaments",
         };
 
@@ -55,6 +55,9 @@ namespace EM.Data
 
         /// <summary>Modèles du niveau global (ADR-042), un par jeu et par date de début.</summary>
         public List<RatingModel> RatingModels { get; private set; }
+
+        /// <summary>Dates d'état de Data/ (ADR-043), un fichier par jeu.</summary>
+        public List<DataState> DataStates { get; private set; }
         public List<TacticalTechnology> Technologies { get; private set; }
 
         /// <summary>Structures du jeu de base, puis des packs chargés.</summary>
@@ -136,6 +139,7 @@ namespace EM.Data
             if (catalog.BuyPolicies.Count == 0) catalog.Errors.Add("aucun profil d'achat d'IGL");
             catalog.WorldParams = catalog.LoadBase<WorldParams>(data, "world/params", "paramètres du monde");
             catalog.RatingModels = catalog.LoadBase<RatingModel>(data, "world/rating-models", "modèle de niveau");
+            catalog.DataStates = catalog.LoadBase<DataState>(data, "world/data-state", "date d'état");
             catalog.Technologies = catalog.LoadBase<TacticalTechnology>(data, "eras/tech", "technologie");
             catalog.Organizations.AddRange(catalog.LoadBase<Organization>(data, "teams", "organisation"));
             catalog.Players.AddRange(catalog.LoadBase<Player>(data, "players", "joueur"));
@@ -148,6 +152,7 @@ namespace EM.Data
 
             // Compléments de pack (ADR-040) : après les packs, avant les validateurs, une seule fois par chargement.
             catalog.ApplyComplements();
+            catalog.CheckPackReferenceDates();
             DataValidator.Validate(catalog);
             return catalog;
         }
@@ -206,6 +211,65 @@ namespace EM.Data
             }
 
             return best;
+        }
+
+        /// <summary>
+        /// Date d'état de Data/ pour un jeu (ADR-043) : celle du premier fichier du jeu qui en écrit une ; null si aucun
+        /// état réel n'a été importé pour ce jeu. Plus d'un fichier par jeu est une erreur des validateurs.
+        /// </summary>
+        public DateTime? StateDateOf(string gameModuleId)
+        {
+            foreach (var state in DataStates)
+            {
+                if (state == null || state.StateDate == null) continue;
+                if (string.Equals(state.GameModuleId, gameModuleId, StringComparison.Ordinal)) return state.StateDate;
+            }
+
+            return null;
+        }
+
+        /// <summary>
+        /// Raison du refus d'un départ de carrière à une date, ou null s'il est admis (ADR-043, qui amende l'ADR-036). Avec
+        /// une date d'état de Data/ pour ce jeu, le départ est exactement cette date ; sinon, avec un pack réel chargé pour
+        /// ce jeu, exactement sa date de référence ; sinon toute date (les contrôles de couverture de la création de
+        /// partie s'appliquent à part). Un départ avec une heure est refusé ; les jours se comparent à égalité.
+        /// </summary>
+        public string CareerStartIssue(string gameModuleId, DateTime start)
+        {
+            if (start.TimeOfDay != TimeSpan.Zero) return "départ avec une heure : une date seule est attendue";
+            var state = StateDateOf(gameModuleId);
+            if (state != null)
+            {
+                return start == state.Value
+                    ? null
+                    : "départ le " + DatedPeriods.Day(start) + " refusé : la carrière part de la date d'état de Data/, le " + DatedPeriods.Day(state.Value);
+            }
+
+            foreach (var pack in Packs)
+            {
+                if (pack.Kind != PackKind.Real || pack.ReferenceDate == null) continue;
+                if (!string.Equals(pack.GameModuleId, gameModuleId, StringComparison.Ordinal)) continue;
+                return start == pack.ReferenceDate.Value
+                    ? null
+                    : "départ le " + DatedPeriods.Day(start) + " refusé : la carrière part de la date de référence du pack réel " + pack.Id + ", le " + DatedPeriods.Day(pack.ReferenceDate.Value);
+            }
+
+            return null;
+        }
+
+        /// <summary>
+        /// Un pack réel dont la date de référence diffère de la date d'état de Data/ pour son jeu : constat, pack gardé
+        /// (ADR-043).
+        /// </summary>
+        private void CheckPackReferenceDates()
+        {
+            foreach (var pack in Packs)
+            {
+                if (pack.Kind != PackKind.Real || pack.ReferenceDate == null) continue;
+                var state = StateDateOf(pack.GameModuleId);
+                if (state == null || state.Value == pack.ReferenceDate.Value) continue;
+                PackIssues.Add("pack " + pack.Id + " : date de référence " + DatedPeriods.Day(pack.ReferenceDate.Value) + " différente de la date d'état de Data/ (" + DatedPeriods.Day(state.Value) + ") : ses blocs décrivent un autre moment");
+            }
         }
 
         /// <summary>Début strictement plus tardif ; null (depuis toujours) est le plus tôt.</summary>

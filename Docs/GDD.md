@@ -84,7 +84,7 @@ Détail fonctionnel par domaine : UI_BENCHMARK §3 et §5. La v0.1 contient :
 
 | Élément | v0.1 |
 | --- | --- |
-| Ère | CS2 moderne, départ à la date du pack réel, avec les effectifs actuels (ADR-036 ; sans pack, à toute date couverte par les données), 2 à 3 saisons jouables |
+| Ère | CS2 moderne, départ à la date d'état de `Data/`, avec les effectifs actuels (ADR-036, ADR-043 ; sans date d'état ni pack réel, à toute date couverte par les données ; remontée ère par ère : ADR à venir), 2 à 3 saisons jouables |
 | Règles | CS2 datées (MR12, prolongations MR3, économie et pool de la date) |
 | Écosystème | `moderne-2025-vrs` (invitations au Major par le classement régional, depuis le 2025-06-11) ; `Unverified`, paliers sous le Tier 2 estimés (questions P1 et P2) |
 | Régions | Europe et Amérique du Nord |

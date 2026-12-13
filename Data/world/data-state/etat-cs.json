@@ -1,0 +1,12 @@
+{
+  "schemaVersion": 1,
+  "id": "etat-cs",
+  "gameModuleId": "cs",
+  "stateDate": null,
+  "provenance": {
+    "status": "Design",
+    "sources": [],
+    "notes": "Aucun état réel importé ; l'import écrira la date (ADR-043).",
+    "uncertain": false
+  }
+}

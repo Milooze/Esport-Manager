@@ -38,14 +38,40 @@ namespace EM.Runner
 
             Line(md, "## Paramètres");
             Line(md);
-            Table(md, new[] { "Paramètre", "Valeur" }, new List<string[]>
+            var parameterRows = new List<string[]>
             {
                 new[] { "Période", "du " + RunnerOptions.FormatDate(options.From) + " au " + RunnerOptions.FormatDate(options.Until) + " (exclu)" },
                 new[] { "Durée de la période", Years(options.Years) + ", " + Number(survey.Days) + " jours" },
                 new[] { "Graines", Number(options.Seeds.Count) + " : " + SeedList(options.Seeds) },
                 new[] { "Données", "`Data/` (jeu de base versionné)" },
                 new[] { "Packs locaux", "non chargés : le runner ne lit que le jeu de base, et ce rapport versionné ne cite jamais de donnée réelle (ADR-034)" },
-            });
+            };
+            var stateWarnings = new List<string>();
+            var games = new List<string>();
+            foreach (var state in catalog.DataStates)
+            {
+                if (state != null && state.GameModuleId != null && !games.Contains(state.GameModuleId)) games.Add(state.GameModuleId);
+            }
+
+            games.Sort(StringComparer.Ordinal);
+            foreach (var game in games)
+            {
+                var stateDate = catalog.StateDateOf(game);
+                parameterRows.Add(new[] { "Date d'état de `Data/` (jeu `" + game + "`)", stateDate == null ? "aucune" : RunnerOptions.FormatDate(stateDate.Value) });
+                if (stateDate != null && stateDate.Value != options.From)
+                {
+                    stateWarnings.Add("> La période commence le " + RunnerOptions.FormatDate(options.From) + ", la date d'état de `Data/` pour le jeu `" + game + "` est le " + RunnerOptions.FormatDate(stateDate.Value) + " : une carrière partirait de cette dernière (ADR-043) ; la calibration n'est pas refusée.");
+                }
+            }
+
+            Table(md, new[] { "Paramètre", "Valeur" }, parameterRows);
+            if (stateWarnings.Count > 0) Line(md);
+            for (int i = 0; i < stateWarnings.Count; i++)
+            {
+                if (i > 0) Line(md);
+                Line(md, stateWarnings[i]);
+            }
+
             Line(md);
 
             Line(md, "## Graines");

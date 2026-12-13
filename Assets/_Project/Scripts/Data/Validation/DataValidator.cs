@@ -32,6 +32,7 @@ namespace EM.Data.Validation
             run.Overlaps();
             run.WorldParamsYears();
             run.RatingModelPeriods();
+            run.DataStateRules();
             run.EcosystemDesignNames();
         }
 
@@ -703,6 +704,88 @@ namespace EM.Data.Validation
                     }
                     else seen[key] = model.Id;
                 }
+            }
+
+            // ---------- Date d'état de Data/ (ADR-043) ----------
+
+            /// <summary>
+            /// Au plus une date d'état par jeu ; provenance Sourced si elle est écrite, Design si elle est null ; une entité
+            /// réelle de Data/ exige une date écrite pour son jeu ; un tournoi réel de Data/ qui a des résultats ne finit pas
+            /// le jour de cette date ni après (l'import a pu lire une page avant la finale). Les entités de pack ne sont pas concernées (leur date est celle du pack). Erreurs de Errors, sans
+            /// valeur privée.
+            /// </summary>
+            public void DataStateRules()
+            {
+                var seen = new Dictionary<string, string>();
+                foreach (var state in _catalog.DataStates)
+                {
+                    if (state == null) continue;
+                    string game = state.GameModuleId ?? string.Empty;
+                    if (seen.TryGetValue(game, out var first))
+                    {
+                        _catalog.Errors.Add("date d'état " + state.Id + " : le jeu " + game + " a déjà une date d'état (" + first + ")");
+                    }
+                    else seen[game] = state.Id;
+
+                    if (state.Provenance == null) continue;
+                    if (state.StateDate != null && state.Provenance.Status != ProvenanceStatus.Sourced)
+                    {
+                        _catalog.Errors.Add("date d'état " + state.Id + " : provenance Sourced attendue pour une date écrite (la date vient de l'import, ADR-043)");
+                    }
+                    else if (state.StateDate != null && !SourceMentions(state.Provenance, state.StateDate.Value))
+                    {
+                        _catalog.Errors.Add("date d'état " + state.Id + " : aucune source ne porte la date " + DatedPeriods.Day(state.StateDate.Value) + " (forme « consulté le AAAA-MM-JJ », ADR-043)");
+                    }
+                    else if (state.StateDate == null && state.Provenance.Status != ProvenanceStatus.Design)
+                    {
+                        _catalog.Errors.Add("date d'état " + state.Id + " : provenance Design attendue sans date (aucun état réel importé, ADR-043)");
+                    }
+                }
+
+                var missing = new SortedDictionary<string, List<string>>(StringComparer.Ordinal);
+                foreach (var organization in _catalog.Organizations) NoteWithoutState(organization, "structure", organization?.Origin, organization?.GameModuleId, missing);
+                foreach (var player in _catalog.Players) NoteWithoutState(player, "joueur", player?.Origin, player?.GameModuleId, missing);
+                foreach (var staff in _catalog.Staff) NoteWithoutState(staff, "staff", staff?.Origin, staff?.GameModuleId, missing);
+                foreach (var tournament in _catalog.Tournaments) NoteWithoutState(tournament, "tournoi", tournament?.Origin, tournament?.GameModuleId, missing);
+                foreach (var pair in missing)
+                {
+                    _catalog.Errors.Add("jeu " + pair.Key + " : " + pair.Value.Count + " entité(s) réelle(s) de Data/ sans date d'état écrite (premier : " + pair.Value[0] + ") : on ne sait pas de quel moment elles parlent (ADR-043)");
+                }
+
+                foreach (var tournament in _catalog.Tournaments)
+                {
+                    if (tournament == null || tournament.Origin != EntityOrigin.Real || tournament.Results.Count == 0) continue;
+                    if (_catalog.PackOf<Tournament>(tournament.Id) != null) continue;
+                    var stateDate = _catalog.StateDateOf(tournament.GameModuleId);
+                    if (stateDate != null && tournament.EndDate >= stateDate.Value)
+                    {
+                        _catalog.Errors.Add("tournoi " + tournament.Id + " : des résultats pour un tournoi qui finit le " + DatedPeriods.Day(tournament.EndDate) + ", le jour de la date d'état de Data/ (" + DatedPeriods.Day(stateDate.Value) + ") ou après");
+                    }
+                }
+            }
+
+            private static bool SourceMentions(Provenance provenance, DateTime day)
+            {
+                string text = DatedPeriods.Day(day);
+                foreach (var source in provenance.Sources)
+                {
+                    if (source != null && source.Contains(text)) return true;
+                }
+
+                return false;
+            }
+
+            private void NoteWithoutState(IDataEntity entity, string label, EntityOrigin? origin, string game, SortedDictionary<string, List<string>> missing)
+            {
+                if (entity == null || origin != EntityOrigin.Real) return;
+                bool inBase = entity is Organization ? _catalog.PackOf<Organization>(entity.Id) == null
+                    : entity is Player ? _catalog.PackOf<Player>(entity.Id) == null
+                    : entity is StaffMember ? _catalog.PackOf<StaffMember>(entity.Id) == null
+                    : _catalog.PackOf<Tournament>(entity.Id) == null;
+                if (!inBase || _catalog.StateDateOf(game) != null) return;
+                string key = game ?? string.Empty;
+                if (!missing.TryGetValue(key, out var list)) missing[key] = list = new List<string>();
+                list.Add(label + " " + entity.Id);
             }
         }
     }

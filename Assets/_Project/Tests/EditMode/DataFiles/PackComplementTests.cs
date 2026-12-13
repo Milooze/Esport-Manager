@@ -151,6 +151,7 @@ namespace EM.Tests.DataFiles
         private static void WriteScenario(TestRoot root, Scenario s)
         {
             root.WriteBase("world/ecosystems", TestWorld.Ecosystem());
+            root.WriteBase("world/data-state", TestDataStates.State(new DateTime(2026, 1, 1)));
             root.WriteBase("teams", s.Club);
             root.WriteBase("teams", s.Org);
             root.WriteBase("players", s.Player);

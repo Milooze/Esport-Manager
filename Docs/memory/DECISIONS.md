@@ -221,9 +221,9 @@ Les ADR-012 à 021 tranchent les questions Q1 à Q10 de `QUESTIONS.md`, sur la r
 ## ADR-036 — Départ depuis l'état le plus récent du monde réel (2026-12-01)
 - **Contexte** : l'ADR-022 proposait un départ en janvier 2026 ; un pack réel ingéré fin 2026 décrit les effectifs de fin 2026, et un départ antérieur exigerait de relire chaque page à sa révision de janvier. Réponse de l'utilisateur du 2026-12-01 : « Part de l'état le plus récent avec les effectifs actuels ».
 - **Décision** :
-  - Une carrière avec le pack réel commence à sa `referenceDate`, avec les effectifs actuels ; un départ antérieur est refusé.
+  - Une carrière avec le pack réel commence à sa `referenceDate`, avec les effectifs actuels ; un départ antérieur est refusé (amendé par l'ADR-043 : à la date d'état de `Data/`).
   - Les données décrivent le monde au départ : à la création de partie, chaque entité prend son dernier instantané antérieur ou égal à cette date. Ensuite, la sauvegarde seule fait foi. Le calendrier déjà annoncé devient, en mode Histoire, une suite d'événements programmés, abandonnés à la première divergence.
-  - Amendement de l'ADR-022 : la v0.1 démarre à la date du pack réel (fin 2026 ou début 2027) et dure 2 à 3 saisons ; sans pack, le monde de base peut partir à toute date que couvrent les données.
+  - Amendement de l'ADR-022 : la v0.1 démarre à la date du pack réel (fin 2026 ou début 2027) et dure 2 à 3 saisons ; sans pack, le monde de base peut partir à toute date que couvrent les données. **Amendé par l'ADR-043** : le départ se fait à la date d'état de `Data/`, pas à la `referenceDate` du pack.
 - **Conséquences** : l'ingestion lit l'état courant des pages, sans révision datée. `WorldParams` couvre les années documentées jusqu'à la dernière année complète ; les années suivantes se projettent à la création de partie (phase 5). Le GDD (§8) et le BACKLOG le disent.
 
 ## ADR-037 — Note de collectif et traits de fiction (2026-12-01, conception)
@@ -380,3 +380,28 @@ Les ADR-012 à 021 tranchent les questions Q1 à Q10 de `QUESTIONS.md`, sur la r
   - Code : `EM.Sim.Core.Ratings` (modèle, calcul du niveau, budget) avec ses tests ; `GameDataCatalog`, `DataValidator`, `DataJsonWriter`, `DataMigrator` connaissent le dossier ; `DATA_SCHEMA.md` décrit le type.
   - Reportés : estimateur et `Estimate<T>` (avec l'import) ; `WorldParams` des années documentées, avec des montants nullables (P1 n°9) ; écart de fiction entre coéquipiers, générateur et niveau d'équipe (phase 5) ; critères C22 (ancrage du niveau aux paliers) et C23 (chevauchement des paliers) au GDD (phase 5).
   - BACKLOG P0 n°2 (préalable « modèle ») et P1 n°18 (méthode des attributs) avancent ; leur branchement reste en P1 n°14.
+
+## ADR-043 — Date d'état de `Data/` (2026-12-13)
+- **Contexte** : l'ADR-036 faisait partir une carrière de la `referenceDate` du pack réel. Depuis l'ADR-039, identités, équipes et résultats réels vivent dans `Data/`, et l'ADR-040 a reporté à l'import une date d'état de `Data/` (BACKLOG P0 n°9) : le départ s'y fera, et un pack d'une autre `referenceDate` donnera un constat. L'import (P0 n°2) doit trouver le type prêt pour l'écrire.
+- **Décision** :
+  - **Type** : `DataState` (`EM.Data`, à côté de `PackManifest`), dossier `Data/world/data-state/`, un fichier par jeu. Champs : `schemaVersion`, `id`, `gameModuleId`, `stateDate` (date complète, écrite, null = aucun état réel importé), `provenance`. Premier fichier : `etat-cs.json`, `stateDate` null, provenance `Design`.
+  - **Sens** : la date à laquelle les entités réelles de `Data/` d'un jeu (identités, appartenances, résultats) décrivent le monde réel, c'est-à-dire le jour où l'import a lu l'état courant des pages (ADR-036 : pas de révision datée).
+  - **Règles** (`DataValidator`, erreurs de `Errors`) :
+    - au plus une date d'état par jeu ;
+    - `stateDate` écrite : provenance `Sourced`, avec une source (l'import : API Liquipedia, consultée à cette date) ; `stateDate` null : provenance `Design` ;
+    - une entité `Real` de `Data/` (joueur, staff, structure, tournoi) exige une `stateDate` écrite pour son jeu, sans quoi on ne sait pas de quel moment elle parle ;
+    - aucun résultat connu après la date d'état : un tournoi `Real` de `Data/` qui porte des résultats et finit après la `stateDate` est une erreur. Un tournoi futur sans résultat (calendrier annoncé) et une appartenance annoncée restent admis : ce sont des événements programmés (ADR-036).
+  - **Départ de carrière** (amende l'ADR-036) : `GameDataCatalog.CareerStartIssue(jeu, date)` rend null ou la raison d'un refus. Avec une `stateDate`, la carrière part exactement de cette date ; sans `stateDate` mais avec un pack réel chargé, exactement de sa `referenceDate` ; sinon, de toute date (les contrôles de couverture de `CareerFactory` s'appliquent). La création de partie (phase 7) l'appellera.
+  - **Pack réel** : sa `referenceDate` reste obligatoire ; c'est la date à laquelle valent ses blocs privés (personnalité, attributs). Si `Data/` a une `stateDate` pour son jeu et qu'elle diffère, un constat dans `PackIssues` (« pack P : date de référence … différente de la date d'état de `Data/` … ») ; le pack est gardé.
+  - **Portée** : la règle de départ est celle de la v0.1 (ère moderne). La remontée ère par ère (jusqu'à 1999) demandera des états datés du monde par ère, à décider par un ADR à venir ; d'ici là, un départ historique n'est pas possible avec une date d'état écrite.
+  - **Précisions de la relecture** :
+    - une `stateDate` écrite exige qu'une source de la provenance porte cette date au format `AAAA-MM-JJ` (« consulté le AAAA-MM-JJ ») ;
+    - un tournoi `Real` de `Data/` qui porte des résultats et finit le jour de la `stateDate` ou après est refusé (`>=`) : un import fait le jour de la finale a pu lire un classement partiel ;
+    - un départ avec une heure est refusé par un message propre (« une date seule est attendue »), puis les jours se comparent ;
+    - les entités réelles sans date d'état donnent une erreur par jeu (nombre et première entité) ;
+    - le constat de `PackIssues` et le départ par `referenceDate` ne concernent que les packs `Real` : un pack `Custom` ou `Names` qui écrirait une `referenceDate` n'a aucun effet (le manifeste n'est pas durci).
+  - **Outils** : le rapport du runner affiche, pour chaque jeu qui a un fichier de date d'état (tri ordinal), la date (« aucune » si null) et signale un `--from` qui en diffère, sans le refuser (la calibration peut partir de toute date sans pack). `DataMigrator` et `DataJsonWriter` connaissent le dossier.
+- **Conséquences** :
+  - L'import (P0 n°2) écrit `etat-cs.json` : `stateDate` = jour de l'import, `Sourced`, source Liquipedia avec la date de consultation ; il met à jour `Data/LICENSES.md`.
+  - `DATA_SCHEMA.md` décrit le type et les règles ; la doc de `PackManifest.ReferenceDate` suit l'amendement.
+  - BACKLOG P0 n°9 : type, règles et départ faits ; la date elle-même arrive avec l'import.

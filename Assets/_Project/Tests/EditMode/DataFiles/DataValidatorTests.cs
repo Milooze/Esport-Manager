@@ -23,7 +23,7 @@ namespace EM.Tests.DataFiles
     /// Validateurs entre fichiers (DataValidator, appelé par GameDataCatalog.Load) : pour chaque contrôle, un test qui le
     /// déclenche et un qui le satisfait, sur des racines temporaires et des identités inventées.
     /// </summary>
-    public sealed class DataValidatorTests
+    public sealed partial class DataValidatorTests
     {
         private const string RealPackId = "pack-reel";
         private const string CustomPackId = "pack-perso";
@@ -42,6 +42,7 @@ namespace EM.Tests.DataFiles
             public List<TacticalTechnology> Technologies = new List<TacticalTechnology> { BaseTechnology(), TestCompetitionAndMeta.Technology() };
             public List<WorldParams> Params = new List<WorldParams> { TestWorld.WorldParams() };
             public List<RatingModel> RatingModels = new List<RatingModel>();
+            public List<DataState> DataStates = new List<DataState>();
 
             public World()
             {
@@ -107,6 +108,7 @@ namespace EM.Tests.DataFiles
                 foreach (var tech in world.Technologies) root.WriteBase("eras/tech", tech);
                 foreach (var param in world.Params) root.WriteBase("world/params", param);
                 foreach (var model in world.RatingModels) root.WriteBase("world/rating-models", model);
+                foreach (var state in world.DataStates) root.WriteBase("world/data-state", state);
                 extra?.Invoke(root);
                 return GameDataCatalog.Load(root.Root, packs.Length == 0 ? null : packs);
             }
@@ -1086,6 +1088,7 @@ namespace EM.Tests.DataFiles
                 w.Org2.Id = "club-deux";
                 w.Staff.Positions[0].OrganizationId = "club-deux";
                 w.Tournament = RealTournament();
+                w.DataStates.Add(TestDataStates.State(new DateTime(2026, 1, 1)));
             });
             Assert.That(catalog.Errors, Is.Empty, string.Join("\n", catalog.Errors));
             Assert.That(catalog.Players[0].Origin, Is.EqualTo(EntityOrigin.Real));
@@ -1190,6 +1193,7 @@ namespace EM.Tests.DataFiles
                 w.Org2.Provenance = new Provenance { Status = ProvenanceStatus.Sourced, Sources = { "Source de test, consultée le 2026-12-09" }, Notes = "Nom exact incertain.", Uncertain = true };
                 w.Tournament = RealTournament();
                 w.Tournament.Provenance = new Provenance { Status = ProvenanceStatus.Sourced, Sources = { "Source de test, consultée le 2026-12-09" }, Notes = "Dotation approximative.", Uncertain = true };
+                w.DataStates.Add(TestDataStates.State(new DateTime(2026, 1, 1)));
             });
             Assert.That(catalog.Errors, Is.Empty, string.Join("\n", catalog.Errors));
         }
@@ -1205,6 +1209,7 @@ namespace EM.Tests.DataFiles
                 w.Org2 = PublicOrganization();
                 w.Org2.Id = "club-deux";
                 w.Staff.Positions[0].OrganizationId = "club-deux";
+                w.DataStates.Add(TestDataStates.State(new DateTime(2026, 1, 1)));
             });
             Assert.That(clean.Errors, Is.Empty, string.Join(", ", clean.Errors));
             Assert.That(clean.Players[0].Profile.Roles, Has.Count.EqualTo(1));
