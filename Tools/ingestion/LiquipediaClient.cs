@@ -1,0 +1,234 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Linq;
+using System.Net;
+using System.Net.Http;
+using System.Text.Json;
+using System.Threading;
+using System.Threading.Tasks;
+
+namespace EM.Ingestion
+{
+    /// <summary>
+    /// Client de l'API MediaWiki de Liquipedia Counter-Strike (action=query seulement, jamais action=parse, jamais de HTML).
+    /// Un seul HttpClient pour toute l'exécution, cadence d'au moins 2 s, aucun nouvel essai sur 429 ou 5xx.
+    /// </summary>
+    public sealed class LiquipediaClient : IDisposable
+    {
+        public const string ApiUrl = "https://liquipedia.net/counterstrike/api.php";
+        public const string IndexUrl = "https://liquipedia.net/counterstrike/index.php";
+        public const string SourceName = "Liquipedia Counter-Strike (API MediaWiki, CC-BY-SA 3.0)";
+        public const int MaxTitlesPerRequest = 50;
+
+        private readonly HttpClient _http;
+        private readonly RequestThrottle _throttle;
+        private readonly IClock _clock;
+        private readonly PageCache _cache;
+
+        public int RequestCount { get; private set; }
+
+        /// <summary>Avertissements de l'API (champ « warnings ») rencontrés pendant l'exécution.</summary>
+        public List<string> Warnings { get; } = new List<string>();
+
+        public LiquipediaClient(HttpMessageHandler handler, string contact, IClock clock, PageCache cache, CadenceState cadence = null)
+        {
+            _clock = clock;
+            _cache = cache;
+            _throttle = new RequestThrottle(clock, cadence);
+            _http = new HttpClient(handler, true) { Timeout = TimeSpan.FromSeconds(60) };
+            _http.DefaultRequestHeaders.TryAddWithoutValidation("User-Agent", ContactProvider.UserAgent(contact));
+            _http.DefaultRequestHeaders.TryAddWithoutValidation("Accept", "application/json");
+        }
+
+        /// <summary>Gestionnaire réel : décompression gzip (l'en-tête Accept-Encoding est alors envoyé par le gestionnaire).</summary>
+        public static HttpMessageHandler CreateDefaultHandler() => new SocketsHttpHandler
+        {
+            AutomaticDecompression = DecompressionMethods.GZip | DecompressionMethods.Deflate,
+            AllowAutoRedirect = false
+        };
+
+        public static string Permalink(string title, long revisionId) =>
+            IndexUrl + "?title=" + Uri.EscapeDataString(title.Replace(' ', '_')) + "&oldid=" + revisionId.ToString(CultureInfo.InvariantCulture);
+
+        public static string BuildQuery(IReadOnlyList<string> titles)
+        {
+            var parts = new List<string>
+            {
+                "action=query",
+                "prop=revisions",
+                "rvprop=" + Uri.EscapeDataString("ids|timestamp|content"),
+                "rvslots=main",
+                "format=json",
+                "formatversion=2",
+                "titles=" + Uri.EscapeDataString(string.Join("|", titles))
+            };
+            return ApiUrl + "?" + string.Join("&", parts);
+        }
+
+        /// <summary>Renvoie un résultat par titre demandé, dans l'ordre. Les pages en cache ne sont pas redemandées.</summary>
+        public async Task<List<PageResult>> FetchAsync(IReadOnlyList<string> titles, CancellationToken ct)
+        {
+            var results = new List<PageResult>();
+            var toFetch = new List<string>();
+            foreach (string raw in titles)
+            {
+                string title = raw.Trim();
+                PageRecord cached = _cache.TryRead(title);
+                if (cached != null)
+                    results.Add(new PageResult { RequestedTitle = title, Record = cached, FromCache = true });
+                else
+                {
+                    results.Add(new PageResult { RequestedTitle = title });
+                    toFetch.Add(title);
+                }
+            }
+            for (int offset = 0; offset < toFetch.Count; offset += MaxTitlesPerRequest)
+            {
+                var batch = toFetch.Skip(offset).Take(MaxTitlesPerRequest).ToList();
+                await FetchBatchAsync(batch, results, ct).ConfigureAwait(false);
+            }
+            return results;
+        }
+
+        private async Task FetchBatchAsync(List<string> batch, List<PageResult> results, CancellationToken ct)
+        {
+            await _throttle.WaitTurnAsync(ct).ConfigureAwait(false);
+            string body;
+            try
+            {
+                using var request = new HttpRequestMessage(HttpMethod.Get, BuildQuery(batch));
+                RequestCount++;
+                using HttpResponseMessage response = await _http.SendAsync(request, ct).ConfigureAwait(false);
+                int code = (int)response.StatusCode;
+                if (code == 429)
+                {
+                    string retry = response.Headers.TryGetValues("Retry-After", out IEnumerable<string> values)
+                        ? " Retry-After : " + string.Join(",", values).Trim() + "."
+                        : "";
+                    throw new IngestionException("Arrêt : le serveur répond 429 (trop de requêtes)." + retry + " Aucune nouvelle tentative ; attends avant de relancer.");
+                }
+                if (code >= 500)
+                    throw new IngestionException("Arrêt : le serveur répond " + code + ". Aucune nouvelle tentative ; relance plus tard.");
+                if (!response.IsSuccessStatusCode)
+                    throw new IngestionException("Arrêt : réponse HTTP inattendue " + code + ".");
+                body = await response.Content.ReadAsStringAsync(ct).ConfigureAwait(false);
+            }
+            catch (HttpRequestException ex)
+            {
+                throw new IngestionException("Arrêt : échec réseau (" + ex.GetType().Name + ").");
+            }
+            catch (TaskCanceledException) when (!ct.IsCancellationRequested)
+            {
+                throw new IngestionException("Arrêt : délai dépassé.");
+            }
+
+            JsonDocument doc;
+            try { doc = JsonDocument.Parse(body); }
+            catch (JsonException) { throw new IngestionException("Arrêt : la réponse n'est pas du JSON."); }
+            using (doc)
+            {
+                JsonElement root = doc.RootElement;
+                if (TryProp(root, "error", out JsonElement err))
+                {
+                    string info = TryProp(err, "code", out JsonElement c) ? c.ToString() : "inconnue";
+                    throw new IngestionException("Arrêt : l'API renvoie une erreur (code " + info + ").");
+                }
+                if (!TryProp(root, "query", out JsonElement query) || !TryProp(query, "pages", out JsonElement pages)
+                    || pages.ValueKind != JsonValueKind.Array)
+                    throw new IngestionException("Arrêt : la réponse n'a pas la forme attendue (query.pages).");
+                if (TryProp(root, "continue", out _))
+                    throw new IngestionException("Arrêt : réponse incomplète (champ « continue » : l'API a tronqué le résultat). Rien n'a été mis en cache.");
+                if (TryProp(root, "warnings", out _))
+                    Warnings.Add("l'API signale des avertissements (champ « warnings ») ; relis la réponse avant de t'y fier.");
+
+                var normalized = new Dictionary<string, string>(StringComparer.Ordinal);
+                if (TryProp(query, "normalized", out JsonElement norm) && norm.ValueKind == JsonValueKind.Array)
+                    foreach (JsonElement n in norm.EnumerateArray())
+                        if (TryProp(n, "from", out JsonElement f) && f.ValueKind == JsonValueKind.String
+                            && TryProp(n, "to", out JsonElement t) && t.ValueKind == JsonValueKind.String)
+                            normalized[f.GetString()] = t.GetString();
+
+                var byTitle = new Dictionary<string, JsonElement>(StringComparer.Ordinal);
+                foreach (JsonElement page in pages.EnumerateArray())
+                    if (TryProp(page, "title", out JsonElement title) && title.ValueKind == JsonValueKind.String)
+                        byTitle[title.GetString()] = page;
+
+                string now = _clock.UtcNow.UtcDateTime.ToString("yyyy-MM-dd'T'HH:mm:ss'Z'", CultureInfo.InvariantCulture);
+                string localDay = _clock.LocalNow.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+                foreach (string requested in batch)
+                {
+                    PageResult result = results.First(r => r.Record == null && !r.Missing && r.RequestedTitle == requested);
+                    string key = normalized.TryGetValue(requested, out string to) ? to : requested;
+                    if (!byTitle.TryGetValue(key, out JsonElement page))
+                    {
+                        result.Missing = true;
+                        result.Note = "absente de la réponse";
+                        continue;
+                    }
+                    if (TryProp(page, "missing", out JsonElement m) && m.ValueKind == JsonValueKind.True)
+                    {
+                        result.Missing = true;
+                        result.Note = "page manquante";
+                        continue;
+                    }
+                    if (TryProp(page, "invalid", out JsonElement inv) && inv.ValueKind == JsonValueKind.True)
+                    {
+                        result.Missing = true;
+                        result.Note = "titre invalide";
+                        continue;
+                    }
+                    if (!TryReadRevision(page, out long pageId, out long revId, out string stamp, out string content))
+                    {
+                        result.Missing = true;
+                        result.Note = "révision illisible (forme inattendue)";
+                        continue;
+                    }
+                    var record = new PageRecord
+                    {
+                        Title = key,
+                        PageId = pageId,
+                        RevisionId = revId,
+                        RevisionTimestamp = stamp,
+                        RetrievedAt = now,
+                        RetrievedLocalDay = localDay,
+                        Source = SourceName,
+                        Permalink = Permalink(key, revId),
+                        Wikitext = content
+                    };
+                    _cache.Write(record);
+                    _cache.WriteAlias(record, requested);
+                    result.Record = record;
+                }
+            }
+        }
+
+        private static bool TryProp(JsonElement element, string name, out JsonElement value)
+        {
+            value = default;
+            return element.ValueKind == JsonValueKind.Object && element.TryGetProperty(name, out value);
+        }
+
+        private static bool TryInt(JsonElement element, out long value)
+        {
+            value = 0;
+            return element.ValueKind == JsonValueKind.Number && element.TryGetInt64(out value);
+        }
+
+        private static bool TryReadRevision(JsonElement page, out long pageId, out long revId, out string stamp, out string content)
+        {
+            pageId = 0; revId = 0; stamp = null; content = null;
+            if (!TryProp(page, "pageid", out JsonElement pid) || !TryInt(pid, out pageId)) return false;
+            if (!TryProp(page, "revisions", out JsonElement revs) || revs.ValueKind != JsonValueKind.Array || revs.GetArrayLength() == 0) return false;
+            JsonElement rev = revs[0];
+            if (!TryProp(rev, "revid", out JsonElement rid) || !TryInt(rid, out revId)) return false;
+            if (TryProp(rev, "timestamp", out JsonElement ts) && ts.ValueKind == JsonValueKind.String) stamp = ts.GetString();
+            if (!TryProp(rev, "slots", out JsonElement slots) || !TryProp(slots, "main", out JsonElement main)) return false;
+            if (!TryProp(main, "content", out JsonElement c) || c.ValueKind != JsonValueKind.String) return false;
+            content = c.GetString();
+            return !string.IsNullOrEmpty(content);
+        }
+
+        public void Dispose() => _http.Dispose();
+    }
+}

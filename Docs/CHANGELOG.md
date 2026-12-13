@@ -2,6 +2,14 @@
 
 Format : une section par jalon, du plus récent au plus ancien.
 
+## Non publié — outil d'ingestion Liquipedia, hors ligne (2026-12-13, P0 n°2)
+
+- `Tools/ingestion` (`EM.Ingestion`) : API MediaWiki `action=query` seulement (jamais `action=parse` ni HTML), plusieurs titres par requête, un seul client HTTP en gzip, User-Agent `EsportManager/0.1 (<contact>)` lu dans `EM_LIQUIPEDIA_CONTACT` (refus de démarrer sans elle ; valeur jamais affichée ni écrite ; ASCII imprimable seulement).
+- Cadence : 2 s au moins entre deux requêtes, aussi d'une exécution à l'autre (`Data/_cache/liquipedia/.cadence`) ; verrou exclusif contre deux instances ; arrêt sans nouvelle tentative sur 429 (avec `Retry-After`) et 5xx ; réponse inattendue ou incomplète (`continue`) : code 1, rien en cache.
+- Cache systématique dans `Data/_cache/liquipedia/` (ignoré par git) : une fiche par page (révision, horodatage, instant UTC et jour local de consultation, wikitext), alias des titres normalisés, fiche illisible ou d'un autre titre signalée puis remplacée.
+- Commande d'essai `--pages "A|B|C"` (trois titres au plus) : résumé par page (révision, taille, modèles de premier niveau, permalien `oldid` à citer). Rien n'est écrit dans `Data/` hors du cache.
+- Relecture par mutations : aucun bloquant, 5 importants et 10 mineurs ; corrigés sauf l'expiration du cache et la vérification des révisions (BACKLOG, avant l'import complet). Les 6 survivantes et 3 nouvelles mutations sont tuées ; 72 tests (`EM.Ingestion.Tests`, faux serveur, aucune requête réelle).
+
 ## Non publié — date d'état de `Data/` (2026-12-13, ADR-043)
 
 - Type `DataState` (`EM.Data`) et dossier `Data/world/data-state/` : `stateDate` (date complète, écrite, null = aucun état réel importé) par jeu ; premier fichier `etat-cs.json`, null et `Design`. Branché dans `GameDataCatalog` (`DataStates`, `StateDateOf`), `DataJsonWriter`, `DataMigrator`.

@@ -1,0 +1,157 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Net.Http;
+using System.Threading;
+using System.Threading.Tasks;
+
+namespace EM.Ingestion
+{
+    /// <summary>
+    /// Ligne de commande. Codes de sortie : 0 (fait, y compris pages manquantes), 1 (arrêt : 429, 5xx, réseau, réponse
+    /// illisible ou incomplète, erreur d'écriture du cache, autre instance en cours), 2 (arguments invalides, racine
+    /// sans PROMPT_MAITRE.md, contact absent ou refusé). Rien n'est écrit hors du cache.
+    /// </summary>
+    public static class Cli
+    {
+        public const int MaxTrialPages = 3;
+
+        public const string Usage =
+            "Usage : dotnet run --project Tools/ingestion -- --pages \"Titre 1|Titre 2|Titre 3\" [--root <dossier>]\n" +
+            "Essai borné (ADR-024, ADR-026) : lit trois pages au plus par l'API MediaWiki de Liquipedia Counter-Strike\n" +
+            "(action=query, jamais action=parse, jamais de HTML), les met en cache dans Data/_cache/liquipedia/ (ignoré par git)\n" +
+            "et résume chaque page : révision, taille, modèles de premier niveau, permalien à citer comme source.\n" +
+            "  --pages  titres séparés par | (trois au plus)\n" +
+            "  --root   racine du projet (par défaut : retrouvée depuis le dossier courant par PROMPT_MAITRE.md)\n" +
+            "  --help   cette aide\n" +
+            "Préalable : la variable d'environnement " + ContactProvider.VariableName + " (contact du User-Agent), définie dans\n" +
+            "l'onglet du Terminal qui lance l'outil, pour cette session seulement. Sans elle, l'outil refuse de démarrer.\n" +
+            "Cadence : une requête toutes les 2 s au plus, même d'une exécution à l'autre (état dans le cache) ; une seule\n" +
+            "instance à la fois (verrou du cache) ; un code 429 ou 5xx arrête l'outil sans nouvelle tentative.\n" +
+            "Une page déjà en cache n'est pas redemandée. Attribution CC-BY-SA 3.0 : Data/LICENSES.md.\n" +
+            "Codes : 0 fait ; 1 arrêt (429, 5xx, réseau, réponse illisible ou incomplète, écriture du cache impossible,\n" +
+            "autre instance en cours) ; 2 arguments invalides, racine sans PROMPT_MAITRE.md, contact absent ou refusé.\n";
+
+        /// <summary>Fabrique du gestionnaire réel, celle de Program : gzip, sans redirection automatique.</summary>
+        public static Func<HttpMessageHandler> DefaultHandlerFactory { get; } = LiquipediaClient.CreateDefaultHandler;
+
+        /// <summary>Exécution réelle (horloge système, variable d'environnement, racine retrouvée par PROMPT_MAITRE.md).</summary>
+        public static Task<int> RunDefaultAsync(string[] args, Func<string> findRoot, TextWriter output, TextWriter error, CancellationToken ct) =>
+            RunAsync(args, Environment.GetEnvironmentVariable, DefaultHandlerFactory, new SystemClock(), findRoot, output, error, ct);
+
+        public static async Task<int> RunAsync(
+            string[] args,
+            Func<string, string> getVariable,
+            Func<HttpMessageHandler> handlerFactory,
+            IClock clock,
+            Func<string> findRoot,
+            TextWriter output,
+            TextWriter error,
+            CancellationToken ct)
+        {
+            string pagesArg = null;
+            string root = null;
+            for (int i = 0; i < args.Length; i++)
+            {
+                switch (args[i])
+                {
+                    case "--help":
+                    case "-h":
+                        output.Write(Usage);
+                        return 0;
+                    case "--pages":
+                        if (i + 1 >= args.Length) { error.WriteLine("--pages attend une valeur."); return 2; }
+                        pagesArg = args[++i];
+                        break;
+                    case "--root":
+                        if (i + 1 >= args.Length) { error.WriteLine("--root attend une valeur."); return 2; }
+                        root = args[++i];
+                        break;
+                    default:
+                        error.WriteLine("Option inconnue : " + args[i]);
+                        error.Write(Usage);
+                        return 2;
+                }
+            }
+            if (pagesArg == null)
+            {
+                error.Write(Usage);
+                return 2;
+            }
+
+            var titles = pagesArg.Split('|').Select(t => t.Trim()).Where(t => t.Length > 0).ToList();
+            if (titles.Count == 0) { error.WriteLine("--pages ne contient aucun titre."); return 2; }
+            if (titles.Count > MaxTrialPages)
+            {
+                error.WriteLine("L'essai borné accepte " + MaxTrialPages + " titres au plus (reçu : " + titles.Count + ").");
+                return 2;
+            }
+            if (titles.Select(PageCache.NormalizeTitle).Distinct(StringComparer.Ordinal).Count() != titles.Count)
+            {
+                error.WriteLine("Un titre est répété.");
+                return 2;
+            }
+
+            string contact;
+            try { contact = ContactProvider.Read(getVariable); }
+            catch (IngestionException ex) { error.WriteLine(ex.Message); return 2; }
+
+            if (root == null) root = findRoot();
+            if (string.IsNullOrEmpty(root) || !Directory.Exists(root) || !File.Exists(Path.Combine(root, "PROMPT_MAITRE.md")))
+            {
+                error.WriteLine("Racine du projet introuvable : le dossier doit contenir PROMPT_MAITRE.md ; utilise --root.");
+                return 2;
+            }
+            string cacheDir = Path.Combine(root, "Data", "_cache", "liquipedia");
+            var cache = new PageCache(cacheDir, message => error.WriteLine(message));
+            var cadence = new CadenceState(Path.Combine(cacheDir, PageCache.CadenceFileName));
+
+            try
+            {
+                using RunLock runLock = RunLock.Acquire(Path.Combine(cacheDir, PageCache.LockFileName));
+                using var client = new LiquipediaClient(handlerFactory(), contact, clock, cache, cadence);
+                List<PageResult> results = await client.FetchAsync(titles, ct).ConfigureAwait(false);
+                foreach (string warning in client.Warnings) error.WriteLine("Avertissement : " + warning);
+                foreach (PageResult r in results) Summarize(r, output);
+                output.WriteLine("Requêtes envoyées : " + client.RequestCount + ". Cache : " + cache.Directory);
+                output.WriteLine("Rien n'a été écrit dans Data/ hors de _cache. Attribution : Liquipedia, CC-BY-SA 3.0.");
+                return 0;
+            }
+            catch (IngestionException ex)
+            {
+                error.WriteLine(ex.Message);
+                return 1;
+            }
+            catch (OperationCanceledException)
+            {
+                throw;
+            }
+            catch (Exception ex)
+            {
+                // Jamais le message de l'exception : il pourrait citer un en-tête, donc le contact.
+                error.WriteLine("Arrêt : erreur inattendue (" + ex.GetType().Name + "). Rien d'autre n'a été fait.");
+                return 1;
+            }
+        }
+
+        private static void Summarize(PageResult r, TextWriter output)
+        {
+            output.WriteLine("== " + r.RequestedTitle);
+            if (r.Record == null)
+            {
+                output.WriteLine("   " + (r.Note ?? "page manquante") + " : rien en cache.");
+                return;
+            }
+            PageRecord p = r.Record;
+            output.WriteLine("   Source : " + (r.FromCache ? "cache (aucune requête)" : "API (requête de cette exécution)"));
+            output.WriteLine("   Titre : " + p.Title + " (identifiant de page " + p.PageId + ")");
+            output.WriteLine("   Révision : " + p.RevisionId + " du " + p.RevisionTimestamp + " ; lue le " + p.RetrievedAt);
+            output.WriteLine("   À citer : consulté le " + (string.IsNullOrEmpty(p.RetrievedLocalDay) ? "(jour local non gardé)" : p.RetrievedLocalDay) + " (jour local ; l'instant de lecture est en UTC)");
+            output.WriteLine("   Taille du wikitexte : " + p.Wikitext.Length + " caractères");
+            if (p.IsRedirect) output.WriteLine("   REDIRECTION : cette page renvoie vers une autre ; demande la cible.");
+            output.WriteLine("   Modèles de premier niveau : " + WikitextTemplates.Summarize(WikitextTemplates.TopLevelNames(p.Wikitext)));
+            output.WriteLine("   Permalien à citer : " + p.Permalink);
+        }
+    }
+}

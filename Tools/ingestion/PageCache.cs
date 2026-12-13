@@ -1,0 +1,127 @@
+using System;
+using System.IO;
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.Json;
+
+namespace EM.Ingestion
+{
+    /// <summary>Cache local : un fichier JSON par page dans Data/_cache/liquipedia/ (ignoré par git).</summary>
+    public sealed class PageCache
+    {
+        private static readonly JsonSerializerOptions Options = new JsonSerializerOptions
+        {
+            WriteIndented = true,
+            Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping
+        };
+
+        public const string LockFileName = ".lock";
+        public const string CadenceFileName = ".cadence";
+
+        private readonly string _directory;
+        private readonly Action<string> _notify;
+
+        public PageCache(string directory, Action<string> notify = null)
+        {
+            _directory = directory;
+            _notify = notify;
+        }
+
+        public string Directory => _directory;
+
+        /// <summary>Forme canonique d'un titre MediaWiki : espaces, première lettre en majuscule.</summary>
+        public static string NormalizeTitle(string title)
+        {
+            string t = (title ?? "").Replace('_', ' ').Trim();
+            while (t.Contains("  ")) t = t.Replace("  ", " ");
+            if (t.Length > 0) t = char.ToUpperInvariant(t[0]) + t.Substring(1);
+            return t;
+        }
+
+        /// <summary>
+        /// Nom de fichier sûr : caractères ASCII sûrs gardés, autres en ~XX (octets UTF-8), suffixe de hachage
+        /// (deux titres qui ne diffèrent que par la casse ne se heurtent pas sur un disque insensible à la casse).
+        /// </summary>
+        public static string FileNameFor(string title)
+        {
+            string normalized = NormalizeTitle(title);
+            var sb = new StringBuilder();
+            foreach (byte b in Encoding.UTF8.GetBytes(normalized))
+            {
+                char c = (char)b;
+                if (b < 128 && (char.IsLetterOrDigit(c) || c == '-' || c == '(' || c == ')' || c == ','))
+                    sb.Append(c);
+                else if (c == ' ')
+                    sb.Append('_');
+                else
+                    sb.Append('~').Append(b.ToString("X2"));
+                if (sb.Length >= 80) break;
+            }
+            byte[] hash = SHA256.HashData(Encoding.UTF8.GetBytes(normalized));
+            string suffix = Convert.ToHexString(hash, 0, 4).ToLowerInvariant();
+            return sb.ToString() + "-" + suffix + ".json";
+        }
+
+        public string PathFor(string title) => Path.Combine(_directory, FileNameFor(title));
+
+        /// <summary>
+        /// Fiche de la page demandée, ou null (page à redemander). Une fiche illisible, incomplète ou d'un autre titre est
+        /// signalée avant d'être remplacée. Un titre demandé que l'API a normalisé se retrouve par la fiche d'alias.
+        /// </summary>
+        public PageRecord TryRead(string title)
+        {
+            string path = PathFor(title);
+            if (!File.Exists(path)) return null;
+            try
+            {
+                var record = JsonSerializer.Deserialize<PageRecord>(File.ReadAllText(path, Encoding.UTF8), Options);
+                if (record == null || string.IsNullOrEmpty(record.Wikitext) || record.RevisionId <= 0)
+                    return Unusable(title, "fiche incomplète");
+                string wanted = NormalizeTitle(title);
+                bool sameTitle = NormalizeTitle(record.Title) == wanted;
+                bool aliased = record.Aliases != null && record.Aliases.Contains(wanted);
+                if (!sameTitle && !aliased) return Unusable(title, "titre différent");
+                return record;
+            }
+            catch (JsonException) { return Unusable(title, "JSON invalide"); }
+            catch (IOException) { return Unusable(title, "lecture impossible"); }
+            catch (UnauthorizedAccessException) { return Unusable(title, "lecture impossible"); }
+        }
+
+        private PageRecord Unusable(string title, string reason)
+        {
+            _notify?.Invoke("Cache illisible pour « " + title + " » (" + reason + ") : page redemandée, fiche remplacée.");
+            return null;
+        }
+
+        public void Write(PageRecord record) => WriteFile(PathFor(record.Title), record);
+
+        /// <summary>Écrit aussi la fiche sous le titre demandé quand l'API l'a normalisé autrement que <see cref="NormalizeTitle"/>.</summary>
+        public void WriteAlias(PageRecord record, string requestedTitle)
+        {
+            if (NormalizeTitle(requestedTitle) == NormalizeTitle(record.Title)) return;
+            var alias = new PageRecord
+            {
+                Title = record.Title, PageId = record.PageId, RevisionId = record.RevisionId,
+                RevisionTimestamp = record.RevisionTimestamp, RetrievedAt = record.RetrievedAt, Source = record.Source,
+                Permalink = record.Permalink, Wikitext = record.Wikitext, RetrievedLocalDay = record.RetrievedLocalDay,
+                Aliases = new System.Collections.Generic.List<string> { NormalizeTitle(requestedTitle) }
+            };
+            WriteFile(PathFor(requestedTitle), alias);
+        }
+
+        private void WriteFile(string path, PageRecord record)
+        {
+            try
+            {
+                System.IO.Directory.CreateDirectory(_directory);
+                string temp = path + ".tmp";
+                string json = JsonSerializer.Serialize(record, Options).Replace("\r\n", "\n");
+                File.WriteAllText(temp, json + "\n", new UTF8Encoding(false));
+                File.Move(temp, path, true);
+            }
+            catch (IOException ex) { throw new IngestionException("Arrêt : écriture du cache impossible (" + ex.GetType().Name + ")."); }
+            catch (UnauthorizedAccessException ex) { throw new IngestionException("Arrêt : écriture du cache impossible (" + ex.GetType().Name + ")."); }
+        }
+    }
+}

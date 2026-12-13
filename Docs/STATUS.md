@@ -1,6 +1,6 @@
 # STATUS
 
-Mise à jour : 2026-12-13, date d'état de `Data/` (ADR-043) commitée et poussée, après le `RatingModel` (ADR-042) ; prochaine étape : l'essai Liquipedia de trois pages (P0 n°2).
+Mise à jour : 2026-12-13, outil d'ingestion Liquipedia (hors ligne) commité et poussé, après la date d'état de `Data/` (ADR-043) ; prochaine étape : l'essai réel de trois pages, après accord de l'utilisateur (P0 n°2).
 
 ## Où on en est
 
@@ -68,6 +68,11 @@ Mise à jour : 2026-12-13, date d'état de `Data/` (ADR-043) commitée et pouss�
    - relecture par mutations corrigée ; 611 tests verts hors Unity et dans l'éditeur ;
    - session principale : `CLAUDE.md` §1 (« sans pack, toute date que couvrent les données ») et `.claude/rules/data.md` (dossier `world/data-state`, règle de départ) à aligner ;
    - l'import écrira `stateDate` (jour de l'import, `Sourced`, source « consulté le AAAA-MM-JJ »).
+0 sexies. **Outil d'ingestion Liquipedia, hors ligne, fait le 2026-12-13** :
+   - `Tools/ingestion` : API `action=query` seulement, gzip, un client, 2 s entre requêtes même d'une exécution à l'autre, verrou, cache dans `Data/_cache/liquipedia/`, arrêt sur 429 et 5xx, commande `--pages "A|B|C"` (trois titres au plus) ; `Docs/TOOLS.md` ;
+   - relu par mutations et corrigé ; 72 tests (faux serveur), aucun appel réel ;
+   - reste avant l'import complet : expiration du cache et vérification des révisions (BACKLOG P0 n°2).
+   - **Essai réel** : attend l'accord de l'utilisateur (le User-Agent transmet son adresse à Liquipedia). Lancement dans un onglet du Terminal : la variable `EM_LIQUIPEDIA_CONTACT` définie dans cette seule session, puis `dotnet run --project Tools/ingestion -- --pages "<joueur>|<équipe>|<tournoi>"`.
 2. Import Liquipedia (P0 n°2), complément de pack et noms sourcés faits ; préalables faits (date d'état de `Data/`, ADR-043) : essai borné de trois pages, puis identités, équipes et résultats sourcés dans `Data/` (liste de `Data/LICENSES.md` à tenir), blocs privés dans un pack ; `RatingModel` et méthode d'estimation faits (ADR-042), l'estimateur s'écrit avec l'import.
 3. Personnalités sourcées des joueurs les plus connus (P0 n°3) ; note de collectif et tirage des traits de fiction (P0 n°4, ADR-037).
 4. Utilisateur : activer « Keep my email private » dans GitHub (ADR-031).
@@ -75,6 +80,7 @@ Mise à jour : 2026-12-13, date d'état de `Data/` (ADR-043) commitée et pouss�
 ## Commandes utiles
 
 - Tests hors Unity : `dotnet test Tools/SimHarness/EM.Sim.Tests`.
+- Tests de l'ingestion (faux serveur, aucun réseau) : `dotnet test Tools/ingestion/EM.Ingestion.Tests`.
 - Runner : `dotnet run --project Tools/runner -- --from 2026-01-05 --years 3 --seeds 1-5 --name <sujet>` (aide : `--help`).
 - Ouvrir l'éditeur depuis un onglet du Terminal (la licence est liée à la session de l'utilisateur) : `unity open D:\JEUX\CLAUDE --batchmode --until-ready` ; état : `unity status --project-path D:\JEUX\CLAUDE` ; fermer : `unity close D:\JEUX\CLAUDE`.
 - Tests dans Unity, éditeur ouvert : `unity command test run --mode editor --project-path D:\JEUX\CLAUDE --caller plugin --skill unity-cli` (valeurs documentées de `--mode` : editor, playmode, all).
