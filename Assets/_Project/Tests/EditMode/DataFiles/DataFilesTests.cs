@@ -4,7 +4,10 @@ using EM.Data;
 using EM.Data.Validation;
 using EM.Sim.Core.Common;
 using EM.Sim.Core.Competition;
+using EM.Sim.Core.People;
+using EM.Sim.Core.Ratings;
 using EM.Sim.Games.CounterStrike.Rules;
+using EM.Tests.Fixtures;
 using NUnit.Framework;
 
 namespace EM.Tests.DataFiles
@@ -95,6 +98,83 @@ namespace EM.Tests.DataFiles
                     Assert.That(known, Is.True, club.Id + " " + snapshot.CircuitId);
                 }
             }
+        }
+
+        [Test]
+        public void The_base_game_has_one_rating_model_for_counter_strike()
+        {
+            var models = _catalog.RatingModels.FindAll(m => m.GameModuleId == "cs");
+            Assert.That(models.Count, Is.EqualTo(1));
+            var model = _catalog.RatingModelAt("cs", new DateTime(2026, 1, 5));
+            Assert.That(model, Is.Not.Null);
+            Assert.That(model, Is.SameAs(models[0]));
+            Assert.DoesNotThrow(() => new RatingCalculator(model));
+        }
+
+        /// <summary>Chaque modèle de niveau de Data/ (une ère antérieure en ajoutera), pas seulement celui du jeu de base.</summary>
+        [Test]
+        public void Every_resolved_weight_vector_of_every_rating_model_sums_to_one()
+        {
+            Assert.That(_catalog.RatingModels, Is.Not.Empty);
+            foreach (var model in _catalog.RatingModels)
+            {
+                var calculator = new RatingCalculator(model);
+                foreach (var key in TestRatings.AllKeys())
+                {
+                    double sum = 0;
+                    foreach (double weight in calculator.Weights(key))
+                    {
+                        Assert.That(weight, Is.GreaterThanOrEqualTo(0), model.Id + " " + key);
+                        sum += weight;
+                    }
+
+                    Assert.That(sum, Is.EqualTo(1).Within(TestRatings.FitTolerance), model.Id + " " + key);
+                }
+            }
+        }
+
+        /// <summary>
+        /// Le profil type de chaque clé de chaque modèle de Data/, de 1 à 20 au pas de la fixture, atteint le niveau et n'est
+        /// jamais un profil impossible.
+        /// </summary>
+        [Test]
+        public void Every_typical_profile_of_every_rating_model_is_possible()
+        {
+            Assert.That(_catalog.RatingModels, Is.Not.Empty);
+            foreach (var model in _catalog.RatingModels)
+            {
+                var calculator = new RatingCalculator(model);
+                var budget = new AttributeBudget(calculator);
+                foreach (var key in TestRatings.AllKeys())
+                {
+                    for (double level = AttributeScale.Min; level <= AttributeScale.Max; level += TestRatings.LevelStep)
+                    {
+                        var typical = budget.Typical(key, level);
+                        Assert.That(calculator.Level(typical, key), Is.EqualTo(level).Within(TestRatings.FitTolerance), model.Id + " " + key + " à " + level);
+                        var problems = budget.CheckProfile(typical, key);
+                        Assert.That(problems, Is.Empty, model.Id + " " + key + " à " + level + " : " + string.Join(" ; ", problems));
+                    }
+                }
+            }
+        }
+
+        /// <summary>
+        /// Valeurs de contrôle de la conception (ADR-042, synthèse du 2026-12-13) sur le modèle du jeu de base, à 15 : un
+        /// changement des poids de cs-moderne doit les revoir sciemment.
+        /// </summary>
+        [Test]
+        public void The_typical_profiles_of_the_base_game_match_the_design_control_values()
+        {
+            var budget = new AttributeBudget(new RatingCalculator(_catalog.RatingModelAt("cs", new DateTime(2026, 1, 5))));
+            const double level = 15;
+            const double rounding = 0.01;
+            var sniper = budget.Typical(new RoleKey(PlayerRole.Sniper, false), level);
+            Assert.That(sniper[LevelAttribute.Awp], Is.EqualTo(17.02).Within(rounding), "AWP d'un sniper");
+            Assert.That(sniper[LevelAttribute.Leadership], Is.EqualTo(13).Within(rounding), "leadership d'un sniper non IGL : niveau − inclinaison");
+            Assert.That(budget.Typical(new RoleKey(PlayerRole.Support, true), level)[LevelAttribute.Leadership], Is.EqualTo(15.30).Within(rounding), "leadership d'un support IGL");
+            var iglSniper = budget.Typical(new RoleKey(PlayerRole.Sniper, true), level);
+            Assert.That(iglSniper[LevelAttribute.Leadership], Is.EqualTo(15.35).Within(rounding), "leadership d'un sniper IGL");
+            Assert.That(iglSniper[LevelAttribute.Awp], Is.EqualTo(16.02).Within(rounding), "AWP d'un sniper IGL");
         }
 
         [Test]

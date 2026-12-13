@@ -31,6 +31,7 @@ namespace EM.Data.Validation
             run.ImpossibleDates();
             run.Overlaps();
             run.WorldParamsYears();
+            run.RatingModelPeriods();
             run.EcosystemDesignNames();
         }
 
@@ -674,6 +675,33 @@ namespace EM.Data.Validation
                         _catalog.Errors.Add("paramètres du monde " + world.Id + " : l'année " + world.Year + " du jeu " + world.GameModuleId + " est déjà documentée par " + first);
                     }
                     else seen[key] = world.Id;
+                }
+            }
+
+            // ---------- Modèles de niveau ----------
+
+            /// <summary>
+            /// Un seul modèle de niveau par jeu et par date de début (null = depuis toujours) : sinon, lequel vaut ? Et un
+            /// modèle de niveau est un choix de conception : provenance Design, jamais un fait sourcé ni une estimation.
+            /// </summary>
+            public void RatingModelPeriods()
+            {
+                var seen = new Dictionary<string, string>();
+                foreach (var model in _catalog.RatingModels)
+                {
+                    if (model == null) continue;
+                    if (model.Provenance != null && model.Provenance.Status != ProvenanceStatus.Design)
+                    {
+                        _catalog.Errors.Add("modèle de niveau " + model.Id + " : provenance Design attendue (des choix de conception, ADR-042)");
+                    }
+
+                    string from = model.ValidFrom == null ? "depuis toujours" : DatedPeriods.Day(model.ValidFrom.Value);
+                    string key = model.GameModuleId + "|" + from;
+                    if (seen.TryGetValue(key, out var first))
+                    {
+                        _catalog.Errors.Add("modèle de niveau " + model.Id + " : le jeu " + model.GameModuleId + " a déjà un modèle en vigueur à la même date (" + first + ")");
+                    }
+                    else seen[key] = model.Id;
                 }
             }
         }

@@ -8,6 +8,7 @@ using EM.Sim.Core.Common;
 using EM.Sim.Core.Competition;
 using EM.Sim.Core.Organizations;
 using EM.Sim.Core.People;
+using EM.Sim.Core.Ratings;
 using EM.Sim.Core.World;
 using EM.Sim.Games.CounterStrike.Economy;
 using EM.Sim.Games.CounterStrike.Meta;
@@ -35,8 +36,8 @@ namespace EM.Data
         /// <summary>Dossiers de Data/ où un .json est lu (premier niveau seulement) ; un .json ailleurs est une erreur de base.</summary>
         private static readonly string[] BaseFolders =
         {
-            "eras/rulesets", "world/ecosystems", "world/careers", "eras/buy-policies", "world/params", "eras/tech",
-            "teams", "players", "staff", "tournaments",
+            "eras/rulesets", "world/ecosystems", "world/careers", "eras/buy-policies", "world/params", "world/rating-models",
+            "eras/tech", "teams", "players", "staff", "tournaments",
         };
 
         /// <summary>Identifiants déjà pris, par type d'entité : identifiant → source (jeu de base ou identifiant du pack).</summary>
@@ -51,6 +52,9 @@ namespace EM.Data
         public List<ModeAProfile> ModeAProfiles { get; private set; }
         public List<BuyPolicy> BuyPolicies { get; private set; }
         public List<WorldParams> WorldParams { get; private set; }
+
+        /// <summary>Modèles du niveau global (ADR-042), un par jeu et par date de début.</summary>
+        public List<RatingModel> RatingModels { get; private set; }
         public List<TacticalTechnology> Technologies { get; private set; }
 
         /// <summary>Structures du jeu de base, puis des packs chargés.</summary>
@@ -131,6 +135,7 @@ namespace EM.Data
             catalog.BuyPolicies = catalog.LoadBase<BuyPolicy>(data, "eras/buy-policies", "profil d'achat");
             if (catalog.BuyPolicies.Count == 0) catalog.Errors.Add("aucun profil d'achat d'IGL");
             catalog.WorldParams = catalog.LoadBase<WorldParams>(data, "world/params", "paramètres du monde");
+            catalog.RatingModels = catalog.LoadBase<RatingModel>(data, "world/rating-models", "modèle de niveau");
             catalog.Technologies = catalog.LoadBase<TacticalTechnology>(data, "eras/tech", "technologie");
             catalog.Organizations.AddRange(catalog.LoadBase<Organization>(data, "teams", "organisation"));
             catalog.Players.AddRange(catalog.LoadBase<Player>(data, "players", "joueur"));
@@ -184,6 +189,28 @@ namespace EM.Data
 
             return null;
         }
+
+        /// <summary>
+        /// Modèle de niveau en vigueur à une date pour un jeu : parmi ceux du jeu dont le début est absent (depuis toujours)
+        /// ou antérieur ou égal à la date, celui qui commence le plus tard ; null s'il n'y en a pas. Parcours dans l'ordre
+        /// de chargement et comparaisons strictes : à égalité (refusée par les validateurs), le premier chargé.
+        /// </summary>
+        public RatingModel RatingModelAt(string gameModuleId, DateTime date)
+        {
+            RatingModel best = null;
+            foreach (var model in RatingModels)
+            {
+                if (model == null || !string.Equals(model.GameModuleId, gameModuleId, StringComparison.Ordinal)) continue;
+                if (model.ValidFrom != null && model.ValidFrom.Value > date) continue;
+                if (best == null || StartsLater(model.ValidFrom, best.ValidFrom)) best = model;
+            }
+
+            return best;
+        }
+
+        /// <summary>Début strictement plus tardif ; null (depuis toujours) est le plus tôt.</summary>
+        private static bool StartsLater(DateTime? candidate, DateTime? current) =>
+            candidate != null && (current == null || candidate.Value > current.Value);
 
         /// <summary>Pack d'où vient une entité d'un type donné ; null pour le jeu de base ou un identifiant inconnu.</summary>
         public string PackOf<T>(string id)

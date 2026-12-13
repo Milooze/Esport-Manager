@@ -1,6 +1,6 @@
 # STATUS
 
-Mise à jour : 2026-12-13, noms réels des circuits, paliers et du jeu sourcés dans `Data/` (ADR-041) ; prochaine étape : préalables de l'import Liquipedia (date d'état de `Data/`, `RatingModel`).
+Mise à jour : 2026-12-13, `RatingModel` (ADR-042) commité et poussé, constats de la relecture corrigés ; prochaine étape : date d'état de `Data/` (P0 n°9), puis l'essai Liquipedia de trois pages.
 
 ## Où on en est
 
@@ -57,7 +57,13 @@ Mise à jour : 2026-12-13, noms réels des circuits, paliers et du jeu sourcés 
    - recherche bornée et revérifiée source par source : `Research/ecosysteme/noms-des-circuits.md` (47 confirmés, 9 corrigés, aucun refusé ; CCT écarté faute de page lue ; ESEA Open incertain depuis janvier 2026) ;
    - un nom `Design` de `Data/` a une source et des notes, contrôlé par `DataValidator` ;
    - vérifié : 502 tests verts hors Unity et dans l'éditeur, console propre, outil code 0 ; trois tours de relecture par mutations.
-2. Import Liquipedia (P0 n°2), complément de pack et noms sourcés faits ; préalables : date d'état de `Data/` (P0 n°9) : essai borné de trois pages, puis identités, équipes et résultats sourcés dans `Data/` (liste de `Data/LICENSES.md` à tenir), blocs privés dans un pack ; `RatingModel` et méthode d'estimation des attributs avant.
+0 quater. **Niveau global `RatingModel` (ADR-042), fait le 2026-12-13** :
+   - conception : trois propositions indépendantes notées par un juge, synthèse dans `Docs/QA/2026-12-13-conception-rating-model.md` ; ADR-042 (et note à l'ADR-037 : un dossier par type) ;
+   - code : `Assets/_Project/Scripts/Sim/Core/Ratings/` (modèle, calcul du niveau et du niveau dans un rôle, explications au `DecisionLog`, budget d'attributs), `Data/world/rating-models/cs-moderne.json` (`Design`), branchement dans `GameDataCatalog`, `DataValidator` (un modèle par jeu et par date ; `Design` exigé), `DataJsonWriter`, `DataMigrator`, rapport du runner ; `Docs/DATA_SCHEMA.md` ;
+   - relecture (`Docs/QA/2026-12-13-revue-rating-model.md`) : 3 importants et 9 mineurs, corrigés ; les 8 mutations survivantes et 8 nouvelles, toutes tuées ;
+   - vérifié : 581 tests verts hors Unity et dans l'éditeur, console propre, outil code 0 ;
+   - reste avec l'import : l'estimateur d'un joueur réel (fenêtre glissante, ancre `TierParams.averageLevel`, `Estimate<T>`), montants de `WorldParams` nullables (P1 n°9).
+2. Import Liquipedia (P0 n°2), complément de pack et noms sourcés faits ; préalables : date d'état de `Data/` (P0 n°9) : essai borné de trois pages, puis identités, équipes et résultats sourcés dans `Data/` (liste de `Data/LICENSES.md` à tenir), blocs privés dans un pack ; `RatingModel` et méthode d'estimation faits (ADR-042), l'estimateur s'écrit avec l'import.
 3. Personnalités sourcées des joueurs les plus connus (P0 n°3) ; note de collectif et tirage des traits de fiction (P0 n°4, ADR-037).
 4. Utilisateur : activer « Keep my email private » dans GitHub (ADR-031).
 

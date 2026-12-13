@@ -1,12 +1,15 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Reflection;
 using EM.Data;
 using EM.Data.Json;
 using EM.Data.Migrations;
 using EM.Sim.Core.Common;
 using EM.Sim.Core.Organizations;
 using EM.Sim.Core.People;
+using EM.Sim.Core.Ratings;
 using EM.Sim.Core.World;
 using EM.Sim.Games.CounterStrike.Meta;
 using EM.Sim.Core.Competition;
@@ -31,6 +34,7 @@ namespace EM.Tests.DataFiles
             new object[] { "tournoi", (Func<IDataEntity>)(() => TestCompetitionAndMeta.Tournament()), (Func<string, IDataEntity>)(p => JsonDataLoader.LoadFile<Tournament>(p)) },
             new object[] { "technologie", (Func<IDataEntity>)(() => TestCompetitionAndMeta.Technology()), (Func<string, IDataEntity>)(p => JsonDataLoader.LoadFile<TacticalTechnology>(p)) },
             new object[] { "paramètres du monde", (Func<IDataEntity>)(() => TestWorld.WorldParams()), (Func<string, IDataEntity>)(p => JsonDataLoader.LoadFile<WorldParams>(p)) },
+            new object[] { "modèle de niveau", (Func<IDataEntity>)(() => TestRatings.Model()), (Func<string, IDataEntity>)(p => JsonDataLoader.LoadFile<RatingModel>(p)) },
             new object[] { "manifeste", (Func<IDataEntity>)(() => TestPacks.Manifest("reel-test", PackKind.Real)), (Func<string, IDataEntity>)(p => JsonDataLoader.LoadFile<PackManifest>(p)) },
         };
 
@@ -45,6 +49,34 @@ namespace EM.Tests.DataFiles
                 Assert.That(loaded.Validate(), Is.Empty, name + " : " + string.Join(" ; ", loaded.Validate()));
                 Assert.That(DataJsonWriter.Serialize(loaded), Is.EqualTo(DataJsonWriter.Serialize(original)), name);
             }
+        }
+
+        /// <summary>
+        /// Chaque dossier que lit le catalogue est connu du migrateur (sinon ses fichiers ne migrent pas) et de l'écrivain,
+        /// et l'écrivain n'écrit que là où le catalogue lit (relecture du 2026-12-13, constat 10). Listes privées, lues par
+        /// réflexion : un nouveau type oublié dans l'une d'elles fait échouer ce test.
+        /// </summary>
+        [Test]
+        public void Every_base_folder_is_known_to_the_migrator_and_the_writer()
+        {
+            var read = PrivateStatic<string[]>(typeof(GameDataCatalog), "BaseFolders");
+            var migrated = PrivateStatic<string[]>(typeof(DataMigrator), "DataFolders");
+            var written = PrivateStatic<Dictionary<Type, string>>(typeof(DataJsonWriter), "DataFolders");
+            Assert.That(read, Is.Not.Empty);
+            foreach (var folder in read)
+            {
+                Assert.That(migrated, Has.Member(folder), "migrateur : " + folder);
+                Assert.That(written.Values.ToList(), Has.Member(folder), "écrivain : " + folder);
+            }
+
+            foreach (var folder in written.Values) Assert.That(read, Has.Member(folder), "l'écrivain écrit hors des dossiers lus : " + folder);
+        }
+
+        private static T PrivateStatic<T>(Type type, string name)
+        {
+            var field = type.GetField(name, BindingFlags.NonPublic | BindingFlags.Static);
+            Assert.That(field, Is.Not.Null, type.Name + "." + name);
+            return (T)field.GetValue(null);
         }
 
         [Test]

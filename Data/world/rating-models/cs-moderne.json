@@ -1,0 +1,132 @@
+{
+  "schemaVersion": 1,
+  "id": "cs-moderne",
+  "gameModuleId": "cs",
+  "validFrom": null,
+  "roles": [
+    {
+      "role": "Rifler",
+      "keyAttribute": "Aim",
+      "weights": [
+        { "attribute": "Aim", "weight": 0.22 },
+        { "attribute": "Reflexes", "weight": 0.14 },
+        { "attribute": "RecoilControl", "weight": 0.12 },
+        { "attribute": "Positioning", "weight": 0.14 },
+        { "attribute": "Utility", "weight": 0.12 },
+        { "attribute": "GameSense", "weight": 0.16 },
+        { "attribute": "Communication", "weight": 0.1 },
+        { "attribute": "Awp", "weight": 0 },
+        { "attribute": "Leadership", "weight": 0 }
+      ]
+    },
+    {
+      "role": "Entry",
+      "keyAttribute": "Reflexes",
+      "weights": [
+        { "attribute": "Aim", "weight": 0.22 },
+        { "attribute": "Reflexes", "weight": 0.2 },
+        { "attribute": "RecoilControl", "weight": 0.12 },
+        { "attribute": "Positioning", "weight": 0.12 },
+        { "attribute": "Utility", "weight": 0.08 },
+        { "attribute": "GameSense", "weight": 0.16 },
+        { "attribute": "Communication", "weight": 0.1 },
+        { "attribute": "Awp", "weight": 0 },
+        { "attribute": "Leadership", "weight": 0 }
+      ]
+    },
+    {
+      "role": "SecondEntry",
+      "keyAttribute": "Aim",
+      "weights": [
+        { "attribute": "Aim", "weight": 0.24 },
+        { "attribute": "Reflexes", "weight": 0.14 },
+        { "attribute": "RecoilControl", "weight": 0.12 },
+        { "attribute": "Positioning", "weight": 0.14 },
+        { "attribute": "Utility", "weight": 0.1 },
+        { "attribute": "GameSense", "weight": 0.16 },
+        { "attribute": "Communication", "weight": 0.1 },
+        { "attribute": "Awp", "weight": 0 },
+        { "attribute": "Leadership", "weight": 0 }
+      ]
+    },
+    {
+      "role": "Support",
+      "keyAttribute": "Utility",
+      "weights": [
+        { "attribute": "Aim", "weight": 0.17 },
+        { "attribute": "Reflexes", "weight": 0.11 },
+        { "attribute": "RecoilControl", "weight": 0.12 },
+        { "attribute": "Positioning", "weight": 0.14 },
+        { "attribute": "Utility", "weight": 0.2 },
+        { "attribute": "GameSense", "weight": 0.16 },
+        { "attribute": "Communication", "weight": 0.1 },
+        { "attribute": "Awp", "weight": 0 },
+        { "attribute": "Leadership", "weight": 0 }
+      ]
+    },
+    {
+      "role": "Lurker",
+      "keyAttribute": "Positioning",
+      "weights": [
+        { "attribute": "Aim", "weight": 0.22 },
+        { "attribute": "Reflexes", "weight": 0.12 },
+        { "attribute": "RecoilControl", "weight": 0.12 },
+        { "attribute": "Positioning", "weight": 0.2 },
+        { "attribute": "Utility", "weight": 0.08 },
+        { "attribute": "GameSense", "weight": 0.2 },
+        { "attribute": "Communication", "weight": 0.06 },
+        { "attribute": "Awp", "weight": 0 },
+        { "attribute": "Leadership", "weight": 0 }
+      ]
+    },
+    {
+      "role": "Sniper",
+      "keyAttribute": "Awp",
+      "weights": [
+        { "attribute": "Aim", "weight": 0.1 },
+        { "attribute": "Reflexes", "weight": 0.14 },
+        { "attribute": "RecoilControl", "weight": 0.04 },
+        { "attribute": "Positioning", "weight": 0.14 },
+        { "attribute": "Utility", "weight": 0.06 },
+        { "attribute": "GameSense", "weight": 0.16 },
+        { "attribute": "Communication", "weight": 0.06 },
+        { "attribute": "Awp", "weight": 0.3 },
+        { "attribute": "Leadership", "weight": 0 }
+      ]
+    }
+  ],
+  "igl": {
+    "share": 0.35,
+    "defaultPosition": "Rifler",
+    "keyAttribute": "Leadership",
+    "weights": [
+      { "attribute": "Aim", "weight": 0 },
+      { "attribute": "Reflexes", "weight": 0 },
+      { "attribute": "RecoilControl", "weight": 0 },
+      { "attribute": "Positioning", "weight": 0 },
+      { "attribute": "Utility", "weight": 0.1 },
+      { "attribute": "GameSense", "weight": 0.25 },
+      { "attribute": "Communication", "weight": 0.2 },
+      { "attribute": "Awp", "weight": 0 },
+      { "attribute": "Leadership", "weight": 0.45 }
+    ]
+  },
+  "familiarity": {
+    "fullFamiliarity": 15,
+    "maxPenalty": 3,
+    "heldRoleDefault": 15,
+    "relatedRoleDefault": 8,
+    "otherRoleDefault": 1,
+    "relatedRoles": ["Rifler", "Entry", "SecondEntry", "Support", "Lurker"]
+  },
+  "profile": {
+    "maxSpread": 6,
+    "keyAttributeMaxBelow": 1,
+    "typicalTilt": 2
+  },
+  "provenance": {
+    "status": "Design",
+    "sources": ["Research/genre/football-manager.md, section « Pour le jeu » (le CA comme budget, réparti selon des poids propres au poste)"],
+    "notes": "Modèle de niveau global (ADR-042) : moyenne pondérée de neuf attributs par rôle de position, couche IGL, pénalité de familiarité, règles du budget d'attributs. Poids pensés pour Counter-Strike 2 ; une ère antérieure ajoutera un fichier daté et celui-ci prendra une date. Aucune valeur historique : la pondération réelle de Football Manager n'a pas pu être lue (question ouverte du même fichier). Choix de jeu, à recalibrer en phase 5 contre le moteur de round."
+  }
+}

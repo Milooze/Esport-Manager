@@ -74,6 +74,7 @@ namespace EM.Runner
                 new[] { "Membres du staff", Number(catalog.Staff.Count), Provenances(catalog.Staff, s => s.Provenance) },
                 new[] { "Tournois", Number(catalog.Tournaments.Count), Provenances(catalog.Tournaments, t => t.Provenance) },
                 new[] { "Paramètres annuels du monde", Number(catalog.WorldParams.Count), Provenances(catalog.WorldParams, w => w.Provenance) },
+                new[] { "Modèles de niveau", Number(catalog.RatingModels.Count), Provenances(catalog.RatingModels, m => m.Provenance) },
                 new[] { "Technologies tactiques", Number(catalog.Technologies.Count), Provenances(catalog.Technologies, t => t.Provenance) },
                 new[] { "Profils d'achat d'IGL", Number(catalog.BuyPolicies.Count), Provenances(catalog.BuyPolicies, b => b.Provenance) },
             });

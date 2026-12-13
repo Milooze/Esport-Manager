@@ -31,6 +31,7 @@ namespace EM.Tests.DataFiles
             new object[] { "world/ecosystems", "écosystème", null },
             new object[] { "world/careers", "profil", null },
             new object[] { "world/params", "paramètres du monde", (Func<object>)(() => TestWorld.WorldParams()) },
+            new object[] { "world/rating-models", "modèle de niveau", null },
             new object[] { "teams", "organisation", null },
             new object[] { "players", "joueur", (Func<object>)(() => TestPeople.FictionalPlayer()) },
             new object[] { "staff", "staff", (Func<object>)(() => TestPeople.FictionalStaff()) },
@@ -46,6 +47,7 @@ namespace EM.Tests.DataFiles
             new object[] { "EcosystemDefinition", (Func<Provenance, List<string>>)(p => { var x = TestWorld.Ecosystem(); x.Provenance = p; return x.Validate(); }) },
             new object[] { "ModeAProfile", (Func<Provenance, List<string>>)(p => { var x = TestWorld.ModeA(); x.Provenance = p; return x.Validate(); }) },
             new object[] { "WorldParams", (Func<Provenance, List<string>>)(p => { var x = TestWorld.WorldParams(); x.Provenance = p; return x.Validate(); }) },
+            new object[] { "RatingModel", (Func<Provenance, List<string>>)(p => { var x = TestRatings.Model(); x.Provenance = p; return x.Validate(); }) },
             new object[] { "Organization", (Func<Provenance, List<string>>)(p => { var x = TestWorld.Organization(); x.Provenance = p; return x.Validate(); }) },
             new object[] { "Player", (Func<Provenance, List<string>>)(p => { var x = TestPeople.FictionalPlayer(); x.Provenance = p; return x.Validate(); }) },
             new object[] { "StaffMember", (Func<Provenance, List<string>>)(p => { var x = TestPeople.FictionalStaff(); x.Provenance = p; return x.Validate(); }) },
@@ -118,6 +120,28 @@ namespace EM.Tests.DataFiles
             Assert.That(validateWith(new Provenance()), Does.Contain("statut de provenance manquant ou Unknown"), type);
             Assert.That(validateWith(new Provenance { Status = (ProvenanceStatus)42 }), Does.Contain("statut de provenance inconnu : 42"), type);
             Assert.That(validateWith(TestWorld.TestProvenance()), Is.Empty, type);
+        }
+
+        [Test]
+        public void A_rating_model_without_valid_from_is_refused()
+        {
+            var e = Assert.Throws<InvalidDataException>(() => LoadWithModifiedFile("world/rating-models", null, json =>
+                Assert.That(json.Remove("validFrom"), Is.True)));
+            StringAssert.Contains("validFrom", e.Message);
+        }
+
+        [Test]
+        public void A_rating_model_with_an_unknown_attribute_or_role_is_refused()
+        {
+            var attribute = Assert.Throws<InvalidDataException>(() => LoadWithModifiedFile("world/rating-models", null, json =>
+                json["roles"][0]["weights"][0]["attribute"] = "Unknown"));
+            StringAssert.Contains("Unknown", attribute.Message);
+            var role = Assert.Throws<InvalidDataException>(() => LoadWithModifiedFile("world/rating-models", null, json =>
+                json["igl"]["defaultPosition"] = "Goalkeeper"));
+            StringAssert.Contains("PlayerRole", role.Message);
+            var weight = Assert.Throws<InvalidDataException>(() => LoadWithModifiedFile("world/rating-models", null, json =>
+                Assert.That(((JObject)json["roles"][0]["weights"][0]).Remove("weight"), Is.True)));
+            StringAssert.Contains("roles[0].weights[0].weight", weight.Message);
         }
 
         [TestCase(-0.01)]

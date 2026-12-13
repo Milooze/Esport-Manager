@@ -2,6 +2,18 @@
 
 Format : une section par jalon, du plus récent au plus ancien.
 
+## Non publié — niveau global `RatingModel` (2026-12-13, ADR-042)
+
+- Espace de noms `EM.Sim.Core.Ratings` :
+  - `RatingModel` (un vecteur de poids par rôle de position, couche IGL, familiarité, règles du budget ; `Validate()`) ;
+  - `LevelAttribute` et `LevelAttributes` (neuf attributs du niveau, lecture et écriture d'un instantané), `AttributeVector`, `RoleKey` ;
+  - `RatingCalculator` : `Level`, `Explain`, `Familiarity`, `FamiliarityPenalty`, `LevelInRole`, `ExplainInRole` (familiarité lue, origine, pénalité, plancher, au `DecisionLog`), `Overall` ;
+  - `AttributeBudget` : `Fit` (cible atteinte exactement, attribut clé au-dessus de niveau − marge), `Typical`, `CheckProfile` (messages sans valeur).
+- `Data/world/rating-models/cs-moderne.json` (`Design`, à calibrer en phase 5). Branché dans `GameDataCatalog` (`RatingModels`, `RatingModelAt(jeu, date)`), `DataValidator` (un modèle par jeu et par date de début ; provenance `Design` exigée), `DataJsonWriter`, `DataMigrator` ; rapport du runner (nombre de modèles).
+- `Docs/DATA_SCHEMA.md` : section `RatingModel` ; ADR-042 (conception par trois propositions notées, `Docs/QA/2026-12-13-conception-rating-model.md`) ; note à l'ADR-037 (un dossier par type).
+- Relecture adversariale (`Docs/QA/2026-12-13-revue-rating-model.md`) : 3 constats importants et 9 mineurs corrigés. Profil type toujours possible par construction ; tous les modèles de `Data/` contrôlés au pas de 0,25 ; correspondance attribut ↔ champ testée champ par champ ; profils types figés ; bornes de `Validate()` ; rôles voisins absents refusés ; dossiers du catalogue connus du migrateur et de l'écrivain. Les 8 mutations survivantes et 8 mutations du code ajouté sont tuées.
+- Tests : `RatingModelTests`, `AttributeBudgetTests`, fixture `TestRatings`, ajouts à `DataFilesTests`, `DataValidationTests`, `DataValidatorTests`, `WriterAndMigrationTests` ; 581 tests verts hors Unity et dans l'éditeur, console sans erreur ni avertissement.
+
 ## Non publié — noms réels des paliers, circuits et du jeu (2026-12-12, ADR-041)
 
 - `TierDefinition` et `CircuitDefinition` : `NameProvenance` obligatoire (`[MustBeWritten]`, clé `nameProvenance`) ; `EcosystemDefinition.Validate()` refuse un nom sans provenance, un statut autre que `Sourced` ou `Design`, un `Sourced` sans source, un doute sans notes.

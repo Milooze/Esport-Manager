@@ -4,11 +4,13 @@ using System.IO;
 using System.Linq;
 using System.Reflection;
 using EM.Data;
+using EM.Data.Json;
 using EM.Data.Validation;
 using EM.Sim.Core.Common;
 using EM.Sim.Core.Competition;
 using EM.Sim.Core.Organizations;
 using EM.Sim.Core.People;
+using EM.Sim.Core.Ratings;
 using EM.Sim.Core.World;
 using EM.Sim.Games.CounterStrike.Meta;
 using EM.Sim.Games.CounterStrike.Rules;
@@ -39,6 +41,7 @@ namespace EM.Tests.DataFiles
             public Tournament Tournament = TestCompetitionAndMeta.Tournament();
             public List<TacticalTechnology> Technologies = new List<TacticalTechnology> { BaseTechnology(), TestCompetitionAndMeta.Technology() };
             public List<WorldParams> Params = new List<WorldParams> { TestWorld.WorldParams() };
+            public List<RatingModel> RatingModels = new List<RatingModel>();
 
             public World()
             {
@@ -103,6 +106,7 @@ namespace EM.Tests.DataFiles
                 root.WriteBase("tournaments", world.Tournament);
                 foreach (var tech in world.Technologies) root.WriteBase("eras/tech", tech);
                 foreach (var param in world.Params) root.WriteBase("world/params", param);
+                foreach (var model in world.RatingModels) root.WriteBase("world/rating-models", model);
                 extra?.Invoke(root);
                 return GameDataCatalog.Load(root.Root, packs.Length == 0 ? null : packs);
             }
@@ -586,6 +590,94 @@ namespace EM.Tests.DataFiles
                 w.Params.Add(otherYear);
                 w.Params.Add(otherGame);
             }));
+        }
+
+        // --- Modèles de niveau : un par jeu et par date de début ---
+
+        /// <summary>Le modèle de niveau du jeu de base, lu dans Data/ (fichier réel, pas une fixture).</summary>
+        private static RatingModel BaseRatingModel() =>
+            JsonDataLoader.LoadFile<RatingModel>(Path.Combine(ProjectPaths.DataDirectory(DataFilesTests.FindRoot()), "world", "rating-models", "cs-moderne.json"));
+
+        [Test]
+        public void Two_rating_models_of_a_game_in_force_at_the_same_date_are_an_error()
+        {
+            var copy = BaseRatingModel();
+            copy.Id = "cs-moderne-copie";
+            var catalog = Load(w =>
+            {
+                w.RatingModels.Add(BaseRatingModel());
+                w.RatingModels.Add(copy);
+            });
+
+            // Lecture dans l'ordre ordinal des fichiers : « cs-moderne-copie.json » avant « cs-moderne.json ».
+            Assert.That(catalog.Errors, Has.Member("modèle de niveau cs-moderne : le jeu cs a déjà un modèle en vigueur à la même date (cs-moderne-copie)"), string.Join("\n", catalog.Errors));
+            Assert.That(catalog.Errors.Count, Is.EqualTo(1), string.Join("\n", catalog.Errors));
+        }
+
+        [Test]
+        public void Rating_models_of_different_dates_or_games_are_accepted_and_the_latest_in_force_is_chosen()
+        {
+            var dated = BaseRatingModel();
+            dated.Id = "cs-futur";
+            dated.ValidFrom = new DateTime(2030, 1, 1);
+            var otherGame = BaseRatingModel();
+            otherGame.Id = "autre-jeu-moderne";
+            otherGame.GameModuleId = "autre-jeu";
+            var catalog = Load(w =>
+            {
+                w.RatingModels.Add(BaseRatingModel());
+                w.RatingModels.Add(dated);
+                w.RatingModels.Add(otherGame);
+            });
+
+            AssertClean(catalog);
+            Assert.That(catalog.RatingModelAt("cs", new DateTime(2029, 12, 31)).Id, Is.EqualTo("cs-moderne"));
+            Assert.That(catalog.RatingModelAt("cs", new DateTime(2030, 1, 1)).Id, Is.EqualTo("cs-futur"));
+            Assert.That(catalog.RatingModelAt("autre-jeu", new DateTime(2026, 1, 5)).Id, Is.EqualTo("autre-jeu-moderne"));
+            Assert.That(catalog.RatingModelAt("jeu-absent", new DateTime(2026, 1, 5)), Is.Null);
+
+            var onlyDated = Load(w => w.RatingModels.Add(dated));
+            Assert.That(onlyDated.RatingModelAt("cs", new DateTime(2029, 12, 31)), Is.Null, "aucun modèle en vigueur avant le premier début");
+        }
+
+        /// <summary>
+        /// Une ère de plus, puis le modèle moderne daté : trois modèles (depuis toujours, 2012, 2023), le plus récent en
+        /// vigueur gagne, quel que soit l'ordre de lecture des fichiers (relecture du 2026-12-13, constat 6).
+        /// </summary>
+        [Test]
+        public void The_rating_model_in_force_is_the_latest_started_among_several_dated_ones()
+        {
+            var always = BaseRatingModel();
+            always.Id = "cs-c-origines";
+            always.ValidFrom = null;
+            var global = BaseRatingModel();
+            global.Id = "cs-b-global-offensive";
+            global.ValidFrom = new DateTime(2012, 8, 21);
+            var modern = BaseRatingModel();
+            modern.Id = "cs-a-cs2";
+            modern.ValidFrom = new DateTime(2023, 9, 27);
+            var catalog = Load(w =>
+            {
+                w.RatingModels.Add(always);
+                w.RatingModels.Add(global);
+                w.RatingModels.Add(modern);
+            });
+
+            AssertClean(catalog);
+            Assert.That(catalog.RatingModelAt("cs", new DateTime(2011, 1, 1)).Id, Is.EqualTo("cs-c-origines"));
+            Assert.That(catalog.RatingModelAt("cs", new DateTime(2012, 8, 21)).Id, Is.EqualTo("cs-b-global-offensive"), "début inclus");
+            Assert.That(catalog.RatingModelAt("cs", new DateTime(2015, 6, 1)).Id, Is.EqualTo("cs-b-global-offensive"));
+            Assert.That(catalog.RatingModelAt("cs", new DateTime(2024, 6, 1)).Id, Is.EqualTo("cs-a-cs2"));
+        }
+
+        /// <summary>Un modèle de niveau est un choix de conception : une autre provenance est une erreur (constat 11).</summary>
+        [Test]
+        public void A_rating_model_that_is_not_design_is_an_error()
+        {
+            var unverified = BaseRatingModel();
+            unverified.Provenance.Status = ProvenanceStatus.Unverified;
+            var catalog = Load(w => w.RatingModels.Add(unverified));
+            Assert.That(catalog.Errors, Is.EqualTo(new[] { "modèle de niveau cs-moderne : provenance Design attendue (des choix de conception, ADR-042)" }), string.Join("\n", catalog.Errors));
         }
 
         // --- Routage : base dans Errors, pack dans PackIssues ---

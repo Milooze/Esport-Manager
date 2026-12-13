@@ -9,6 +9,7 @@ using EM.Sim.Core.Common;
 using EM.Sim.Core.Competition;
 using EM.Sim.Core.Organizations;
 using EM.Sim.Core.People;
+using EM.Sim.Core.Ratings;
 using EM.Sim.Core.World;
 using EM.Sim.Games.CounterStrike.Economy;
 using EM.Sim.Games.CounterStrike.Meta;
@@ -64,6 +65,7 @@ namespace EM.Data.Json
             { typeof(ModeAProfile), "world/careers" },
             { typeof(BuyPolicy), "eras/buy-policies" },
             { typeof(WorldParams), "world/params" },
+            { typeof(RatingModel), "world/rating-models" },
             { typeof(TacticalTechnology), "eras/tech" },
         };
 
