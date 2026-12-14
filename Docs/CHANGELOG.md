@@ -2,6 +2,13 @@
 
 Format : une section par jalon, du plus récent au plus ancien.
 
+## Non publié — codes d'équipe vérifiés (2026-12-15, ADR-045 précisé)
+
+- Relecture QA 14 corrigée : seuls les liens de l'espace de noms principal sont retenus ; chaque page est vérifiée par `action=query&prop=info&redirects=1` (50 titres, 2 s) ; page manquante = code non résolu, redirection suivie ; `--results` n'utilise que des codes vérifiés et exige que chaque équipe classée soit une page de la table.
+- Une seule normalisation des codes pour le collecteur et `MatchReader` ; codes contenant `[[`, `{{` ou `|` refusés ; équipe listée deux fois signalée ; `teamcodes.json` validé à la lecture ; `--refresh-codes` ; rien n'est envoyé si une sous-page manque ; `.cadence-expand` illisible impose 30 s.
+- Le jour des codes entre dans le constat « pages lues des jours différents » (bloquant, comme pour les pages, ADR-043).
+- 263 tests (`EM.Ingestion.Tests`) ; 6 mutations tuées. Aucun appel réel.
+
 ## Non publié — résolution des codes d'équipe (2026-12-14, ADR-045)
 
 - ADR-045 (amende l'ADR-044) : les codes d'équipe des matchs se résolvent par une requête `action=expandtemplates` par lot (`{{Team|code}}`, premier lien vers une page d'équipe), au plus une toutes les 30 s, jamais pour les résultats.

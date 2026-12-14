@@ -135,9 +135,7 @@ namespace EM.Ingestion
             foreach (WikiTemplate t in WikiParser.Parse(opponentValue, null))
             {
                 if (!t.NameIs("TeamOpponent")) continue;
-                string code = t.Positional(1);
-                if (string.IsNullOrWhiteSpace(code)) return null;
-                return code.Trim().ToLowerInvariant();
+                return TeamCodeRules.Normalize(t.Positional(1)); // null si vide ou refusé : le match est alors illisible et bloque
             }
             return null;
         }

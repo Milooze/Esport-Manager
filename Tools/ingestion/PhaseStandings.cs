@@ -201,10 +201,26 @@ namespace EM.Ingestion
             }
             outcome.Teams.AddRange(wins.Keys.OrderBy(x => x, StringComparer.Ordinal));
 
-            var listed = table.Params.Where(p => p.Key != null && TeamKey.IsMatch(p.Key) && !string.IsNullOrWhiteSpace(p.Value))
-                .Select(p => p.Value.Trim().ToLowerInvariant()).Select(c => map == null ? c : map(c)).ToList();
-            if (map != null) listed = listed.Distinct(StringComparer.Ordinal).ToList(); // deux alias d'une même équipe
-            if (listed.Count > 0 && !listed.OrderBy(x => x, StringComparer.Ordinal).SequenceEqual(outcome.Teams))
+            var listed = new List<string>();
+            bool listProblem = false;
+            foreach (WikiParam p in table.Params)
+            {
+                if (p.Key == null || !TeamKey.IsMatch(p.Key) || string.IsNullOrWhiteSpace(p.Value)) continue;
+                string c = TeamCodeRules.Normalize(p.Value);
+                if (c == null)
+                {
+                    outcome.Issues.Add("code d'équipe illisible dans la liste du tableau suisse : « " + p.Value.Trim() + " »");
+                    listProblem = true;
+                    continue;
+                }
+                listed.Add(map == null ? c : map(c));
+            }
+            foreach (string twice in listed.GroupBy(x => x, StringComparer.Ordinal).Where(g => g.Count() > 1).Select(g => g.Key).OrderBy(x => x, StringComparer.Ordinal))
+            {
+                outcome.Issues.Add("équipe listée deux fois dans le tableau suisse : " + twice);
+                listProblem = true;
+            }
+            if (!listProblem && listed.Count > 0 && !listed.OrderBy(x => x, StringComparer.Ordinal).SequenceEqual(outcome.Teams))
                 outcome.Issues.Add("les équipes du tableau (" + listed.Count + ") ne sont pas celles des matchs (" + outcome.Teams.Count + ")");
 
             foreach (string team in outcome.Teams)

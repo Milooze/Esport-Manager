@@ -569,12 +569,14 @@ namespace EM.Ingestion.Tests
         }
 
         [Test]
-        public void CompleteTournamentExitsZeroAndPrintsRangesWithoutContactOrRequest()
+        public void CompleteTournamentWithoutCodeCacheExitsOneAndPrintsRangesWithoutContactOrRequest()
         {
             string bracket = Fixtures.Bracket(new[] { "t01", "t04", "t03", "t02" }, out _);
             Cache(Fixtures.Page("Mini", Fixtures.MainPage("1,1,2", "|tournament1=Mini/Finale", 4)), Fixtures.Page("Mini/Finale", bracket));
             var (code, output, error) = Run("--results", "Mini");
-            Assert.That(code, Is.EqualTo(0), error + output);
+            // Sans cache de codes, les plages portent des codes d'équipe : le classement n'est pas utilisable (m5, code 1).
+            Assert.That(code, Is.EqualTo(1), error + output);
+            Assert.That(output, Does.Contain("Codes non résolus : lancer --teamcodes"));
             Assert.That(output, Does.Contain("   1 : t01"));
             Assert.That(output, Does.Contain("   3-4 : t03, t04"));
             Assert.That(output, Does.Contain("Page lue : Mini/Finale"));

@@ -32,20 +32,28 @@ namespace EM.Ingestion
     {
         private readonly string _path;
 
-        public CadenceState(string path) { _path = path; }
+        /// <param name="unreadableMeansNow">Vrai : un fichier présent mais illisible est traité comme une requête à l'instant même (attente pleine, m8).</param>
+        public CadenceState(string path, bool unreadableMeansNow = false) { _path = path; UnreadableMeansNow = unreadableMeansNow; }
+
+        public bool UnreadableMeansNow { get; }
+
+        /// <summary>Vrai si la dernière lecture a trouvé un fichier présent mais illisible.</summary>
+        public bool Unreadable { get; private set; }
 
         public DateTimeOffset? Read()
         {
+            Unreadable = false;
             try
             {
                 if (!File.Exists(_path)) return null;
                 string text = File.ReadAllText(_path, Encoding.UTF8).Trim();
                 if (DateTimeOffset.TryParse(text, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out DateTimeOffset value))
                     return value;
+                Unreadable = true;
                 return null;
             }
-            catch (IOException) { return null; }
-            catch (UnauthorizedAccessException) { return null; }
+            catch (IOException) { Unreadable = true; return null; }
+            catch (UnauthorizedAccessException) { Unreadable = true; return null; }
         }
 
         public void Write(DateTimeOffset value)
@@ -108,6 +116,8 @@ namespace EM.Ingestion
             _state = state;
             _interval = interval;
             _lastRequest = state?.Read();
+            if (_lastRequest == null && state != null && state.UnreadableMeansNow && state.Unreadable)
+                _lastRequest = clock.UtcNow; // état illisible : on suppose une requête à l'instant, donc l'attente pleine
         }
 
         public async Task WaitTurnAsync(CancellationToken cancellationToken)

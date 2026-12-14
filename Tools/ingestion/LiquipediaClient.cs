@@ -237,6 +237,126 @@ namespace EM.Ingestion
             }
         }
 
+        /// <summary>État d'une page d'équipe contrôlée par prop=info.</summary>
+        public enum PageStatus { Exists, Redirect, Missing, Invalid, OtherNamespace, Absent }
+
+        public sealed class PageCheck
+        {
+            public string Requested { get; set; }
+            public PageStatus Status { get; set; }
+
+            /// <summary>Titre final (page ou cible de la redirection) pour Exists et Redirect.</summary>
+            public string Page { get; set; }
+
+            public string Detail { get; set; }
+            public bool Ok => Status == PageStatus.Exists || Status == PageStatus.Redirect;
+        }
+
+        public static string BuildInfoQuery(IReadOnlyList<string> titles)
+        {
+            var parts = new List<string>
+            {
+                "action=query",
+                "prop=info",
+                "redirects=1",
+                "format=json",
+                "formatversion=2",
+                "titles=" + Uri.EscapeDataString(string.Join("|", titles))
+            };
+            return ApiUrl + "?" + string.Join("&", parts);
+        }
+
+        /// <summary>
+        /// Contrôle d'existence (I1) : une requête action=query&amp;prop=info&amp;redirects=1 pour 50 titres au plus (cadence de 2 s,
+        /// jamais action=parse). Une page manquante, un titre invalide ou un autre espace de noms rendent le code non résolu ;
+        /// une redirection est suivie vers sa cible. Réponse de forme inattendue ou avec « continue » : IngestionException.
+        /// </summary>
+        public async Task<Dictionary<string, PageCheck>> VerifyPagesAsync(IReadOnlyList<string> titles, CancellationToken ct)
+        {
+            if (titles.Count == 0 || titles.Count > MaxTitlesPerRequest)
+                throw new IngestionException("Arrêt : nombre de titres invalide pour une requête (" + titles.Count + ").");
+            string body = await GetBodyAsync(BuildInfoQuery(titles), ct).ConfigureAwait(false);
+            JsonDocument doc;
+            try { doc = JsonDocument.Parse(body); }
+            catch (JsonException) { throw new IngestionException("Arrêt : la réponse n'est pas du JSON."); }
+            using (doc)
+            {
+                JsonElement root = doc.RootElement;
+                if (TryProp(root, "error", out JsonElement err))
+                {
+                    string info = TryProp(err, "code", out JsonElement c) ? c.ToString() : "inconnue";
+                    throw new IngestionException("Arrêt : l'API renvoie une erreur (code " + info + ").");
+                }
+                if (!TryProp(root, "query", out JsonElement query) || !TryProp(query, "pages", out JsonElement pages)
+                    || pages.ValueKind != JsonValueKind.Array)
+                    throw new IngestionException("Arrêt : la réponse n'a pas la forme attendue (query.pages).");
+                if (TryProp(root, "continue", out _))
+                    throw new IngestionException("Arrêt : réponse incomplète (champ « continue »). Rien n'a été mis en cache.");
+                if (TryProp(root, "warnings", out _))
+                    Warnings.Add("l'API signale des avertissements (champ « warnings ») ; relis la réponse avant de t'y fier.");
+
+                Dictionary<string, string> normalized = ReadFromTo(query, "normalized");
+                Dictionary<string, string> redirects = ReadFromTo(query, "redirects");
+                var byTitle = new Dictionary<string, JsonElement>(StringComparer.Ordinal);
+                foreach (JsonElement page in pages.EnumerateArray())
+                {
+                    if (page.ValueKind != JsonValueKind.Object) throw new IngestionException("Arrêt : la réponse n'a pas la forme attendue (page).");
+                    if (TryProp(page, "title", out JsonElement t) && t.ValueKind == JsonValueKind.String) byTitle[t.GetString()] = page;
+                }
+
+                var result = new Dictionary<string, PageCheck>(StringComparer.Ordinal);
+                foreach (string requested in titles)
+                {
+                    var check = new PageCheck { Requested = requested };
+                    result[requested] = check;
+                    string key = normalized.TryGetValue(requested, out string n) ? n : requested;
+                    bool followed = false;
+                    for (int hops = 0; hops < 10 && redirects.TryGetValue(key, out string to); hops++) { key = to; followed = true; }
+                    if (!byTitle.TryGetValue(key, out JsonElement pg))
+                    {
+                        check.Status = PageStatus.Absent;
+                        check.Detail = "absente de la réponse";
+                        continue;
+                    }
+                    if (TryProp(pg, "missing", out JsonElement m) && m.ValueKind == JsonValueKind.True)
+                    {
+                        check.Status = PageStatus.Missing;
+                        check.Detail = "page manquante : " + key;
+                        continue;
+                    }
+                    if (TryProp(pg, "invalid", out JsonElement inv) && inv.ValueKind == JsonValueKind.True)
+                    {
+                        check.Status = PageStatus.Invalid;
+                        check.Detail = "titre invalide : " + key;
+                        continue;
+                    }
+                    if (!TryProp(pg, "ns", out JsonElement ns) || !TryInt(ns, out long nsValue))
+                        throw new IngestionException("Arrêt : la réponse n'a pas la forme attendue (ns).");
+                    if (nsValue != 0)
+                    {
+                        check.Status = PageStatus.OtherNamespace;
+                        check.Detail = "page hors de l'espace principal : " + key;
+                        continue;
+                    }
+                    check.Status = followed ? PageStatus.Redirect : PageStatus.Exists;
+                    check.Page = PageCache.NormalizeTitle(key);
+                    check.Detail = followed ? "redirection vers " + check.Page : "page existante";
+                }
+                return result;
+            }
+        }
+
+        private static Dictionary<string, string> ReadFromTo(JsonElement query, string name)
+        {
+            var map = new Dictionary<string, string>(StringComparer.Ordinal);
+            if (TryProp(query, name, out JsonElement arr) && arr.ValueKind == JsonValueKind.Array)
+                foreach (JsonElement n in arr.EnumerateArray())
+                    if (TryProp(n, "from", out JsonElement f) && f.ValueKind == JsonValueKind.String
+                        && TryProp(n, "to", out JsonElement t) && t.ValueKind == JsonValueKind.String)
+                        map[f.GetString()] = t.GetString();
+            return map;
+        }
+
         /// <summary>Une requête GET : cadence, erreurs 429, 5xx, réseau ; renvoie le corps.</summary>
         private Task<string> GetBodyAsync(string url, CancellationToken ct) =>
             SendForBodyAsync(() => new HttpRequestMessage(HttpMethod.Get, url), ct, null);

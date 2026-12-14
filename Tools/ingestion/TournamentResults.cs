@@ -20,6 +20,9 @@ namespace EM.Ingestion
         /// <summary>Jour local de consultation de chaque page lue (titre et jour AAAA-MM-JJ ; vide si non gardé).</summary>
         public List<KeyValuePair<string, string>> PageDays { get; } = new List<KeyValuePair<string, string>>();
 
+        /// <summary>Jours de consultation des codes d'équipe de ce tournoi (rendu, puis vérification) : libellé et jour AAAA-MM-JJ.</summary>
+        public List<KeyValuePair<string, string>> CodeDays { get; } = new List<KeyValuePair<string, string>>();
+
         /// <summary>Pages lues en cache : la page du tournoi puis ses sous-pages de phase (pour collecter les codes d'équipe).</summary>
         public List<PageRecord> AllPages { get; } = new List<PageRecord>();
 
@@ -47,8 +50,8 @@ namespace EM.Ingestion
         {
             var result = new TournamentResults { Title = title, TeamsResolved = codes != null };
             Func<string, string> map = null;
-            if (codes != null)
-                map = c => codes.Codes.TryGetValue(c, out TeamCodeEntry e) ? e.Page : c;
+            if (codes != null) // seuls les codes vérifiés se traduisent ; un autre bloque plus bas
+                map = c => codes.Codes.TryGetValue(c, out TeamCodeEntry e) && e.IsVerified ? e.Page : c;
             PageRecord main = source(title);
             if (main == null)
             {
@@ -131,19 +134,50 @@ namespace EM.Ingestion
                 foreach (string issue in outcome.Issues) result.Issues.Add(phaseTitle + " : " + issue);
             }
             if (codes != null)
-                foreach (string code in TeamCodeCollector.Collect(result.PhasePages))
+            {
+                var rejected = new List<string>();
+                SortedSet<string> used = TeamCodeCollector.Collect(result.PhasePages, rejected);
+                foreach (string code in used)
                 {
-                    if (codes.Codes.ContainsKey(code)) continue;
+                    if (codes.Codes.TryGetValue(code, out TeamCodeEntry entry))
+                    {
+                        if (!entry.IsVerified)
+                            result.Issues.Add("code d'équipe non vérifié : " + code + " (page « " + entry.Page + " » : existence non contrôlée ; lance --teamcodes)");
+                        continue;
+                    }
                     result.Issues.Add(codes.Unresolved.ContainsKey(code)
                         ? "code d'équipe non résolu : " + code + " (" + (codes.Unresolved[code]?.Reason ?? "raison inconnue") + ")"
                         : "code d'équipe absent du cache de codes : " + code + " (lance --teamcodes)");
                 }
-            if (result.PageDays.Select(d => d.Value).Distinct(StringComparer.Ordinal).Count() > 1)
-                result.Issues.Add("pages lues des jours différents (" + string.Join(", ", result.PageDays.Select(d => d.Key + " : " + (d.Value.Length == 0 ? "jour non gardé" : d.Value))) + ") : relis tout le tournoi le même jour avant de citer une date de consultation");
+                foreach (string bad in rejected.Distinct(StringComparer.Ordinal))
+                    result.Issues.Add("code d'équipe illisible, refusé : « " + bad + " »");
+                var entries = used.Where(c => codes.Codes.ContainsKey(c)).Select(c => codes.Codes[c]).ToList();
+                foreach (string day in entries.Select(e => e.RetrievedLocalDay ?? "").Distinct(StringComparer.Ordinal).OrderBy(d => d, StringComparer.Ordinal))
+                    result.CodeDays.Add(new KeyValuePair<string, string>("codes d'équipe rendus", day));
+                foreach (string day in entries.Where(e => e.IsVerified).Select(e => e.VerifiedLocalDay ?? "").Distinct(StringComparer.Ordinal).OrderBy(d => d, StringComparer.Ordinal))
+                    result.CodeDays.Add(new KeyValuePair<string, string>("codes d'équipe vérifiés", day));
+            }
+            if (result.PageDays.Concat(result.CodeDays).Select(d => d.Value).Distinct(StringComparer.Ordinal).Count() > 1)
+                result.Issues.Add("pages lues des jours différents (" + string.Join(", ", result.PageDays.Concat(result.CodeDays).Select(d => d.Key + " : " + (d.Value.Length == 0 ? "jour non gardé" : d.Value))) + ") : relis tout le tournoi le même jour avant de citer une date de consultation");
             if (result.Issues.Count > 0) return result;
 
             Compose(result, slotCounts, teamNumber);
+            if (codes != null) EnsureTeamsAreVerifiedPages(result, codes);
             return result;
+        }
+
+        /// <summary>
+        /// Postcondition (I2) : chaque équipe classée est une page de la table des codes vérifiés. Sinon un constat et aucune
+        /// plage. Couvre toute asymétrie entre le collecteur de codes et le lecteur de matchs.
+        /// </summary>
+        public static void EnsureTeamsAreVerifiedPages(TournamentResults result, TeamCodeFile codes)
+        {
+            var pages = new HashSet<string>(codes.Codes.Values.Where(e => e.IsVerified).Select(e => e.Page), StringComparer.Ordinal);
+            var bad = result.Placements.Select(p => p.Team).Where(t => !pages.Contains(t)).Distinct(StringComparer.Ordinal).ToList();
+            if (bad.Count == 0) return;
+            foreach (string t in bad)
+                result.Issues.Add("équipe classée « " + t + " » qui n'est pas une page de la table des codes vérifiés");
+            result.Placements.Clear();
         }
 
         /// <summary>« #Stage 1 » devient « &lt;page&gt;/Stage 1 » ; un titre complet reste tel quel.</summary>
