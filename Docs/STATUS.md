@@ -1,6 +1,6 @@
 # STATUS
 
-Mise à jour : 2026-12-14, troisième essai Liquipedia fait (cinq requêtes en tout) et commande `--templates` ajoutée ; prochaine étape : amender l'ADR-044 sur la résolution des codes d'équipe (`expandtemplates` par lots recommandé), puis un essai borné avec l'accord de l'utilisateur (P0 n°2).
+Mise à jour : 2026-12-14, ADR-045 (codes d'équipe par `expandtemplates`) et commande `--teamcodes` commités, hors ligne ; prochaine étape : l'essai réel d'une requête sur les codes du Major d'Austin, avec l'accord de l'utilisateur, puis une relecture adversariale de `--teamcodes` (P0 n°2).
 
 ## Où on en est
 
@@ -80,6 +80,7 @@ Mise à jour : 2026-12-14, troisième essai Liquipedia fait (cinq requêtes en t
    - sur le Major d'Austin : refus de classer, comme voulu (Stage 2 absente du cache ; plusieurs codes pour une même équipe dans une même page) ;
    - formats non couverts listés dans `Docs/TOOLS.md` et BACKLOG P0 n°2 (dotation ancienne, 3e place, double élimination, poules, forfait).
    - troisième essai (deux requêtes) : phase 2 du Major en cache, classée ; les codes d'équipe ne se résolvent ni par une page de modèle (`Template:TeamTemplate/vit`, `Template:Team/vit` manquantes) ni par `prop=templates` (commande `--templates` ajoutée, 153 tests) : stockage propre à Liquipedia. Voie recommandée : `action=expandtemplates` par lots, réservé aux codes (à décider en amendant l'ADR-044).
+   - **ADR-045** : codes résolus par `action=expandtemplates` par lots (30 s) ; `--teamcodes` écrit (203 tests, 8 mutations tuées), sans relecture adversariale ni appel réel ; `--results` fusionne les codes d'une même équipe. Essai : `EM_LIQUIPEDIA_CONTACT='…' dotnet run --project Tools/ingestion -- --teamcodes "BLAST/Major/2025/Austin"`, puis `--results` sur la même page.
 2. Import Liquipedia (P0 n°2), complément de pack et noms sourcés faits ; préalables faits (date d'état de `Data/`, ADR-043) : essai borné de trois pages, puis identités, équipes et résultats sourcés dans `Data/` (liste de `Data/LICENSES.md` à tenir), blocs privés dans un pack ; `RatingModel` et méthode d'estimation faits (ADR-042), l'estimateur s'écrit avec l'import.
 3. Personnalités sourcées des joueurs les plus connus (P0 n°3) ; note de collectif et tirage des traits de fiction (P0 n°4, ADR-037).
 4. Utilisateur : activer « Keep my email private » dans GitHub (ADR-031).

@@ -2,6 +2,12 @@
 
 Format : une section par jalon, du plus récent au plus ancien.
 
+## Non publié — résolution des codes d'équipe (2026-12-14, ADR-045)
+
+- ADR-045 (amende l'ADR-044) : les codes d'équipe des matchs se résolvent par une requête `action=expandtemplates` par lot (`{{Team|code}}`, premier lien vers une page d'équipe), au plus une toutes les 30 s, jamais pour les résultats.
+- `Tools/ingestion --teamcodes "<page>"` : codes de la page et de ses sous-pages en cache, POST d'au plus 50 codes, liens rouges et absence de lien non résolus, cache `teamcodes.json` (jour et instant de lecture) ; `--results` fusionne les codes d'une même équipe avant de classer et bloque sur un code non résolu.
+- 50 tests sur faux serveur (203 en tout) ; 8 mutations sur les gardes nouvelles, toutes tuées. Aucun appel réel : l'essai attend l'accord de l'utilisateur.
+
 ## Non publié — liste des modèles d'une page (2026-12-14)
 
 - `Tools/ingestion --templates "<page>"` : une requête `action=query&prop=templates` (espace 10, `tllimit=max`), mêmes client, cadence, verrou et arrêts que `--pages` ; réponse tronquée (`continue`) : code 1 ; liste mise en cache (`templates~…`). 27 tests sur faux serveur (153 en tout).

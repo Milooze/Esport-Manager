@@ -18,6 +18,9 @@ namespace EM.Ingestion
         public const string LockFileName = ".lock";
         public const string CadenceFileName = ".cadence";
 
+        /// <summary>État de la cadence propre à expandtemplates (30 s entre deux requêtes), distinct de .cadence.</summary>
+        public const string ExpandCadenceFileName = ".cadence-expand";
+
         private readonly string _directory;
         private readonly Action<string> _notify;
 

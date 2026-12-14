@@ -34,12 +34,13 @@ namespace EM.Ingestion
         private static readonly Regex MapKey = new Regex(@"^map(\d+)$", RegexOptions.IgnoreCase | RegexOptions.Compiled);
         private static readonly Regex OvertimeKey = new Regex(@"^o\d+t([12])(?:t|ct)$", RegexOptions.IgnoreCase | RegexOptions.Compiled);
 
-        public static MatchRecord Read(WikiTemplate match)
+        /// <param name="codeMap">Code d'équipe vers page d'équipe (fusion des alias) ; null : codes tels quels.</param>
+        public static MatchRecord Read(WikiTemplate match, Func<string, string> codeMap = null)
         {
             var record = new MatchRecord
             {
-                Team1 = TeamCode(match.Named("opponent1")),
-                Team2 = TeamCode(match.Named("opponent2"))
+                Team1 = Mapped(TeamCode(match.Named("opponent1")), codeMap),
+                Team2 = Mapped(TeamCode(match.Named("opponent2")), codeMap)
             };
             if (record.Team1 == null || record.Team2 == null)
                 return Fail(record, "adversaire illisible (modèle TeamOpponent attendu)");
@@ -88,6 +89,8 @@ namespace EM.Ingestion
             record.Loser = record.Maps1 > record.Maps2 ? record.Team2 : record.Team1;
             return record;
         }
+
+        private static string Mapped(string code, Func<string, string> map) => code == null || map == null ? code : map(code);
 
         private static MatchRecord Fail(MatchRecord r, string issue)
         {

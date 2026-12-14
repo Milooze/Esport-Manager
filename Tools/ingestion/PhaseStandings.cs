@@ -49,7 +49,7 @@ namespace EM.Ingestion
         private static readonly Regex TeamKey = new Regex(@"^team\d+$", RegexOptions.IgnoreCase | RegexOptions.Compiled);
 
         /// <summary>Analyse le wikitexte d'une page de phase.</summary>
-        public static PhaseOutcome Analyze(string title, string wikitext)
+        public static PhaseOutcome Analyze(string title, string wikitext, Func<string, string> map = null)
         {
             var outcome = new PhaseOutcome { Title = title };
             var parseErrors = new List<string>();
@@ -61,12 +61,12 @@ namespace EM.Ingestion
             if (swiss.Count == 1 && brackets.Count == 0)
             {
                 outcome.Kind = PhaseKind.Swiss;
-                RankSwiss(outcome, swiss[0], text);
+                RankSwiss(outcome, swiss[0], text, map);
             }
             else if (brackets.Count == 1 && swiss.Count == 0)
             {
                 outcome.Kind = PhaseKind.Bracket;
-                RankBracket(outcome, brackets[0]);
+                RankBracket(outcome, brackets[0], map);
             }
             else
             {
@@ -77,7 +77,7 @@ namespace EM.Ingestion
 
         // ---------- élimination simple ----------
 
-        private static void RankBracket(PhaseOutcome outcome, WikiTemplate bracket)
+        private static void RankBracket(PhaseOutcome outcome, WikiTemplate bracket, Func<string, string> map)
         {
             Match nameMatch = BracketName.Match((bracket.Positional(1) ?? "").Trim());
             if (!nameMatch.Success || !int.TryParse(nameMatch.Groups[1].Value, NumberStyles.None, CultureInfo.InvariantCulture, out int size)
@@ -115,7 +115,7 @@ namespace EM.Ingestion
                 WikiTemplate match = WikiParser.Parse(p.Value, null).FirstOrDefault(t => t.NameIs("Match"));
                 if (match == null) { outcome.Issues.Add(p.Key + " : modèle Match illisible"); continue; }
                 if (matches.ContainsKey((r, n))) { outcome.Issues.Add(p.Key + " : rencontre en double"); continue; }
-                matches[(r, n)] = MatchReader.Read(match);
+                matches[(r, n)] = MatchReader.Read(match, map);
             }
 
             for (int r = 1; r <= rounds; r++)
@@ -159,7 +159,7 @@ namespace EM.Ingestion
 
         // ---------- phase suisse ----------
 
-        private static void RankSwiss(PhaseOutcome outcome, WikiTemplate table, string text)
+        private static void RankSwiss(PhaseOutcome outcome, WikiTemplate table, string text, Func<string, string> map)
         {
             if (!int.TryParse((table.Named("rounds") ?? "").Trim(), NumberStyles.None, CultureInfo.InvariantCulture, out int rounds)
                 || rounds < 1 || rounds % 2 == 0)
@@ -176,7 +176,7 @@ namespace EM.Ingestion
                 foreach (WikiParam p in list.Params)
                     if (p.Value.IndexOf("{{", StringComparison.Ordinal) >= 0)
                         foreach (WikiTemplate t in WikiParser.Parse(p.Value, errors))
-                            if (t.NameIs("Match")) matches.Add(MatchReader.Read(t));
+                            if (t.NameIs("Match")) matches.Add(MatchReader.Read(t, map));
             foreach (string e in errors.Distinct()) outcome.Issues.Add("texte mal formé : " + e);
             if (matches.Count == 0) { outcome.Issues.Add("aucun match dans les Matchlist"); return; }
 
@@ -202,7 +202,8 @@ namespace EM.Ingestion
             outcome.Teams.AddRange(wins.Keys.OrderBy(x => x, StringComparer.Ordinal));
 
             var listed = table.Params.Where(p => p.Key != null && TeamKey.IsMatch(p.Key) && !string.IsNullOrWhiteSpace(p.Value))
-                .Select(p => p.Value.Trim().ToLowerInvariant()).ToList();
+                .Select(p => p.Value.Trim().ToLowerInvariant()).Select(c => map == null ? c : map(c)).ToList();
+            if (map != null) listed = listed.Distinct(StringComparer.Ordinal).ToList(); // deux alias d'une même équipe
             if (listed.Count > 0 && !listed.OrderBy(x => x, StringComparer.Ordinal).SequenceEqual(outcome.Teams))
                 outcome.Issues.Add("les équipes du tableau (" + listed.Count + ") ne sont pas celles des matchs (" + outcome.Teams.Count + ")");
 

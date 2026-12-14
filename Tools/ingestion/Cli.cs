@@ -29,6 +29,10 @@ namespace EM.Ingestion
             "  --templates \"<titre de page>\"  un seul titre : une requête (prop=templates, espace de noms 10, jamais action=parse)\n" +
             "           qui liste les modèles utilisés par la page ; affiche le nombre, ceux dont le titre contient « Team », puis un\n" +
             "           échantillon des autres ; mise en cache (fichier templates~…) ; une réponse avec « continue » est incomplète : code 1\n" +
+            "  --teamcodes \"<page du tournoi>\"  (ADR-045) rassemble les codes d'équipe de la page et de ses sous-pages en cache, retire ceux\n" +
+            "           déjà résolus (Data/_cache/liquipedia/teamcodes.json), puis envoie UNE requête action=expandtemplates (POST, jamais\n" +
+            "           action=parse) pour au plus 50 codes ; 30 s au moins entre deux expandtemplates, en plus des 2 s générales ;\n" +
+            "           un lien rouge ou l'absence de lien laisse le code non résolu ; --results utilise ensuite ce cache\n" +
             "  --root   racine du projet (par défaut : retrouvée depuis le dossier courant par PROMPT_MAITRE.md)\n" +
             "  --help   cette aide\n" +
             "Préalable : la variable d'environnement " + ContactProvider.VariableName + " (contact du User-Agent), définie dans\n" +
@@ -59,6 +63,7 @@ namespace EM.Ingestion
             string pagesArg = null;
             string resultsArg = null;
             string templatesArg = null;
+            string teamCodesArg = null;
             string root = null;
             for (int i = 0; i < args.Length; i++)
             {
@@ -80,6 +85,10 @@ namespace EM.Ingestion
                         if (i + 1 >= args.Length) { error.WriteLine("--templates attend une valeur."); return 2; }
                         templatesArg = args[++i];
                         break;
+                    case "--teamcodes":
+                        if (i + 1 >= args.Length) { error.WriteLine("--teamcodes attend une valeur."); return 2; }
+                        teamCodesArg = args[++i];
+                        break;
                     case "--root":
                         if (i + 1 >= args.Length) { error.WriteLine("--root attend une valeur."); return 2; }
                         root = args[++i];
@@ -95,6 +104,13 @@ namespace EM.Ingestion
                 error.WriteLine("--templates s'utilise seul (sans --pages ni --results).");
                 return 2;
             }
+            if (teamCodesArg != null && (pagesArg != null || resultsArg != null || templatesArg != null))
+            {
+                error.WriteLine("--teamcodes s'utilise seul (sans --pages, --results ni --templates).");
+                return 2;
+            }
+            if (teamCodesArg != null)
+                return await RunTeamCodesAsync(teamCodesArg, root, getVariable, handlerFactory, clock, findRoot, output, error, ct).ConfigureAwait(false);
             if (resultsArg != null)
             {
                 if (pagesArg != null) { error.WriteLine("--results et --pages s'excluent."); return 2; }
@@ -231,6 +247,106 @@ namespace EM.Ingestion
         }
 
         /// <summary>
+        /// Codes d'équipe d'un tournoi (ADR-045) : codes de la page et de ses sous-pages en cache, moins ceux déjà résolus ;
+        /// une requête expandtemplates au plus (50 codes au plus). Code 0 : fait ; 1 : arrêt (429, 5xx, réseau, réponse de forme
+        /// inattendue, écriture du cache, autre instance) ou page du tournoi ou sous-page absente du cache ; 2 : arguments, racine, contact.
+        /// </summary>
+        private static async Task<int> RunTeamCodesAsync(string titleArg, string root, Func<string, string> getVariable,
+            Func<HttpMessageHandler> handlerFactory, IClock clock, Func<string> findRoot, TextWriter output, TextWriter error, CancellationToken ct)
+        {
+            string title = (titleArg ?? "").Trim();
+            if (title.Length == 0) { error.WriteLine("--teamcodes attend le titre de la page du tournoi."); return 2; }
+            if (title.Contains('|')) { error.WriteLine("--teamcodes n'accepte qu'un seul titre."); return 2; }
+
+            string contact;
+            try { contact = ContactProvider.Read(getVariable); }
+            catch (IngestionException ex) { error.WriteLine(ex.Message); return 2; }
+
+            if (root == null) root = findRoot();
+            if (string.IsNullOrEmpty(root) || !Directory.Exists(root) || !File.Exists(Path.Combine(root, "PROMPT_MAITRE.md")))
+            {
+                error.WriteLine("Racine du projet introuvable : le dossier doit contenir PROMPT_MAITRE.md ; utilise --root.");
+                return 2;
+            }
+            string cacheDir = Path.Combine(root, "Data", "_cache", "liquipedia");
+            var cache = new PageCache(cacheDir, message => error.WriteLine(message)) { Offline = true };
+            try
+            {
+                using RunLock runLock = RunLock.Acquire(Path.Combine(cacheDir, PageCache.LockFileName));
+                TournamentResults r = TournamentResultsReader.Read(cache.TryRead, title);
+                output.WriteLine("== Codes d'équipe : " + title);
+                var missing = r.Issues.Where(i => i.StartsWith("page du tournoi absente", StringComparison.Ordinal)
+                    || i.StartsWith("sous-page manquante", StringComparison.Ordinal)).Distinct().ToList();
+                foreach (string m in missing) output.WriteLine("   Constat : " + m + " (lance --pages pour la mettre en cache)");
+                int others = r.Issues.Distinct().Count() - missing.Count;
+                if (others > 0) output.WriteLine("   " + others + " autre(s) constat(s) de lecture : voir --results.");
+
+                SortedSet<string> found = TeamCodeCollector.Collect(r.AllPages);
+                var codeCache = new TeamCodeCache(cacheDir);
+                if (!codeCache.TryLoad(out TeamCodeFile file, out string problem))
+                {
+                    if (problem != null) error.WriteLine(problem + " : fichier remplacé.");
+                    file = new TeamCodeFile();
+                }
+                var todo = found.Where(c => !file.Codes.ContainsKey(c)).ToList();
+                output.WriteLine("   Codes trouvés : " + found.Count + " ; déjà résolus : " + (found.Count - todo.Count) + " ; à résoudre : " + todo.Count);
+                int code = missing.Count > 0 ? 1 : 0;
+                if (todo.Count == 0)
+                {
+                    output.WriteLine("Rien à demander (aucune requête). Cache : " + codeCache.FilePath);
+                    return code;
+                }
+                List<string> batch = todo.Take(LiquipediaClient.MaxCodesPerRequest).ToList();
+                if (todo.Count > batch.Count)
+                    output.WriteLine("   Plafond de " + LiquipediaClient.MaxCodesPerRequest + " codes par requête : seule la première tranche part (" + batch.Count + " codes) ; " + (todo.Count - batch.Count) + " restent à résoudre, relance après 30 s.");
+
+                using var client = new LiquipediaClient(handlerFactory(), contact, clock, new PageCache(cacheDir, message => error.WriteLine(message)),
+                    new CadenceState(Path.Combine(cacheDir, PageCache.CadenceFileName)),
+                    new CadenceState(Path.Combine(cacheDir, PageCache.ExpandCadenceFileName)));
+                var issues = new List<string>();
+                var answers = await client.ExpandTeamCodesAsync(title, batch, issues, ct).ConfigureAwait(false);
+                foreach (string warning in client.Warnings) error.WriteLine("Avertissement : " + warning);
+                foreach (string issue in issues.Distinct()) output.WriteLine("   Constat : " + issue);
+
+                string at = clock.UtcNow.UtcDateTime.ToString("yyyy-MM-dd'T'HH:mm:ss'Z'", System.Globalization.CultureInfo.InvariantCulture);
+                string day = clock.LocalNow.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
+                foreach (string c in batch)
+                {
+                    var (page, reason) = answers[c];
+                    if (page != null)
+                    {
+                        file.Codes[c] = new TeamCodeEntry { Page = page, RetrievedLocalDay = day, RetrievedAt = at };
+                        file.Unresolved.Remove(c);
+                        output.WriteLine("   " + c + " -> " + page);
+                    }
+                    else
+                    {
+                        file.Unresolved[c] = new TeamCodeMiss { Reason = reason, RetrievedLocalDay = day, RetrievedAt = at };
+                        output.WriteLine("   " + c + " : non résolu (" + reason + ")");
+                    }
+                }
+                codeCache.Save(file);
+                output.WriteLine("Requêtes envoyées : " + client.RequestCount + ". Non résolus au total : " + file.Unresolved.Count + ". Cache : " + codeCache.FilePath);
+                output.WriteLine("Rien n'a été écrit dans Data/ hors de _cache. Attribution : Liquipedia, CC-BY-SA 3.0.");
+                return code;
+            }
+            catch (IngestionException ex)
+            {
+                error.WriteLine(ex.Message);
+                return 1;
+            }
+            catch (OperationCanceledException)
+            {
+                throw;
+            }
+            catch (Exception ex)
+            {
+                error.WriteLine("Arrêt : erreur inattendue (" + ex.GetType().Name + "). Rien d'autre n'a été fait.");
+                return 1;
+            }
+        }
+
+        /// <summary>
         /// Commande hors ligne : lit le cache seulement (aucun contact, aucune requête, aucun verrou), affiche les plages par
         /// code d'équipe et les constats. Code 0 : classement complet et contrôlé ; 1 : incomplet ou incohérent ; 2 : racine introuvable.
         /// </summary>
@@ -245,9 +361,20 @@ namespace EM.Ingestion
                 return 2;
             }
             var cache = new PageCache(Path.Combine(root, "Data", "_cache", "liquipedia"), message => error.WriteLine(message)) { Offline = true };
-            TournamentResults r = TournamentResultsReader.Read(cache.TryRead, title);
+            string cacheDir = Path.Combine(root, "Data", "_cache", "liquipedia");
+            TeamCodeFile codes = null;
+            if (!new TeamCodeCache(cacheDir).TryLoad(out codes, out string codeProblem) && codeProblem != null)
+            {
+                output.WriteLine("== Résultats : " + title + " (cache seulement, aucune requête)");
+                output.WriteLine("   Constat : " + codeProblem + " ; supprime-le ou relance --teamcodes.");
+                output.WriteLine("Classement incomplet ou incohérent : aucune plage écrite (code 1).");
+                return 1;
+            }
+            TournamentResults r = TournamentResultsReader.Read(cache.TryRead, title, codes);
 
             output.WriteLine("== Résultats : " + title + " (cache seulement, aucune requête)");
+            if (codes != null)
+                output.WriteLine("   Codes d'équipe : remplacés par les pages d'équipe (" + TeamCodeCache.FileName + ", " + codes.Codes.Count + " codes résolus)");
             for (int i = 0; i < r.PagesRead.Count; i++)
             {
                 string day = i < r.PageDays.Count ? r.PageDays[i].Value : "";
@@ -260,7 +387,9 @@ namespace EM.Ingestion
             {
                 foreach (var group in r.Placements.GroupBy(p => (p.From, p.To)).OrderBy(g => g.Key.From))
                     output.WriteLine("   " + (group.Key.From == group.Key.To ? group.Key.From.ToString() : group.Key.From + "-" + group.Key.To) + " : " + string.Join(", ", group.Select(p => p.Team)));
-                output.WriteLine("Classement complet et contrôlé (code 0). Les codes d'équipe ne sont pas encore résolus vers les pages d'équipe.");
+                output.WriteLine(r.TeamsResolved
+                    ? "Classement complet et contrôlé (code 0), par page d'équipe."
+                    : "Classement complet et contrôlé (code 0). Les codes d'équipe ne sont pas résolus vers les pages d'équipe (pas de cache de codes : lance --teamcodes).");
                 output.WriteLine("Attribution : Liquipedia, CC-BY-SA 3.0.");
                 return 0;
             }

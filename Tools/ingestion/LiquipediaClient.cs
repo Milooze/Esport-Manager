@@ -11,7 +11,7 @@ using System.Threading.Tasks;
 namespace EM.Ingestion
 {
     /// <summary>
-    /// Client de l'API MediaWiki de Liquipedia Counter-Strike (action=query seulement, jamais action=parse, jamais de HTML).
+    /// Client de l'API MediaWiki de Liquipedia Counter-Strike (action=query, et action=expandtemplates pour les seuls codes d'équipe, ADR-045 ; jamais action=parse, jamais de HTML).
     /// Un seul HttpClient pour toute l'exécution, cadence d'au moins 2 s, aucun nouvel essai sur 429 ou 5xx.
     /// </summary>
     public sealed class LiquipediaClient : IDisposable
@@ -31,11 +31,22 @@ namespace EM.Ingestion
         /// <summary>Avertissements de l'API (champ « warnings ») rencontrés pendant l'exécution.</summary>
         public List<string> Warnings { get; } = new List<string>();
 
-        public LiquipediaClient(HttpMessageHandler handler, string contact, IClock clock, PageCache cache, CadenceState cadence = null)
+        public const string ExpandSourceName = "Liquipedia Counter-Strike (API MediaWiki, expandtemplates, CC-BY-SA 3.0)";
+
+        /// <summary>Plafond de codes par requête expandtemplates ; au-delà, seule la première tranche part.</summary>
+        public const int MaxCodesPerRequest = 50;
+
+        /// <summary>Intervalle minimal entre deux requêtes expandtemplates (comme action=parse, CLAUDE.md §5), en plus des 2 s générales.</summary>
+        public static readonly TimeSpan ExpandInterval = TimeSpan.FromSeconds(30);
+
+        private readonly RequestThrottle _expandThrottle;
+
+        public LiquipediaClient(HttpMessageHandler handler, string contact, IClock clock, PageCache cache, CadenceState cadence = null, CadenceState expandCadence = null)
         {
             _clock = clock;
             _cache = cache;
             _throttle = new RequestThrottle(clock, cadence);
+            _expandThrottle = new RequestThrottle(clock, expandCadence, ExpandInterval);
             _http = new HttpClient(handler, true) { Timeout = TimeSpan.FromSeconds(60) };
             _http.DefaultRequestHeaders.TryAddWithoutValidation("User-Agent", ContactProvider.UserAgent(contact));
             _http.DefaultRequestHeaders.TryAddWithoutValidation("Accept", "application/json");
@@ -183,14 +194,63 @@ namespace EM.Ingestion
             }
         }
 
-        /// <summary>Une requête GET : cadence, erreurs 429, 5xx, réseau ; renvoie le corps.</summary>
-        private async Task<string> GetBodyAsync(string url, CancellationToken ct)
+        /// <summary>
+        /// Une requête action=expandtemplates (POST, format=json, formatversion=2, prop=wikitext, title = page du tournoi, text = une
+        /// ligne par code). Jamais action=parse. Au plus <see cref="MaxCodesPerRequest"/> codes : l'appelant tranche avant.
+        /// Réponse de forme inattendue : IngestionException, rien d'écrit.
+        /// </summary>
+        public async Task<Dictionary<string, (string page, string reason)>> ExpandTeamCodesAsync(string title, IReadOnlyList<string> codes, List<string> issues, CancellationToken ct)
         {
+            if (codes.Count == 0 || codes.Count > MaxCodesPerRequest)
+                throw new IngestionException("Arrêt : nombre de codes invalide pour une requête (" + codes.Count + ").");
+            string text = TeamCodeExpansion.BuildText(codes);
+            string body = await SendForBodyAsync(() => new HttpRequestMessage(HttpMethod.Post, ApiUrl)
+            {
+                Content = new FormUrlEncodedContent(new[]
+                {
+                    new KeyValuePair<string, string>("action", "expandtemplates"),
+                    new KeyValuePair<string, string>("format", "json"),
+                    new KeyValuePair<string, string>("formatversion", "2"),
+                    new KeyValuePair<string, string>("prop", "wikitext"),
+                    new KeyValuePair<string, string>("title", title),
+                    new KeyValuePair<string, string>("text", text)
+                })
+            }, ct, _expandThrottle).ConfigureAwait(false);
+
+            JsonDocument doc;
+            try { doc = JsonDocument.Parse(body); }
+            catch (JsonException) { throw new IngestionException("Arrêt : la réponse n'est pas du JSON."); }
+            using (doc)
+            {
+                JsonElement root = doc.RootElement;
+                if (TryProp(root, "error", out JsonElement err))
+                {
+                    string info = TryProp(err, "code", out JsonElement c) ? c.ToString() : "inconnue";
+                    throw new IngestionException("Arrêt : l'API renvoie une erreur (code " + info + ").");
+                }
+                if (!TryProp(root, "expandtemplates", out JsonElement exp) || !TryProp(exp, "wikitext", out JsonElement wt)
+                    || wt.ValueKind != JsonValueKind.String)
+                    throw new IngestionException("Arrêt : la réponse n'a pas la forme attendue (expandtemplates.wikitext).");
+                if (TryProp(root, "warnings", out _))
+                    Warnings.Add("l'API signale des avertissements (champ « warnings ») ; relis la réponse avant de t'y fier.");
+                return TeamCodeExpansion.Parse(codes, wt.GetString(), issues);
+            }
+        }
+
+        /// <summary>Une requête GET : cadence, erreurs 429, 5xx, réseau ; renvoie le corps.</summary>
+        private Task<string> GetBodyAsync(string url, CancellationToken ct) =>
+            SendForBodyAsync(() => new HttpRequestMessage(HttpMethod.Get, url), ct, null);
+
+        /// <summary>Cadence générale de 2 s, puis (s'il y en a une) cadence propre ; envoi ; erreurs 429, 5xx, réseau ; renvoie le corps.</summary>
+        private async Task<string> SendForBodyAsync(Func<HttpRequestMessage> build, CancellationToken ct, RequestThrottle extra)
+        {
+            if (extra != null) await extra.WaitTurnAsync(ct).ConfigureAwait(false);
             await _throttle.WaitTurnAsync(ct).ConfigureAwait(false);
+            extra?.Touch(); // l'instant noté est celui de l'envoi : 30 s pleines entre deux envois
             string body;
             try
             {
-                using var request = new HttpRequestMessage(HttpMethod.Get, url);
+                using HttpRequestMessage request = build();
                 RequestCount++;
                 using HttpResponseMessage response = await _http.SendAsync(request, ct).ConfigureAwait(false);
                 int code = (int)response.StatusCode;

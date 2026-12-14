@@ -20,6 +20,15 @@ namespace EM.Ingestion
         /// <summary>Jour local de consultation de chaque page lue (titre et jour AAAA-MM-JJ ; vide si non gardé).</summary>
         public List<KeyValuePair<string, string>> PageDays { get; } = new List<KeyValuePair<string, string>>();
 
+        /// <summary>Pages lues en cache : la page du tournoi puis ses sous-pages de phase (pour collecter les codes d'équipe).</summary>
+        public List<PageRecord> AllPages { get; } = new List<PageRecord>();
+
+        /// <summary>Pages de phase lues (celles dont les matchs servent au classement).</summary>
+        public List<PageRecord> PhasePages { get; } = new List<PageRecord>();
+
+        /// <summary>Vrai si les codes d'équipe ont été remplacés par les pages d'équipe (cache de codes présent).</summary>
+        public bool TeamsResolved { get; set; }
+
         public bool Complete => Issues.Count == 0 && Placements.Count > 0;
     }
 
@@ -33,15 +42,20 @@ namespace EM.Ingestion
     {
         private static readonly Regex TournamentKey = new Regex(@"^tournament(\d+)$", RegexOptions.IgnoreCase | RegexOptions.Compiled);
 
-        public static TournamentResults Read(Func<string, PageRecord> source, string title)
+        /// <param name="codes">Cache de codes d'équipe ; null : codes tels quels (comportement d'avant l'ADR-045).</param>
+        public static TournamentResults Read(Func<string, PageRecord> source, string title, TeamCodeFile codes = null)
         {
-            var result = new TournamentResults { Title = title };
+            var result = new TournamentResults { Title = title, TeamsResolved = codes != null };
+            Func<string, string> map = null;
+            if (codes != null)
+                map = c => codes.Codes.TryGetValue(c, out TeamCodeEntry e) ? e.Page : c;
             PageRecord main = source(title);
             if (main == null)
             {
                 result.Issues.Add("page du tournoi absente du cache : " + title);
                 return result;
             }
+            result.AllPages.Add(main);
             result.PagesRead.Add(new KeyValuePair<string, string>(main.Title ?? title, main.Permalink));
             result.PageDays.Add(new KeyValuePair<string, string>(main.Title ?? title, main.RetrievedLocalDay ?? ""));
 
@@ -107,13 +121,23 @@ namespace EM.Ingestion
                 }
                 if (!ReferenceEquals(page, main))
                 {
+                    result.AllPages.Add(page);
                     result.PagesRead.Add(new KeyValuePair<string, string>(page.Title ?? phaseTitle, page.Permalink));
                     result.PageDays.Add(new KeyValuePair<string, string>(page.Title ?? phaseTitle, page.RetrievedLocalDay ?? ""));
                 }
-                PhaseOutcome outcome = PhaseStandings.Analyze(phaseTitle, page.Wikitext);
+                result.PhasePages.Add(page);
+                PhaseOutcome outcome = PhaseStandings.Analyze(phaseTitle, page.Wikitext, map);
                 result.Phases.Add(outcome);
                 foreach (string issue in outcome.Issues) result.Issues.Add(phaseTitle + " : " + issue);
             }
+            if (codes != null)
+                foreach (string code in TeamCodeCollector.Collect(result.PhasePages))
+                {
+                    if (codes.Codes.ContainsKey(code)) continue;
+                    result.Issues.Add(codes.Unresolved.ContainsKey(code)
+                        ? "code d'équipe non résolu : " + code + " (" + (codes.Unresolved[code]?.Reason ?? "raison inconnue") + ")"
+                        : "code d'équipe absent du cache de codes : " + code + " (lance --teamcodes)");
+                }
             if (result.PageDays.Select(d => d.Value).Distinct(StringComparer.Ordinal).Count() > 1)
                 result.Issues.Add("pages lues des jours différents (" + string.Join(", ", result.PageDays.Select(d => d.Key + " : " + (d.Value.Length == 0 ? "jour non gardé" : d.Value))) + ") : relis tout le tournoi le même jour avant de citer une date de consultation");
             if (result.Issues.Count > 0) return result;

@@ -96,12 +96,17 @@ namespace EM.Ingestion
 
         private readonly IClock _clock;
         private readonly CadenceState _state;
+        private readonly TimeSpan _interval;
         private DateTimeOffset? _lastRequest;
 
-        public RequestThrottle(IClock clock, CadenceState state = null)
+        public RequestThrottle(IClock clock, CadenceState state = null) : this(clock, state, MinimumInterval) { }
+
+        /// <summary>Intervalle propre (30 s entre deux expandtemplates, état distinct).</summary>
+        public RequestThrottle(IClock clock, CadenceState state, TimeSpan interval)
         {
             _clock = clock;
             _state = state;
+            _interval = interval;
             _lastRequest = state?.Read();
         }
 
@@ -109,11 +114,17 @@ namespace EM.Ingestion
         {
             if (_lastRequest.HasValue)
             {
-                TimeSpan remaining = MinimumInterval - (_clock.UtcNow - _lastRequest.Value);
-                if (remaining > MinimumInterval) remaining = MinimumInterval; // état dans le futur (horloge reculée)
+                TimeSpan remaining = _interval - (_clock.UtcNow - _lastRequest.Value);
+                if (remaining > _interval) remaining = _interval; // état dans le futur (horloge reculée)
                 if (remaining > TimeSpan.Zero)
                     await _clock.DelayAsync(remaining, cancellationToken).ConfigureAwait(false);
             }
+            Touch();
+        }
+
+        /// <summary>Note l'instant présent comme celui de la dernière requête (à appeler juste avant l'envoi).</summary>
+        public void Touch()
+        {
             _lastRequest = _clock.UtcNow;
             _state?.Write(_lastRequest.Value);
         }
