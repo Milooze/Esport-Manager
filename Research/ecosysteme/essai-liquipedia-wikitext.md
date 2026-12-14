@@ -64,7 +64,25 @@ Trois sous-pages lues en une requête, avec l'accord de l'utilisateur :
 - **Codes d'équipe** : les matchs nomment les équipes par des codes de modèle (`vit`, `vitality`, `navi`, `mouz`…), et une même équipe a plusieurs codes selon la page. Il faut les résoudre par les pages de modèles d'équipe.
 - Conclusion : le classement final se calcule depuis les sous-pages ; décision écrite dans l'ADR-044.
 
+## Troisième essai : phase 2 et codes d'équipe (2026-12-14)
+
+Deux requêtes, avec l'accord de l'utilisateur.
+
+| Lecture | Résultat | Source |
+|---|---|---|
+| BLAST/Major/2025/Austin/Stage 2 | révision 3147516 (2025-06-12), 18 266 caractères | https://liquipedia.net/counterstrike/index.php?title=BLAST%2FMajor%2F2025%2FAustin%2FStage_2&oldid=3147516 |
+| `Template:TeamTemplate/vit` et `Template:Team/vit` | pages manquantes (deux formes devinées) | même requête |
+| Modèles utilisés par BLAST/Major/2025/Austin/Stage 3 (`prop=templates`, espace 10) | 25 modèles, aucun modèle d'équipe ; seul `Template:TeamOpponent` contient « Team » | API, consultée le 2026-12-14 |
+
+- Avec les quatre phases en cache, `--results` classe la phase 2 et le tableau final ; les phases 1 et 3 restent refusées à cause de codes en double pour une même équipe dans une même page (`fq` et `flyquest`, `vit` et `vitality`, `tl` et `liquid`).
+- **Les données des modèles d'équipe ne sont pas des pages transcluses** : `{{TeamOpponent|code}}` les lit par Lua dans un stockage propre à Liquipedia, invisible dans les liens de modèles. Le wikitext et `prop=templates` ne suffisent donc pas pour résoudre un code.
+- Voies possibles, à trancher en amendant l'ADR-044 :
+  - `action=expandtemplates` sur un texte qui appelle un modèle d'affichage d'équipe pour une liste de codes, en une requête par lot (cadence de 30 s, ADR-024), puis lecture des liens vers les pages d'équipe dans le résultat ;
+  - une table des codes tenue dans `Data/` pour les équipes de la v0.1, chaque code vérifié une fois par la voie précédente ;
+  - une clé LiquipediaDB (création de compte : décision de l'utilisateur).
+  Recommandation : `expandtemplates` par lots, réservé à la résolution des codes (jamais aux résultats), et la table qui en sort, mise en cache.
+
 ## Comportement de l'outil
 
-- Deux exécutions, une requête chacune pour trois titres, code 0, aucune page manquante ni redirection ; rien d'écrit hors du cache.
+- Cinq requêtes en tout pour les trois essais, code 0 à chaque fois ; rien d'écrit hors du cache.
 - Le fichier `.lock` (vide) reste dans le cache après l'exécution : le verrou tient à l'ouverture exclusive, pas à la présence du fichier.

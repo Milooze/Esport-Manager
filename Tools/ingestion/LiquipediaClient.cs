@@ -93,11 +93,104 @@ namespace EM.Ingestion
 
         private async Task FetchBatchAsync(List<string> batch, List<PageResult> results, CancellationToken ct)
         {
+            string body = await GetBodyAsync(BuildQuery(batch), ct).ConfigureAwait(false);
+            ParseBatch(body, batch, results);
+        }
+
+        public static string BuildTemplatesQuery(string title)
+        {
+            var parts = new List<string>
+            {
+                "action=query",
+                "prop=templates",
+                "tlnamespace=10",
+                "tllimit=max",
+                "format=json",
+                "formatversion=2",
+                "titles=" + Uri.EscapeDataString(title)
+            };
+            return ApiUrl + "?" + string.Join("&", parts);
+        }
+
+        /// <summary>
+        /// Liste des modèles (espace 10) qu'utilise une page : une seule requête, jamais de suite automatique.
+        /// Une réponse avec « continue » est incomplète : arrêt, rien en cache. Page absente : résultat sans fiche.
+        /// </summary>
+        public async Task<TemplateListResult> FetchTemplatesAsync(string title, CancellationToken ct)
+        {
+            title = title.Trim();
+            TemplateListRecord cached = _cache.TryReadTemplates(title);
+            if (cached != null) return new TemplateListResult { RequestedTitle = title, Record = cached, FromCache = true };
+
+            string body = await GetBodyAsync(BuildTemplatesQuery(title), ct).ConfigureAwait(false);
+            JsonDocument doc;
+            try { doc = JsonDocument.Parse(body); }
+            catch (JsonException) { throw new IngestionException("Arrêt : la réponse n'est pas du JSON."); }
+            using (doc)
+            {
+                JsonElement root = doc.RootElement;
+                if (TryProp(root, "error", out JsonElement err))
+                {
+                    string info = TryProp(err, "code", out JsonElement c) ? c.ToString() : "inconnue";
+                    throw new IngestionException("Arrêt : l'API renvoie une erreur (code " + info + ").");
+                }
+                if (!TryProp(root, "query", out JsonElement query) || !TryProp(query, "pages", out JsonElement pages)
+                    || pages.ValueKind != JsonValueKind.Array)
+                    throw new IngestionException("Arrêt : la réponse n'a pas la forme attendue (query.pages).");
+                if (TryProp(root, "continue", out _))
+                    throw new IngestionException("Arrêt : liste de modèles incomplète (champ « continue » : l'API a tronqué le résultat). Aucune seconde requête automatique ; rien n'a été mis en cache.");
+                if (TryProp(root, "warnings", out _))
+                    Warnings.Add("l'API signale des avertissements (champ « warnings ») ; relis la réponse avant de t'y fier.");
+
+                JsonElement? page = null;
+                foreach (JsonElement p in pages.EnumerateArray())
+                {
+                    if (p.ValueKind != JsonValueKind.Object)
+                        throw new IngestionException("Arrêt : la réponse n'a pas la forme attendue (page).");
+                    if (page == null) page = p;
+                }
+                if (page == null) return new TemplateListResult { RequestedTitle = title, Note = "absente de la réponse" };
+                JsonElement pg = page.Value;
+                if (TryProp(pg, "missing", out JsonElement m) && m.ValueKind == JsonValueKind.True)
+                    return new TemplateListResult { RequestedTitle = title, Note = "page manquante" };
+                if (TryProp(pg, "invalid", out JsonElement inv) && inv.ValueKind == JsonValueKind.True)
+                    return new TemplateListResult { RequestedTitle = title, Note = "titre invalide" };
+                if (!TryProp(pg, "title", out JsonElement t) || t.ValueKind != JsonValueKind.String)
+                    throw new IngestionException("Arrêt : la réponse n'a pas la forme attendue (titre de la page).");
+
+                var names = new List<string>();
+                if (TryProp(pg, "templates", out JsonElement tpls))
+                {
+                    if (tpls.ValueKind != JsonValueKind.Array)
+                        throw new IngestionException("Arrêt : la réponse n'a pas la forme attendue (templates).");
+                    foreach (JsonElement e in tpls.EnumerateArray())
+                    {
+                        if (!TryProp(e, "title", out JsonElement et) || et.ValueKind != JsonValueKind.String)
+                            throw new IngestionException("Arrêt : la réponse n'a pas la forme attendue (titre d'un modèle).");
+                        names.Add(et.GetString());
+                    }
+                }
+                var record = new TemplateListRecord
+                {
+                    Title = t.GetString(),
+                    RetrievedAt = _clock.UtcNow.UtcDateTime.ToString("yyyy-MM-dd'T'HH:mm:ss'Z'", CultureInfo.InvariantCulture),
+                    RetrievedLocalDay = _clock.LocalNow.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
+                    Source = SourceName,
+                    Templates = names
+                };
+                _cache.WriteTemplates(record, title);
+                return new TemplateListResult { RequestedTitle = title, Record = record };
+            }
+        }
+
+        /// <summary>Une requête GET : cadence, erreurs 429, 5xx, réseau ; renvoie le corps.</summary>
+        private async Task<string> GetBodyAsync(string url, CancellationToken ct)
+        {
             await _throttle.WaitTurnAsync(ct).ConfigureAwait(false);
             string body;
             try
             {
-                using var request = new HttpRequestMessage(HttpMethod.Get, BuildQuery(batch));
+                using var request = new HttpRequestMessage(HttpMethod.Get, url);
                 RequestCount++;
                 using HttpResponseMessage response = await _http.SendAsync(request, ct).ConfigureAwait(false);
                 int code = (int)response.StatusCode;
@@ -122,7 +215,11 @@ namespace EM.Ingestion
             {
                 throw new IngestionException("Arrêt : délai dépassé.");
             }
+            return body;
+        }
 
+        private void ParseBatch(string body, List<string> batch, List<PageResult> results)
+        {
             JsonDocument doc;
             try { doc = JsonDocument.Parse(body); }
             catch (JsonException) { throw new IngestionException("Arrêt : la réponse n'est pas du JSON."); }

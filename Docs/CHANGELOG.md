@@ -2,6 +2,11 @@
 
 Format : une section par jalon, du plus récent au plus ancien.
 
+## Non publié — liste des modèles d'une page (2026-12-14)
+
+- `Tools/ingestion --templates "<page>"` : une requête `action=query&prop=templates` (espace 10, `tllimit=max`), mêmes client, cadence, verrou et arrêts que `--pages` ; réponse tronquée (`continue`) : code 1 ; liste mise en cache (`templates~…`). 27 tests sur faux serveur (153 en tout).
+- Troisième essai : aucun modèle d'équipe n'est transclus par une phase du Major ; la résolution des codes d'équipe demande une autre voie (`Research/ecosysteme/essai-liquipedia-wikitext.md`).
+
 ## Non publié — lecteur de résultats de tournoi, hors ligne (2026-12-14, ADR-044)
 
 - Deux essais réels Liquipedia (accord de l'utilisateur, deux requêtes) : `Research/ecosysteme/essai-liquipedia-wikitext.md` ; ADR-044 (résultats lus dans le wikitext des sous-pages, classement calculé par l'import).

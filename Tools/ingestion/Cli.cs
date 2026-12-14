@@ -26,6 +26,9 @@ namespace EM.Ingestion
             "  --results \"<page du tournoi>\"  commande hors ligne (ADR-044) : lit la page et ses sous-pages dans le cache, sans\n" +
             "           contact ni requête, et affiche les plages finales par code d'équipe et les constats ; code 0 si le\n" +
             "           classement est complet et contrôlé (Slot, team_number), 1 sinon\n" +
+            "  --templates \"<titre de page>\"  un seul titre : une requête (prop=templates, espace de noms 10, jamais action=parse)\n" +
+            "           qui liste les modèles utilisés par la page ; affiche le nombre, ceux dont le titre contient « Team », puis un\n" +
+            "           échantillon des autres ; mise en cache (fichier templates~…) ; une réponse avec « continue » est incomplète : code 1\n" +
             "  --root   racine du projet (par défaut : retrouvée depuis le dossier courant par PROMPT_MAITRE.md)\n" +
             "  --help   cette aide\n" +
             "Préalable : la variable d'environnement " + ContactProvider.VariableName + " (contact du User-Agent), définie dans\n" +
@@ -55,6 +58,7 @@ namespace EM.Ingestion
         {
             string pagesArg = null;
             string resultsArg = null;
+            string templatesArg = null;
             string root = null;
             for (int i = 0; i < args.Length; i++)
             {
@@ -72,6 +76,10 @@ namespace EM.Ingestion
                         if (i + 1 >= args.Length) { error.WriteLine("--results attend une valeur."); return 2; }
                         resultsArg = args[++i];
                         break;
+                    case "--templates":
+                        if (i + 1 >= args.Length) { error.WriteLine("--templates attend une valeur."); return 2; }
+                        templatesArg = args[++i];
+                        break;
                     case "--root":
                         if (i + 1 >= args.Length) { error.WriteLine("--root attend une valeur."); return 2; }
                         root = args[++i];
@@ -82,11 +90,18 @@ namespace EM.Ingestion
                         return 2;
                 }
             }
+            if (templatesArg != null && (pagesArg != null || resultsArg != null))
+            {
+                error.WriteLine("--templates s'utilise seul (sans --pages ni --results).");
+                return 2;
+            }
             if (resultsArg != null)
             {
                 if (pagesArg != null) { error.WriteLine("--results et --pages s'excluent."); return 2; }
                 return RunResults(resultsArg, root, findRoot, output, error);
             }
+            if (templatesArg != null)
+                return await RunTemplatesAsync(templatesArg, root, getVariable, handlerFactory, clock, findRoot, output, error, ct).ConfigureAwait(false);
             if (pagesArg == null)
             {
                 error.Write(Usage);
@@ -143,6 +158,73 @@ namespace EM.Ingestion
             catch (Exception ex)
             {
                 // Jamais le message de l'exception : il pourrait citer un en-tête, donc le contact.
+                error.WriteLine("Arrêt : erreur inattendue (" + ex.GetType().Name + "). Rien d'autre n'a été fait.");
+                return 1;
+            }
+        }
+
+        public const int TemplateSampleSize = 20;
+
+        /// <summary>
+        /// Liste des modèles qu'utilise une page (prop=templates, une requête, jamais de suite). Mêmes garde-fous que --pages.
+        /// Code 0 : liste complète (ou page manquante) ; 1 : arrêt ou liste incomplète ; 2 : arguments, racine ou contact.
+        /// </summary>
+        private static async Task<int> RunTemplatesAsync(string titleArg, string root, Func<string, string> getVariable,
+            Func<HttpMessageHandler> handlerFactory, IClock clock, Func<string> findRoot, TextWriter output, TextWriter error, CancellationToken ct)
+        {
+            string title = (titleArg ?? "").Trim();
+            if (title.Length == 0) { error.WriteLine("--templates attend le titre d'une page."); return 2; }
+            if (title.Contains('|')) { error.WriteLine("--templates n'accepte qu'un seul titre."); return 2; }
+
+            string contact;
+            try { contact = ContactProvider.Read(getVariable); }
+            catch (IngestionException ex) { error.WriteLine(ex.Message); return 2; }
+
+            if (root == null) root = findRoot();
+            if (string.IsNullOrEmpty(root) || !Directory.Exists(root) || !File.Exists(Path.Combine(root, "PROMPT_MAITRE.md")))
+            {
+                error.WriteLine("Racine du projet introuvable : le dossier doit contenir PROMPT_MAITRE.md ; utilise --root.");
+                return 2;
+            }
+            string cacheDir = Path.Combine(root, "Data", "_cache", "liquipedia");
+            var cache = new PageCache(cacheDir, message => error.WriteLine(message));
+            var cadence = new CadenceState(Path.Combine(cacheDir, PageCache.CadenceFileName));
+            try
+            {
+                using RunLock runLock = RunLock.Acquire(Path.Combine(cacheDir, PageCache.LockFileName));
+                using var client = new LiquipediaClient(handlerFactory(), contact, clock, cache, cadence);
+                TemplateListResult r = await client.FetchTemplatesAsync(title, ct).ConfigureAwait(false);
+                foreach (string warning in client.Warnings) error.WriteLine("Avertissement : " + warning);
+                output.WriteLine("== Modèles utilisés par : " + r.RequestedTitle);
+                if (r.Record == null)
+                    output.WriteLine("   " + (r.Note ?? "page manquante") + " : rien en cache.");
+                else
+                {
+                    TemplateListRecord rec = r.Record;
+                    output.WriteLine("   Source : " + (r.FromCache ? "cache (aucune requête)" : "API (requête de cette exécution)"));
+                    output.WriteLine("   Page : " + rec.Title + " ; lue le " + rec.RetrievedAt + " (consulté le " + (string.IsNullOrEmpty(rec.RetrievedLocalDay) ? "jour local non gardé" : rec.RetrievedLocalDay) + ")");
+                    output.WriteLine("   Nombre de modèles : " + rec.Templates.Count);
+                    var team = rec.Templates.Where(t => t.IndexOf("Team", StringComparison.OrdinalIgnoreCase) >= 0).ToList();
+                    var others = rec.Templates.Except(team).ToList();
+                    output.WriteLine("   Titres contenant « Team » (" + team.Count + ") : " + (team.Count == 0 ? "aucun" : string.Join(", ", team)));
+                    output.WriteLine("   Échantillon des autres (" + Math.Min(TemplateSampleSize, others.Count) + " sur " + others.Count + ") : "
+                        + (others.Count == 0 ? "aucun" : string.Join(", ", others.Take(TemplateSampleSize))));
+                }
+                output.WriteLine("Requêtes envoyées : " + client.RequestCount + ". Cache : " + cache.Directory);
+                output.WriteLine("Rien n'a été écrit dans Data/ hors de _cache. Attribution : Liquipedia, CC-BY-SA 3.0.");
+                return 0;
+            }
+            catch (IngestionException ex)
+            {
+                error.WriteLine(ex.Message);
+                return 1;
+            }
+            catch (OperationCanceledException)
+            {
+                throw;
+            }
+            catch (Exception ex)
+            {
                 error.WriteLine("Arrêt : erreur inattendue (" + ex.GetType().Name + "). Rien d'autre n'a été fait.");
                 return 1;
             }

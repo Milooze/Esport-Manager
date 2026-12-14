@@ -98,6 +98,44 @@ namespace EM.Ingestion
             return null;
         }
 
+        public const string TemplatesPrefix = "templates~";
+
+        public string TemplatesPathFor(string title) => Path.Combine(_directory, TemplatesPrefix + FileNameFor(title));
+
+        /// <summary>Liste de modèles en cache pour ce titre (ou son alias normalisé), ou null.</summary>
+        public TemplateListRecord TryReadTemplates(string title)
+        {
+            string path = TemplatesPathFor(title);
+            if (!File.Exists(path)) return null;
+            try
+            {
+                var record = JsonSerializer.Deserialize<TemplateListRecord>(File.ReadAllText(path, Encoding.UTF8), Options);
+                if (record == null || record.Templates == null || string.IsNullOrEmpty(record.Title))
+                    return UnusableTemplates(title, "fiche incomplète");
+                string wanted = NormalizeTitle(title);
+                bool ok = NormalizeTitle(record.Title) == wanted || (record.Aliases != null && record.Aliases.Contains(wanted));
+                return ok ? record : UnusableTemplates(title, "titre différent");
+            }
+            catch (JsonException) { return UnusableTemplates(title, "JSON invalide"); }
+            catch (IOException) { return UnusableTemplates(title, "lecture impossible"); }
+            catch (UnauthorizedAccessException) { return UnusableTemplates(title, "lecture impossible"); }
+        }
+
+        private TemplateListRecord UnusableTemplates(string title, string reason)
+        {
+            _notify?.Invoke("Cache illisible pour la liste de modèles de « " + title + " » (" + reason + ") : liste redemandée, fiche remplacée.");
+            return null;
+        }
+
+        public void WriteTemplates(TemplateListRecord record, string requestedTitle)
+        {
+            if (NormalizeTitle(requestedTitle) != NormalizeTitle(record.Title))
+                record.Aliases = new System.Collections.Generic.List<string> { NormalizeTitle(requestedTitle) };
+            WriteJson(TemplatesPathFor(requestedTitle), record);
+            if (NormalizeTitle(requestedTitle) != NormalizeTitle(record.Title))
+                WriteJson(TemplatesPathFor(record.Title), record);
+        }
+
         public void Write(PageRecord record) => WriteFile(PathFor(record.Title), record);
 
         /// <summary>Écrit aussi la fiche sous le titre demandé quand l'API l'a normalisé autrement que <see cref="NormalizeTitle"/>.</summary>
@@ -114,7 +152,9 @@ namespace EM.Ingestion
             WriteFile(PathFor(requestedTitle), alias);
         }
 
-        private void WriteFile(string path, PageRecord record)
+        private void WriteFile(string path, PageRecord record) => WriteJson(path, record);
+
+        private void WriteJson<T>(string path, T record)
         {
             try
             {
