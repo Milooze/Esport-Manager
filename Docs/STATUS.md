@@ -1,6 +1,6 @@
 # STATUS
 
-Mise à jour : 2026-12-15, premier classement réel complet (Major d'Austin, `--results` code 0) après l'essai des codes d'équipe (ADR-045) ; prochaine étape : relecture adversariale de `--teamcodes`, puis la table page d'équipe vers identifiant de `Data/` et l'écriture des résultats (P0 n°2).
+Mise à jour : 2026-12-15, premier classement réel complet (Major d'Austin) et relecture de `--teamcodes` (QA 14 : 3 importants, à corriger avant d'écrire dans `Data/`) ; prochaine étape : ces corrections, dont la vérification des pages d'équipe par `prop=info` (requête réelle, accord de l'utilisateur), puis la table page d'équipe vers identifiant (P0 n°2).
 
 ## Où on en est
 
@@ -82,6 +82,7 @@ Mise à jour : 2026-12-15, premier classement réel complet (Major d'Austin, `--
    - troisième essai (deux requêtes) : phase 2 du Major en cache, classée ; les codes d'équipe ne se résolvent ni par une page de modèle (`Template:TeamTemplate/vit`, `Template:Team/vit` manquantes) ni par `prop=templates` (commande `--templates` ajoutée, 153 tests) : stockage propre à Liquipedia. Voie recommandée : `action=expandtemplates` par lots, réservé aux codes (à décider en amendant l'ADR-044).
    - **ADR-045** : codes résolus par `action=expandtemplates` par lots (30 s) ; `--teamcodes` écrit (203 tests, 8 mutations tuées), sans relecture adversariale ni appel réel ; `--results` fusionne les codes d'une même équipe. Essai : `EM_LIQUIPEDIA_CONTACT='…' dotnet run --project Tools/ingestion -- --teamcodes "BLAST/Major/2025/Austin"`, puis `--results` sur la même page.
    - **Essai fait le 2026-12-15** (accord de l'utilisateur, une requête) : 37 codes résolus, alias fusionnés ; `--results` sur le Major d'Austin donne le classement complet de 32 équipes, contrôlé par la dotation (code 0). Six requêtes en tout depuis le premier essai.
+   - Relecture QA 14 (2026-12-15) : aucun bloquant avant écriture dans `Data/` ; importants : lien rouge non détecté en `prop=wikitext` (vérifier par `prop=info` et `redirects=1`), normalisation des codes différente entre collecteur et lecteur de matchs, jour de consultation des codes (2026-12-15) non comparé à celui des pages (2026-12-14). Détail au BACKLOG P0 n°2.
 2. Import Liquipedia (P0 n°2), complément de pack et noms sourcés faits ; préalables faits (date d'état de `Data/`, ADR-043) : essai borné de trois pages, puis identités, équipes et résultats sourcés dans `Data/` (liste de `Data/LICENSES.md` à tenir), blocs privés dans un pack ; `RatingModel` et méthode d'estimation faits (ADR-042), l'estimateur s'écrit avec l'import.
 3. Personnalités sourcées des joueurs les plus connus (P0 n°3) ; note de collectif et tirage des traits de fiction (P0 n°4, ADR-037).
 4. Utilisateur : activer « Keep my email private » dans GitHub (ADR-031).

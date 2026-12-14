@@ -84,13 +84,13 @@ Deux requêtes, avec l'accord de l'utilisateur.
 
 ## Quatrième essai : codes d'équipe par `expandtemplates` (2026-12-15)
 
-Une requête `action=expandtemplates` (ADR-045), avec l'accord de l'utilisateur, sur les 37 codes des pages du Major en cache, consultée le 2026-12-14 (jour local de lecture) :
+Une requête `action=expandtemplates` (ADR-045), avec l'accord de l'utilisateur, sur les 37 codes des pages du Major en cache, consultée le 2026-12-15 (jour local ; 2026-12-14T23:06Z), un jour après les pages :
 
-- `{{Team|code}}` rend bien un lien vers la page de l'équipe : les 37 codes sont résolus, aucun lien rouge ;
+- `{{Team|code}}` rend un lien pour chacun des 37 codes, et chaque lien a été lu comme une page d'équipe. Ce n'est pas la preuve que ces pages existent : en `prop=wikitext`, un lien rouge ne se distingue pas d'un lien valide (relecture QA 14, I1) ; l'existence et les redirections restent à vérifier par une requête `prop=info` avant d'écrire quoi que ce soit dans `Data/` ;
 - les alias se rejoignent (`vit` et `vitality` vers Team Vitality, `tl` et `liquid` vers Team Liquid, `fq` et `flyquest` vers FlyQuest) ;
 - `--results "BLAST/Major/2025/Austin"` donne alors un classement complet et contrôlé par la dotation (code 0) : trois phases suisses de 16 équipes puis un tableau de 8, 32 équipes classées de 1 à 31-32, championne Team Vitality devant The MongolZ.
 
-La voie de l'ADR-045 est confirmée ; le reste de l'import (table page d'équipe vers identifiant de `Data/`, écriture des résultats) peut s'appuyer dessus.
+La voie de l'ADR-045 fonctionne sur ce cas. Avant de s'appuyer dessus pour écrire dans `Data/`, la relecture QA 14 demande trois corrections : vérifier l'existence des pages et leurs redirections (`prop=info`, `redirects=1`) et n'accepter que l'espace de noms principal ; une seule normalisation des codes pour le collecteur et le lecteur de matchs (un code écrit `[[x]]` ou `{{lc:X}}` échappe aujourd'hui au blocage) ; afficher le jour de consultation des codes et l'inclure dans le constat « pages lues des jours différents ».
 
 ## Comportement de l'outil
 
