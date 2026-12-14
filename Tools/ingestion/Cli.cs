@@ -23,6 +23,9 @@ namespace EM.Ingestion
             "(action=query, jamais action=parse, jamais de HTML), les met en cache dans Data/_cache/liquipedia/ (ignoré par git)\n" +
             "et résume chaque page : révision, taille, modèles de premier niveau, permalien à citer comme source.\n" +
             "  --pages  titres séparés par | (trois au plus)\n" +
+            "  --results \"<page du tournoi>\"  commande hors ligne (ADR-044) : lit la page et ses sous-pages dans le cache, sans\n" +
+            "           contact ni requête, et affiche les plages finales par code d'équipe et les constats ; code 0 si le\n" +
+            "           classement est complet et contrôlé (Slot, team_number), 1 sinon\n" +
             "  --root   racine du projet (par défaut : retrouvée depuis le dossier courant par PROMPT_MAITRE.md)\n" +
             "  --help   cette aide\n" +
             "Préalable : la variable d'environnement " + ContactProvider.VariableName + " (contact du User-Agent), définie dans\n" +
@@ -51,6 +54,7 @@ namespace EM.Ingestion
             CancellationToken ct)
         {
             string pagesArg = null;
+            string resultsArg = null;
             string root = null;
             for (int i = 0; i < args.Length; i++)
             {
@@ -64,6 +68,10 @@ namespace EM.Ingestion
                         if (i + 1 >= args.Length) { error.WriteLine("--pages attend une valeur."); return 2; }
                         pagesArg = args[++i];
                         break;
+                    case "--results":
+                        if (i + 1 >= args.Length) { error.WriteLine("--results attend une valeur."); return 2; }
+                        resultsArg = args[++i];
+                        break;
                     case "--root":
                         if (i + 1 >= args.Length) { error.WriteLine("--root attend une valeur."); return 2; }
                         root = args[++i];
@@ -73,6 +81,11 @@ namespace EM.Ingestion
                         error.Write(Usage);
                         return 2;
                 }
+            }
+            if (resultsArg != null)
+            {
+                if (pagesArg != null) { error.WriteLine("--results et --pages s'excluent."); return 2; }
+                return RunResults(resultsArg, root, findRoot, output, error);
             }
             if (pagesArg == null)
             {
@@ -133,6 +146,44 @@ namespace EM.Ingestion
                 error.WriteLine("Arrêt : erreur inattendue (" + ex.GetType().Name + "). Rien d'autre n'a été fait.");
                 return 1;
             }
+        }
+
+        /// <summary>
+        /// Commande hors ligne : lit le cache seulement (aucun contact, aucune requête, aucun verrou), affiche les plages par
+        /// code d'équipe et les constats. Code 0 : classement complet et contrôlé ; 1 : incomplet ou incohérent ; 2 : racine introuvable.
+        /// </summary>
+        private static int RunResults(string title, string root, Func<string> findRoot, TextWriter output, TextWriter error)
+        {
+            title = (title ?? "").Trim();
+            if (title.Length == 0) { error.WriteLine("--results attend le titre de la page du tournoi."); return 2; }
+            if (root == null) root = findRoot();
+            if (string.IsNullOrEmpty(root) || !Directory.Exists(root) || !File.Exists(Path.Combine(root, "PROMPT_MAITRE.md")))
+            {
+                error.WriteLine("Racine du projet introuvable : le dossier doit contenir PROMPT_MAITRE.md ; utilise --root.");
+                return 2;
+            }
+            var cache = new PageCache(Path.Combine(root, "Data", "_cache", "liquipedia"), message => error.WriteLine(message)) { Offline = true };
+            TournamentResults r = TournamentResultsReader.Read(cache.TryRead, title);
+
+            output.WriteLine("== Résultats : " + title + " (cache seulement, aucune requête)");
+            for (int i = 0; i < r.PagesRead.Count; i++)
+            {
+                string day = i < r.PageDays.Count ? r.PageDays[i].Value : "";
+                output.WriteLine("   Page lue : " + r.PagesRead[i].Key + " : " + r.PagesRead[i].Value + " (consulté le " + (string.IsNullOrEmpty(day) ? "jour non gardé" : day) + ")");
+            }
+            foreach (PhaseOutcome ph in r.Phases)
+                output.WriteLine("   Phase : " + ph.Title + " : " + (ph.Kind == PhaseKind.Unknown ? "format inconnu" : ph.Kind.ToString()) + ", " + ph.Teams.Count + " équipes" + (ph.Ok ? "" : ", non classée"));
+            foreach (string issue in r.Issues.Distinct()) output.WriteLine("   Constat : " + issue);
+            if (r.Complete)
+            {
+                foreach (var group in r.Placements.GroupBy(p => (p.From, p.To)).OrderBy(g => g.Key.From))
+                    output.WriteLine("   " + (group.Key.From == group.Key.To ? group.Key.From.ToString() : group.Key.From + "-" + group.Key.To) + " : " + string.Join(", ", group.Select(p => p.Team)));
+                output.WriteLine("Classement complet et contrôlé (code 0). Les codes d'équipe ne sont pas encore résolus vers les pages d'équipe.");
+                output.WriteLine("Attribution : Liquipedia, CC-BY-SA 3.0.");
+                return 0;
+            }
+            output.WriteLine("Classement incomplet ou incohérent : aucune plage écrite (code 1).");
+            return 1;
         }
 
         private static void Summarize(PageResult r, TextWriter output)

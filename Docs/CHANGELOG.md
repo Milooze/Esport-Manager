@@ -2,6 +2,13 @@
 
 Format : une section par jalon, du plus récent au plus ancien.
 
+## Non publié — lecteur de résultats de tournoi, hors ligne (2026-12-14, ADR-044)
+
+- Deux essais réels Liquipedia (accord de l'utilisateur, deux requêtes) : `Research/ecosysteme/essai-liquipedia-wikitext.md` ; ADR-044 (résultats lus dans le wikitext des sous-pages, classement calculé par l'import).
+- `Tools/ingestion` : analyseur de wikitext sans exception (`WikiParser` : modèles imbriqués, refs, commentaires, `abbr`, `nowiki`, `pre`, `noinclude`), lecture des matchs (`MatchReader` : vainqueur à la majorité des cartes prévues, prolongations, cartes `skip`), classement d'un tableau `Bracket/N` (N borné) et d'une phase suisse par les bilans (`PhaseStandings`, l'ordre affiché n'est jamais lu), composition des phases et contrôle par les `Slot` de la dotation et `team_number` (`TournamentResults` : équipe classée une fois, plages contiguës).
+- Commande hors ligne `--results "<page>"` : lit le cache, aucune requête ni contact ; code 0 seulement pour un classement complet et contrôlé. Sur le Major d'Austin : code 1 (sous-page Stage 2 absente, codes d'équipe en double dans une même page), comme attendu.
+- Relecture par mutations corrigée : 126 tests (`EM.Ingestion.Tests`, extraits fictifs) ; les 8 survivantes et 2 nouvelles mutations tuées.
+
 ## Non publié — outil d'ingestion Liquipedia, hors ligne (2026-12-13, P0 n°2)
 
 - `Tools/ingestion` (`EM.Ingestion`) : API MediaWiki `action=query` seulement (jamais `action=parse` ni HTML), plusieurs titres par requête, un seul client HTTP en gzip, User-Agent `EsportManager/0.1 (<contact>)` lu dans `EM_LIQUIPEDIA_CONTACT` (refus de démarrer sans elle ; valeur jamais affichée ni écrite ; ASCII imprimable seulement).

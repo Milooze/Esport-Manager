@@ -29,6 +29,9 @@ namespace EM.Ingestion
 
         public string Directory => _directory;
 
+        /// <summary>Vrai en lecture seule (--results) : une fiche inutilisable est ignorée, rien n'est redemandé ni remplacé.</summary>
+        public bool Offline { get; set; }
+
         /// <summary>Forme canonique d'un titre MediaWiki : espaces, première lettre en majuscule.</summary>
         public static string NormalizeTitle(string title)
         {
@@ -90,7 +93,8 @@ namespace EM.Ingestion
 
         private PageRecord Unusable(string title, string reason)
         {
-            _notify?.Invoke("Cache illisible pour « " + title + " » (" + reason + ") : page redemandée, fiche remplacée.");
+            _notify?.Invoke("Cache illisible pour « " + title + " » (" + reason + ") : "
+                + (Offline ? "fiche ignorée, rien n'a été demandé ni remplacé ; relance --pages pour la reprendre." : "page redemandée, fiche remplacée."));
             return null;
         }
 

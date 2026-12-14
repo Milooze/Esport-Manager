@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 
@@ -9,6 +10,8 @@ namespace EM.Ingestion
     {
         private static async Task<int> Main(string[] args)
         {
+            // Accents lisibles aussi quand la sortie est redirigée (sans BOM).
+            Console.OutputEncoding = new UTF8Encoding(false);
             using var cts = new CancellationTokenSource();
             Console.CancelKeyPress += (_, e) => { e.Cancel = true; cts.Cancel(); };
             try
