@@ -1,6 +1,6 @@
 # STATUS
 
-Mise à jour : 2026-12-13, outil d'ingestion Liquipedia (hors ligne) commité et poussé, après la date d'état de `Data/` (ADR-043) ; prochaine étape : l'essai réel de trois pages, après accord de l'utilisateur (P0 n°2).
+Mise à jour : 2026-12-14, essai réel Liquipedia de trois pages fait (une requête), après l'outil d'ingestion et la date d'état de `Data/` (ADR-043) ; prochaine étape : choisir la voie des résultats de tournoi (ADR), après un second essai borné de sous-pages avec l'accord de l'utilisateur (P0 n°2).
 
 ## Où on en est
 
@@ -72,7 +72,8 @@ Mise à jour : 2026-12-13, outil d'ingestion Liquipedia (hors ligne) commité et
    - `Tools/ingestion` : API `action=query` seulement, gzip, un client, 2 s entre requêtes même d'une exécution à l'autre, verrou, cache dans `Data/_cache/liquipedia/`, arrêt sur 429 et 5xx, commande `--pages "A|B|C"` (trois titres au plus) ; `Docs/TOOLS.md` ;
    - relu par mutations et corrigé ; 72 tests (faux serveur), aucun appel réel ;
    - reste avant l'import complet : expiration du cache et vérification des révisions (BACKLOG P0 n°2).
-   - **Essai réel** : attend l'accord de l'utilisateur (le User-Agent transmet son adresse à Liquipedia). Lancement dans un onglet du Terminal : la variable `EM_LIQUIPEDIA_CONTACT` définie dans cette seule session, puis `dotnet run --project Tools/ingestion -- --pages "<joueur>|<équipe>|<tournoi>"`.
+   - **Essai réel fait le 2026-12-14**, avec l'accord de l'utilisateur : ZywOo, Team Vitality, BLAST/Major/2025/Austin, une requête, code 0 ; compte rendu `Research/ecosysteme/essai-liquipedia-wikitext.md`. La variable était propre au seul processus lancé (préfixe de la commande dans l'outil Bash, aucune écriture dans un fichier ni dans l'historique d'un shell interactif).
+   - Constat : joueurs (`Infobox player`, `{{TH}}` datés) et équipes (`Infobox team`, `Squad`/`Person` datés) se lisent dans le wikitext ; le classement final d'un tournoi récent n'y est pas (calculé par Lua depuis les sous-pages des phases). Prochaine décision : la voie des résultats (ADR), après un second essai de deux ou trois sous-pages, à demander à l'utilisateur.
 2. Import Liquipedia (P0 n°2), complément de pack et noms sourcés faits ; préalables faits (date d'état de `Data/`, ADR-043) : essai borné de trois pages, puis identités, équipes et résultats sourcés dans `Data/` (liste de `Data/LICENSES.md` à tenir), blocs privés dans un pack ; `RatingModel` et méthode d'estimation faits (ADR-042), l'estimateur s'écrit avec l'import.
 3. Personnalités sourcées des joueurs les plus connus (P0 n°3) ; note de collectif et tirage des traits de fiction (P0 n°4, ADR-037).
 4. Utilisateur : activer « Keep my email private » dans GitHub (ADR-031).
