@@ -82,7 +82,17 @@ Deux requêtes, avec l'accord de l'utilisateur.
   - une clé LiquipediaDB (création de compte : décision de l'utilisateur).
   Recommandation : `expandtemplates` par lots, réservé à la résolution des codes (jamais aux résultats), et la table qui en sort, mise en cache.
 
+## Quatrième essai : codes d'équipe par `expandtemplates` (2026-12-15)
+
+Une requête `action=expandtemplates` (ADR-045), avec l'accord de l'utilisateur, sur les 37 codes des pages du Major en cache, consultée le 2026-12-14 (jour local de lecture) :
+
+- `{{Team|code}}` rend bien un lien vers la page de l'équipe : les 37 codes sont résolus, aucun lien rouge ;
+- les alias se rejoignent (`vit` et `vitality` vers Team Vitality, `tl` et `liquid` vers Team Liquid, `fq` et `flyquest` vers FlyQuest) ;
+- `--results "BLAST/Major/2025/Austin"` donne alors un classement complet et contrôlé par la dotation (code 0) : trois phases suisses de 16 équipes puis un tableau de 8, 32 équipes classées de 1 à 31-32, championne Team Vitality devant The MongolZ.
+
+La voie de l'ADR-045 est confirmée ; le reste de l'import (table page d'équipe vers identifiant de `Data/`, écriture des résultats) peut s'appuyer dessus.
+
 ## Comportement de l'outil
 
-- Cinq requêtes en tout pour les trois essais, code 0 à chaque fois ; rien d'écrit hors du cache.
+- Six requêtes en tout pour les quatre essais, code 0 à chaque fois ; rien d'écrit hors du cache.
 - Le fichier `.lock` (vide) reste dans le cache après l'exécution : le verrou tient à l'ouverture exclusive, pas à la présence du fichier.
