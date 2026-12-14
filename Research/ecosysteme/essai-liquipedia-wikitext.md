@@ -45,11 +45,26 @@ Pour `Data/` : l'effectif actif donne les appartenances à la date d'état (ADR-
    - lire le wikitext des sous-pages (phases et tableau final, même API, même cadence) et calculer le classement nous-mêmes ;
    - `action=parse` ou `action=expandtemplates` sur la page, limité à 1 requête toutes les 30 s et qui produit un rendu à interpréter ;
    - une clé LiquipediaDB (création de compte : décision de l'utilisateur).
-   Recommandation : les sous-pages, pour rester sur l'API de base ; un nouvel essai borné (deux ou trois sous-pages) le vérifiera, avec l'accord de l'utilisateur.
+   Recommandation : les sous-pages, pour rester sur l'API de base ; vérifiée par le second essai ci-dessous et retenue par l'ADR-044.
 3. Les noms d'équipe dans `TeamCard`, `team` et `{{TH}}` sont des titres de page : l'import a besoin d'une table titre de page vers identifiant de `Data/` (et des redirections).
 4. Les niveaux `liquipediatier` et `publishertier` alimentent la table des niveaux Liquipedia vers nos circuits (BACKLOG P0 n°2).
 
+## Second essai : sous-pages du tournoi (2026-12-14)
+
+Trois sous-pages lues en une requête, avec l'accord de l'utilisateur :
+
+| Page | Révision | Taille | Permalien |
+|---|---|---|---|
+| BLAST/Major/2025/Austin/Playoffs | 3153383 (2025-06-23) | 5 051 caractères | https://liquipedia.net/counterstrike/index.php?title=BLAST%2FMajor%2F2025%2FAustin%2FPlayoffs&oldid=3153383 |
+| BLAST/Major/2025/Austin/Stage 3 | 3151532 (2025-06-19) | 18 740 caractères | https://liquipedia.net/counterstrike/index.php?title=BLAST%2FMajor%2F2025%2FAustin%2FStage_3&oldid=3151532 |
+| BLAST/Major/2025/Austin/Stage 1 | 3147837 (2025-06-12) | 18 462 caractères | https://liquipedia.net/counterstrike/index.php?title=BLAST%2FMajor%2F2025%2FAustin%2FStage_1&oldid=3147837 |
+
+- **Tableau final** : `{{Bracket|Bracket/8|id=…}}`, une rencontre par paramètre `R<tour>M<n>` ; chaque `{{Match}}` porte `opponent1` et `opponent2` (`{{TeamOpponent|<code>}}`), `date` (texte avec fuseau), `finished`, et une `{{Map}}` par carte : `map`, `finished` (`true` ou `skip`), points par mi-temps (`t1t`, `t1ct`, `t2t`, `t2ct`) et par prolongation (`o1t1t`…). Le vainqueur se déduit des cartes gagnées ; `finished` du match peut rester vide alors que les cartes sont finies.
+- **Phase suisse** : `SwissTableLeague` liste les seize équipes par code avec des couleurs (`bg`, `pbg`) et un ordre provisoire (`temp_tie`) : un affichage, pas un classement ; les matchs de chaque ronde sont dans des `Matchlist` (même `{{Match}}`), ce qui suffit pour refaire les bilans.
+- **Codes d'équipe** : les matchs nomment les équipes par des codes de modèle (`vit`, `vitality`, `navi`, `mouz`…), et une même équipe a plusieurs codes selon la page. Il faut les résoudre par les pages de modèles d'équipe.
+- Conclusion : le classement final se calcule depuis les sous-pages ; décision écrite dans l'ADR-044.
+
 ## Comportement de l'outil
 
-- Une requête pour trois titres, code 0, aucune page manquante ni redirection ; rien d'écrit hors du cache.
+- Deux exécutions, une requête chacune pour trois titres, code 0, aucune page manquante ni redirection ; rien d'écrit hors du cache.
 - Le fichier `.lock` (vide) reste dans le cache après l'exécution : le verrou tient à l'ouverture exclusive, pas à la présence du fichier.
