@@ -21,6 +21,9 @@ namespace EM.Ingestion
         /// <summary>État de la cadence propre à expandtemplates (30 s entre deux requêtes), distinct de .cadence.</summary>
         public const string ExpandCadenceFileName = ".cadence-expand";
 
+        /// <summary>Cache négatif daté : titre (normalisé) vers le jour local où la page a été constatée manquante.</summary>
+        public const string MissingFileName = "missing-pages.json";
+
         private readonly string _directory;
         private readonly Action<string> _notify;
 
@@ -139,7 +142,49 @@ namespace EM.Ingestion
                 WriteJson(TemplatesPathFor(record.Title), record);
         }
 
-        public void Write(PageRecord record) => WriteFile(PathFor(record.Title), record);
+        public void Write(PageRecord record)
+        {
+            WriteFile(PathFor(record.Title), record);
+            ForgetMissing(record.Title);
+        }
+
+        public string MissingPath => Path.Combine(_directory, MissingFileName);
+
+        private System.Collections.Generic.Dictionary<string, string> ReadMissing()
+        {
+            var map = new System.Collections.Generic.Dictionary<string, string>(StringComparer.Ordinal);
+            try
+            {
+                if (!File.Exists(MissingPath)) return map;
+                var read = JsonSerializer.Deserialize<System.Collections.Generic.Dictionary<string, string>>(File.ReadAllText(MissingPath, Encoding.UTF8), Options);
+                if (read != null) foreach (var kv in read) if (kv.Key != null && kv.Value != null) map[kv.Key] = kv.Value;
+            }
+            catch (JsonException) { _notify?.Invoke("Cache négatif illisible (JSON invalide) : ignoré, remplacé à la prochaine écriture."); }
+            catch (IOException) { _notify?.Invoke("Cache négatif illisible (lecture impossible) : ignoré."); }
+            catch (UnauthorizedAccessException) { _notify?.Invoke("Cache négatif illisible (lecture impossible) : ignoré."); }
+            return map;
+        }
+
+        /// <summary>Vrai si la page a été constatée manquante ce jour local (AAAA-MM-JJ) : elle n'est pas redemandée le même jour.</summary>
+        public bool IsKnownMissingOn(string title, string day) =>
+            !string.IsNullOrEmpty(day) && ReadMissing().TryGetValue(NormalizeTitle(title), out string d) && d == day;
+
+        /// <summary>Note (titre, jour) d'une page manquante.</summary>
+        public void NoteMissing(string title, string day)
+        {
+            var map = ReadMissing();
+            map[NormalizeTitle(title)] = day;
+            WriteJson(MissingPath, new System.Collections.Generic.SortedDictionary<string, string>(map, StringComparer.Ordinal));
+        }
+
+        /// <summary>Retire la note quand la page est lue en cache.</summary>
+        public void ForgetMissing(string title)
+        {
+            if (!File.Exists(MissingPath)) return;
+            var map = ReadMissing();
+            if (map.Remove(NormalizeTitle(title)))
+                WriteJson(MissingPath, new System.Collections.Generic.SortedDictionary<string, string>(map, StringComparer.Ordinal));
+        }
 
         /// <summary>Écrit aussi la fiche sous le titre demandé quand l'API l'a normalisé autrement que <see cref="NormalizeTitle"/>.</summary>
         public void WriteAlias(PageRecord record, string requestedTitle)

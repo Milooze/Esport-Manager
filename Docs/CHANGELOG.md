@@ -2,6 +2,13 @@
 
 Format : une section par jalon, du plus récent au plus ancien.
 
+## Non publié — rafraîchissement du cache (2026-12-15, QA 11 I3)
+
+- `Tools/ingestion --refresh "<page du tournoi>"` : découvre la page et ses sous-pages, compare les révisions par une requête légère (`prop=revisions`, `rvprop=ids|timestamp`, sans contenu, 50 titres par requête, 2 s), puis relit les pages changées, absentes ou lues un autre jour, pour que tout le tournoi soit lu le même jour ; sortie par page (inchangée, relue, manquante) ; code 0 si tout le tournoi est en cache au jour courant.
+- Cache négatif daté (`missing-pages.json`) : une page manquante n'est pas redemandée le même jour.
+- Enchaînement documenté et testé : `--refresh`, puis `--teamcodes --refresh-codes`, puis `--results`.
+- 286 tests (`EM.Ingestion.Tests`), 4 mutations tuées ; aucun appel réel, pas encore de relecture adversariale.
+
 ## Non publié — codes d'équipe vérifiés (2026-12-15, ADR-045 précisé)
 
 - Relecture QA 14 corrigée : seuls les liens de l'espace de noms principal sont retenus ; chaque page est vérifiée par `action=query&prop=info&redirects=1` (50 titres, 2 s) ; page manquante = code non résolu, redirection suivie ; `--results` n'utilise que des codes vérifiés et exige que chaque équipe classée soit une page de la table.

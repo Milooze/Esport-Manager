@@ -88,6 +88,8 @@ namespace EM.Ingestion
                 PageRecord cached = _cache.TryRead(title);
                 if (cached != null)
                     results.Add(new PageResult { RequestedTitle = title, Record = cached, FromCache = true });
+                else if (_cache.IsKnownMissingOn(title, LocalDay()))
+                    results.Add(new PageResult { RequestedTitle = title, Missing = true, Note = KnownMissingNote });
                 else
                 {
                     results.Add(new PageResult { RequestedTitle = title });
@@ -100,6 +102,111 @@ namespace EM.Ingestion
                 await FetchBatchAsync(batch, results, ct).ConfigureAwait(false);
             }
             return results;
+        }
+
+        public const string KnownMissingNote = "page manquante (constatée aujourd'hui, non redemandée)";
+
+        private string LocalDay() => _clock.LocalNow.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+
+        /// <summary>
+        /// Relecture du contenu sans consulter le cache (--refresh) : 50 titres au plus par requête, un résultat par titre dans
+        /// l'ordre. Le cache négatif du jour n'est pas consulté ici (l'appelant a tranché) ; une page trouvée l'efface.
+        /// </summary>
+        public async Task<List<PageResult>> FetchFreshAsync(IReadOnlyList<string> titles, CancellationToken ct)
+        {
+            var results = titles.Select(t => new PageResult { RequestedTitle = t.Trim() }).ToList();
+            var list = results.Select(r => r.RequestedTitle).ToList();
+            for (int offset = 0; offset < list.Count; offset += MaxTitlesPerRequest)
+                await FetchBatchAsync(list.Skip(offset).Take(MaxTitlesPerRequest).ToList(), results, ct).ConfigureAwait(false);
+            return results;
+        }
+
+        public enum RevisionStatus { Exists, Missing, Invalid }
+
+        public sealed class RevisionCheck
+        {
+            public string Requested { get; set; }
+            public RevisionStatus Status { get; set; }
+            public long RevisionId { get; set; }
+            public string Detail { get; set; }
+        }
+
+        /// <summary>Requête légère : révisions seulement (aucun contenu, aucun rvslots), pour comparer au cache.</summary>
+        public static string BuildRevisionsQuery(IReadOnlyList<string> titles)
+        {
+            var parts = new List<string>
+            {
+                "action=query",
+                "prop=revisions",
+                "rvprop=" + Uri.EscapeDataString("ids|timestamp"),
+                "format=json",
+                "formatversion=2",
+                "titles=" + Uri.EscapeDataString(string.Join("|", titles))
+            };
+            return ApiUrl + "?" + string.Join("&", parts);
+        }
+
+        /// <summary>
+        /// Compare les révisions : une requête légère (prop=revisions, rvprop=ids|timestamp, jamais de contenu ni action=parse) par
+        /// lot de <see cref="MaxTitlesPerRequest"/> titres. Réponse de forme inattendue ou avec « continue » : IngestionException.
+        /// </summary>
+        public async Task<Dictionary<string, RevisionCheck>> CheckRevisionsAsync(IReadOnlyList<string> titles, CancellationToken ct)
+        {
+            var all = new Dictionary<string, RevisionCheck>(StringComparer.Ordinal);
+            var list = titles.Select(t => t.Trim()).Where(t => t.Length > 0).Distinct(StringComparer.Ordinal).ToList();
+            for (int offset = 0; offset < list.Count; offset += MaxTitlesPerRequest)
+            {
+                var batch = list.Skip(offset).Take(MaxTitlesPerRequest).ToList();
+                string body = await GetBodyAsync(BuildRevisionsQuery(batch), ct).ConfigureAwait(false);
+                ParseRevisions(body, batch, all);
+            }
+            return all;
+        }
+
+        private void ParseRevisions(string body, List<string> batch, Dictionary<string, RevisionCheck> into)
+        {
+            JsonDocument doc;
+            try { doc = JsonDocument.Parse(body); }
+            catch (JsonException) { throw new IngestionException("Arrêt : la réponse n'est pas du JSON."); }
+            using (doc)
+            {
+                JsonElement root = doc.RootElement;
+                if (TryProp(root, "error", out JsonElement err))
+                {
+                    string info = TryProp(err, "code", out JsonElement c) ? c.ToString() : "inconnue";
+                    throw new IngestionException("Arrêt : l'API renvoie une erreur (code " + info + ").");
+                }
+                if (!TryProp(root, "query", out JsonElement query) || !TryProp(query, "pages", out JsonElement pages)
+                    || pages.ValueKind != JsonValueKind.Array)
+                    throw new IngestionException("Arrêt : la réponse n'a pas la forme attendue (query.pages).");
+                if (TryProp(root, "continue", out _))
+                    throw new IngestionException("Arrêt : réponse incomplète (champ « continue »). Aucune relecture n'a été faite.");
+                if (TryProp(root, "warnings", out _))
+                    Warnings.Add("l'API signale des avertissements (champ « warnings ») ; relis la réponse avant de t'y fier.");
+
+                Dictionary<string, string> normalized = ReadFromTo(query, "normalized");
+                var byTitle = new Dictionary<string, JsonElement>(StringComparer.Ordinal);
+                foreach (JsonElement page in pages.EnumerateArray())
+                {
+                    if (page.ValueKind != JsonValueKind.Object) throw new IngestionException("Arrêt : la réponse n'a pas la forme attendue (page).");
+                    if (TryProp(page, "title", out JsonElement t) && t.ValueKind == JsonValueKind.String) byTitle[t.GetString()] = page;
+                }
+                foreach (string requested in batch)
+                {
+                    var check = new RevisionCheck { Requested = requested };
+                    into[requested] = check;
+                    string key = normalized.TryGetValue(requested, out string n) ? n : requested;
+                    if (!byTitle.TryGetValue(key, out JsonElement pg)) throw new IngestionException("Arrêt : la réponse n'a pas la forme attendue (« " + requested + " » absente de la réponse).");
+                    if (TryProp(pg, "missing", out JsonElement m) && m.ValueKind == JsonValueKind.True) { check.Status = RevisionStatus.Missing; check.Detail = "page manquante"; continue; }
+                    if (TryProp(pg, "invalid", out JsonElement inv) && inv.ValueKind == JsonValueKind.True) { check.Status = RevisionStatus.Invalid; check.Detail = "titre invalide"; continue; }
+                    if (!TryProp(pg, "revisions", out JsonElement revs) || revs.ValueKind != JsonValueKind.Array || revs.GetArrayLength() == 0
+                        || !TryProp(revs[0], "revid", out JsonElement rid) || !TryInt(rid, out long revId))
+                        throw new IngestionException("Arrêt : la réponse n'a pas la forme attendue (révision de « " + requested + " »).");
+                    check.Status = RevisionStatus.Exists;
+                    check.RevisionId = revId;
+                    check.Detail = "révision " + revId.ToString(CultureInfo.InvariantCulture);
+                }
+            }
         }
 
         private async Task FetchBatchAsync(List<string> batch, List<PageResult> results, CancellationToken ct)
@@ -447,6 +554,7 @@ namespace EM.Ingestion
                     {
                         result.Missing = true;
                         result.Note = "page manquante";
+                        _cache.NoteMissing(requested, localDay);
                         continue;
                     }
                     if (TryProp(page, "invalid", out JsonElement inv) && inv.ValueKind == JsonValueKind.True)

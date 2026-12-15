@@ -246,7 +246,8 @@ namespace EM.Ingestion.Tests
             var r1 = await Run(new[] { "--pages", "Nope" });
             Assert.AreEqual(0, r1.code, r1.error);
             StringAssert.Contains("manquante", r1.output);
-            Assert.IsFalse(Directory.Exists(CacheDir) && Directory.GetFiles(CacheDir, "*.json").Length > 0);
+            Assert.IsFalse(Directory.Exists(CacheDir) && Directory.GetFiles(CacheDir, "*.json").Any(f => Path.GetFileName(f) != PageCache.MissingFileName), "aucune fiche de page");
+            Assert.IsTrue(File.Exists(Path.Combine(CacheDir, PageCache.MissingFileName)), "le cache négatif note la page");
         }
 
         [Test]

@@ -37,6 +37,16 @@ namespace EM.Ingestion
             "           rendues (et de celles déjà en cache mais non vérifiées) : page manquante = non résolu, redirection = cible ;\n" +
             "           rien n'est envoyé si la page du tournoi ou une sous-page manque en cache ; --results n'utilise que les codes vérifiés\n" +
             "  --refresh-codes  avec --teamcodes : oublie les codes du tournoi, les rend et les vérifie à nouveau\n" +
+            "  --refresh \"<page du tournoi>\"  (QA 11, I3) rafraîchit le cache d'un tournoi pour qu'il soit lu en un seul jour : découvre la\n" +
+            "           page et ses sous-pages (comme --results), envoie une requête légère par lot de 50 titres au plus (action=query,\n" +
+            "           prop=revisions, rvprop=ids|timestamp, sans contenu, 2 s entre requêtes) et compare les révisions au cache ; relit\n" +
+            "           (contenu, 50 titres par requête) les pages dont la révision a changé, celles dont le jour de consultation n'est pas\n" +
+            "           le jour courant (même inchangées) et celles absentes du cache ; une sous-page nouvelle est découverte après la\n" +
+            "           relecture de la page du tournoi. Une page manquante est notée (titre, jour) dans missing-pages.json et n'est pas\n" +
+            "           redemandée le même jour. Sortie : par page, inchangée, relue ou manquante ; code 0 si toutes les pages du\n" +
+            "           tournoi sont en cache au jour courant, 1 sinon\n" +
+            "  Enchaînement d'un tournoi, le même jour : 1) --refresh \"<page>\" (pages) ; 2) --teamcodes \"<page>\" --refresh-codes (codes,\n" +
+            "           rendus et vérifiés le même jour) ; 3) --results \"<page>\" (hors ligne : refuse un état mêlé de plusieurs jours)\n" +
             "  --root   racine du projet (par défaut : retrouvée depuis le dossier courant par PROMPT_MAITRE.md)\n" +
             "  --help   cette aide\n" +
             "Préalable : la variable d'environnement " + ContactProvider.VariableName + " (contact du User-Agent), définie dans\n" +
@@ -68,6 +78,7 @@ namespace EM.Ingestion
             string resultsArg = null;
             string templatesArg = null;
             string teamCodesArg = null;
+            string refreshArg = null;
             string root = null;
             bool refreshCodes = false;
             for (int i = 0; i < args.Length; i++)
@@ -94,6 +105,10 @@ namespace EM.Ingestion
                         if (i + 1 >= args.Length) { error.WriteLine("--teamcodes attend une valeur."); return 2; }
                         teamCodesArg = args[++i];
                         break;
+                    case "--refresh":
+                        if (i + 1 >= args.Length) { error.WriteLine("--refresh attend une valeur."); return 2; }
+                        refreshArg = args[++i];
+                        break;
                     case "--refresh-codes":
                         refreshCodes = true;
                         break;
@@ -117,6 +132,13 @@ namespace EM.Ingestion
                 error.WriteLine("--teamcodes s'utilise seul (sans --pages, --results ni --templates).");
                 return 2;
             }
+            if (refreshArg != null && (pagesArg != null || resultsArg != null || templatesArg != null || teamCodesArg != null || refreshCodes))
+            {
+                error.WriteLine("--refresh s'utilise seul (sans --pages, --results, --templates, --teamcodes ni --refresh-codes).");
+                return 2;
+            }
+            if (refreshArg != null)
+                return await RunRefreshAsync(refreshArg, root, getVariable, handlerFactory, clock, findRoot, output, error, ct).ConfigureAwait(false);
             if (refreshCodes && teamCodesArg == null)
             {
                 error.WriteLine("--refresh-codes s'utilise avec --teamcodes.");
@@ -390,6 +412,143 @@ namespace EM.Ingestion
                 }
                 output.WriteLine("Requêtes envoyées : " + client.RequestCount + ". Non résolus au total : " + file.Unresolved.Count + ". Cache : " + codeCache.FilePath);
                 output.WriteLine("Rien n'a été écrit dans Data/ hors de _cache. Attribution : Liquipedia, CC-BY-SA 3.0.");
+                return 0;
+            }
+            catch (IngestionException ex)
+            {
+                error.WriteLine(ex.Message);
+                return 1;
+            }
+            catch (OperationCanceledException)
+            {
+                throw;
+            }
+            catch (Exception ex)
+            {
+                error.WriteLine("Arrêt : erreur inattendue (" + ex.GetType().Name + "). Rien d'autre n'a été fait.");
+                return 1;
+            }
+        }
+
+        /// <summary>Nombre de passes de découverte au plus (page du tournoi, puis sous-pages nouvelles).</summary>
+        public const int MaxRefreshPasses = 5;
+
+        /// <summary>
+        /// Rafraîchissement d'un tournoi (QA 11, I3) : révisions comparées par requêtes légères, relecture des pages changées, d'un
+        /// autre jour ou absentes, cache négatif daté. Code 0 : toutes les pages du tournoi sont en cache au jour courant ;
+        /// 1 : page manquante, arrêt (429, 5xx, réseau, réponse inattendue, écriture du cache, autre instance) ou découverte instable ;
+        /// 2 : arguments, racine, contact.
+        /// </summary>
+        private static async Task<int> RunRefreshAsync(string titleArg, string root, Func<string, string> getVariable,
+            Func<HttpMessageHandler> handlerFactory, IClock clock, Func<string> findRoot, TextWriter output, TextWriter error, CancellationToken ct)
+        {
+            string title = (titleArg ?? "").Trim();
+            if (title.Length == 0) { error.WriteLine("--refresh attend le titre de la page du tournoi."); return 2; }
+            if (title.Contains('|')) { error.WriteLine("--refresh n'accepte qu'un seul titre."); return 2; }
+
+            string contact;
+            try { contact = ContactProvider.Read(getVariable); }
+            catch (IngestionException ex) { error.WriteLine(ex.Message); return 2; }
+
+            if (root == null) root = findRoot();
+            if (string.IsNullOrEmpty(root) || !Directory.Exists(root) || !File.Exists(Path.Combine(root, "PROMPT_MAITRE.md")))
+            {
+                error.WriteLine("Racine du projet introuvable : le dossier doit contenir PROMPT_MAITRE.md ; utilise --root.");
+                return 2;
+            }
+            string cacheDir = Path.Combine(root, "Data", "_cache", "liquipedia");
+            var cache = new PageCache(cacheDir, message => error.WriteLine(message));
+            var cadence = new CadenceState(Path.Combine(cacheDir, PageCache.CadenceFileName));
+            try
+            {
+                using RunLock runLock = RunLock.Acquire(Path.Combine(cacheDir, PageCache.LockFileName));
+                using var client = new LiquipediaClient(handlerFactory(), contact, clock, cache, cadence);
+                string today = clock.LocalNow.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
+                output.WriteLine("== Rafraîchissement : " + title + " (jour courant : " + today + ")");
+
+                var order = new List<string>();
+                var state = new Dictionary<string, string>(StringComparer.Ordinal);
+                var missing = new HashSet<string>(StringComparer.Ordinal);
+                var processed = new HashSet<string>(StringComparer.Ordinal);
+                bool stable = false;
+                for (int pass = 0; pass < MaxRefreshPasses && !stable; pass++)
+                {
+                    var seen = new List<string>();
+                    TournamentResultsReader.Read(t =>
+                    {
+                        string n = PageCache.NormalizeTitle(t);
+                        if (!seen.Contains(n)) seen.Add(n);
+                        return cache.TryRead(t);
+                    }, title);
+                    List<string> pending = seen.Where(t => !processed.Contains(t)).ToList();
+                    if (pending.Count == 0) { stable = true; break; }
+
+                    var toCheck = new List<string>();
+                    var toFetch = new Dictionary<string, string>(StringComparer.Ordinal);
+                    foreach (string t in pending)
+                    {
+                        processed.Add(t);
+                        order.Add(t);
+                        if (cache.TryRead(t) != null) toCheck.Add(t);
+                        else if (cache.IsKnownMissingOn(t, today)) { state[t] = "manquante (constatée aujourd'hui, non redemandée)"; missing.Add(t); }
+                        else toFetch[t] = "absente du cache";
+                    }
+                    if (toCheck.Count > 0)
+                    {
+                        var checks = await client.CheckRevisionsAsync(toCheck, ct).ConfigureAwait(false);
+                        foreach (string t in toCheck)
+                        {
+                            LiquipediaClient.RevisionCheck check = checks[t];
+                            if (check.Status != LiquipediaClient.RevisionStatus.Exists)
+                            {
+                                cache.NoteMissing(t, today);
+                                state[t] = check.Detail + " (notée pour ce jour ; la fiche du cache, périmée, n'est pas relue)";
+                                missing.Add(t);
+                                continue;
+                            }
+                            PageRecord r = cache.TryRead(t);
+                            bool changed = r == null || r.RevisionId != check.RevisionId;
+                            bool otherDay = r == null || r.RetrievedLocalDay != today;
+                            if (!changed && !otherDay) state[t] = "inchangée (révision " + r.RevisionId + ", lue le " + today + ")";
+                            else if (changed && otherDay) toFetch[t] = "révision changée et autre jour";
+                            else if (changed) toFetch[t] = "révision changée";
+                            else toFetch[t] = "révision inchangée, lue le " + (string.IsNullOrEmpty(r.RetrievedLocalDay) ? "jour non gardé" : r.RetrievedLocalDay);
+                        }
+                    }
+                    if (toFetch.Count > 0)
+                    {
+                        List<PageResult> fetched = await client.FetchFreshAsync(toFetch.Keys.ToList(), ct).ConfigureAwait(false);
+                        foreach (PageResult f in fetched)
+                        {
+                            if (f.Record != null) state[f.RequestedTitle] = "relue (" + toFetch[f.RequestedTitle] + ")";
+                            else
+                            {
+                                state[f.RequestedTitle] = "manquante (" + (f.Note ?? "page manquante") + ")";
+                                missing.Add(f.RequestedTitle);
+                            }
+                        }
+                    }
+                }
+                foreach (string warning in client.Warnings.Distinct()) error.WriteLine("Avertissement : " + warning);
+                foreach (string t in order) output.WriteLine("   " + t + " : " + state[t]);
+
+                int unchanged = order.Count(t => state[t].StartsWith("inchangée", StringComparison.Ordinal));
+                int reread = order.Count(t => state[t].StartsWith("relue", StringComparison.Ordinal));
+                bool allToday = order.All(t => !missing.Contains(t) && cache.TryRead(t)?.RetrievedLocalDay == today);
+                output.WriteLine("Pages : " + order.Count + " ; inchangées : " + unchanged + " ; relues : " + reread + " ; manquantes : " + missing.Count
+                    + ". Requêtes envoyées : " + client.RequestCount + ". Cache : " + cache.Directory);
+                output.WriteLine("Rien n'a été écrit dans Data/ hors de _cache. Attribution : Liquipedia, CC-BY-SA 3.0.");
+                if (!stable)
+                {
+                    output.WriteLine("Découverte instable : de nouvelles sous-pages apparaissent encore après " + MaxRefreshPasses + " passes (code 1).");
+                    return 1;
+                }
+                if (!allToday)
+                {
+                    output.WriteLine("Le tournoi n'est pas entièrement en cache au " + today + " (code 1).");
+                    return 1;
+                }
+                output.WriteLine("Toutes les pages du tournoi sont en cache au " + today + " (code 0). Suite : --teamcodes \"" + title + "\" --refresh-codes, puis --results.");
                 return 0;
             }
             catch (IngestionException ex)
