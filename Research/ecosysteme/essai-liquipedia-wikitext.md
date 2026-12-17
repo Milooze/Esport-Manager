@@ -92,6 +92,16 @@ Une requête `action=expandtemplates` (ADR-045), avec l'accord de l'utilisateur,
 
 La voie de l'ADR-045 fonctionne sur ce cas. Avant de s'appuyer dessus pour écrire dans `Data/`, la relecture QA 14 demande trois corrections : vérifier l'existence des pages et leurs redirections (`prop=info`, `redirects=1`) et n'accepter que l'espace de noms principal ; une seule normalisation des codes pour le collecteur et le lecteur de matchs (un code écrit `[[x]]` ou `{{lc:X}}` échappe aujourd'hui au blocage) ; afficher le jour de consultation des codes et l'inclure dans le constat « pages lues des jours différents ».
 
+## Cinquième essai : tout le tournoi lu le même jour (2026-12-17)
+
+Avec l'accord de l'utilisateur, trois requêtes, code 0 à chaque commande :
+
+- `--refresh "BLAST/Major/2025/Austin"` : une requête légère (`prop=revisions`, `rvprop=ids|timestamp`, `redirects=1`, sans contenu) ; les 5 pages sont inchangées depuis le 2026-12-14 ; aucune n'est retéléchargée, chacune est notée vérifiée le 2026-12-17 (ADR-043 précisé) ;
+- `--teamcodes "BLAST/Major/2025/Austin" --refresh-codes` : une requête `expandtemplates` et une requête `prop=info` (`redirects=1`) ; 36 codes vérifiés sur 37 ; `stream team` rend un lien vers une page qui **n'existe pas** (lien rouge : le constat I1 de la relecture QA 14 était fondé) ; `team usa blast` redirige vers `Team USA`. Ces deux codes ne servent qu'au match d'exhibition de la page principale ; ils n'entrent pas dans le classement ;
+- `--results "BLAST/Major/2025/Austin"` (hors ligne) : classement complet de 32 équipes, contrôlé par la dotation, par pages d'équipe vérifiées, pages et codes consultés le 2026-12-17.
+
+Le classement est identique à celui du quatrième essai. Neuf requêtes en tout depuis le premier essai.
+
 ## Comportement de l'outil
 
 - Six requêtes en tout pour les quatre essais, code 0 à chaque fois ; rien d'écrit hors du cache.

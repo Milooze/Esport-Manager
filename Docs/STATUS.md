@@ -1,6 +1,6 @@
 # STATUS
 
-Mise à jour : 2026-12-17, corrections de `--refresh` commitées (QA 17 et QA 18 ; jour de vérification, redirections, pages manquantes ; 351 tests, 28 mutations tuées) ; prochaine étape : l'essai réel le même jour sur le Major d'Austin (`--refresh`, `--teamcodes --refresh-codes`, `--results`), avec l'accord de l'utilisateur, puis la table page d'équipe vers identifiant de `Data/` (P0 n°2).
+Mise à jour : 2026-12-17, cinquième essai réel fait (trois requêtes : pages vérifiées le jour même, 36 codes sur 37 vérifiés, classement complet du Major d'Austin, code 0) ; prochaine étape : l'ADR-046 (écriture de l'import dans `Data/` : organisations, tournoi, résultats, date d'état), puis son code (P0 n°2).
 
 ## Où on en est
 
@@ -87,6 +87,7 @@ Mise à jour : 2026-12-17, corrections de `--refresh` commitées (QA 17 et QA 18
    - Rafraîchissement du cache fait le 2026-12-15 : `--refresh "<page>"` (révisions par lots de 50 sans contenu, relecture des pages changées ou lues un autre jour), cache négatif daté ; 286 tests, 4 mutations tuées ; pas encore de relecture adversariale ni d'appel réel. Essai suivant (accord de l'utilisateur) : `--refresh "BLAST/Major/2025/Austin"`, `--teamcodes "BLAST/Major/2025/Austin" --refresh-codes`, `--results "BLAST/Major/2025/Austin"`, le même jour ; environ cinq requêtes (une légère, une ou deux de contenu, un `expandtemplates`, un `prop=info`).
    - Relecture QA 17 de `--refresh` (2026-12-15) : aucun bloquant, 4 importants à corriger **avant** l'essai réel (fiche périmée lue par `--results`, code 0 sur découverte en échec et redirections, retéléchargement d'une page inchangée, mutations survivantes) ; détail au BACKLOG P0 n°2.
    - Corrigé le 2026-12-17 (ADR-043 précisé : jour de vérification, page manquante qui l'emporte, garde fermée), relu (QA 18, `Docs/QA/2026-12-17-revue-corrections-refresh.md`) et corrigé encore : 351 tests, 28 mutations tuées. Session principale : aligner `.claude/rules/data.md` l. 44 (une page en cache peut recevoir une requête légère de révision).
+   - **Cinquième essai fait le 2026-12-17** (accord de l'utilisateur, trois requêtes, code 0) : pages vérifiées le jour même sans relecture, 36 codes vérifiés sur 37 (`stream team` : page inexistante ; `team usa blast` : redirection ; tous deux hors classement), classement complet de 32 équipes avec pages et codes du même jour. Neuf requêtes en tout.
 2. Import Liquipedia (P0 n°2), complément de pack et noms sourcés faits ; préalables faits (date d'état de `Data/`, ADR-043) : essai borné de trois pages, puis identités, équipes et résultats sourcés dans `Data/` (liste de `Data/LICENSES.md` à tenir), blocs privés dans un pack ; `RatingModel` et méthode d'estimation faits (ADR-042), l'estimateur s'écrit avec l'import.
 3. Personnalités sourcées des joueurs les plus connus (P0 n°3) ; note de collectif et tirage des traits de fiction (P0 n°4, ADR-037).
 4. Utilisateur : activer « Keep my email private » dans GitHub (ADR-031).
