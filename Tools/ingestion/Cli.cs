@@ -52,6 +52,17 @@ namespace EM.Ingestion
             "  --retry-missing  avec --refresh : redemande aussi les pages notées manquantes le jour courant (page créée plus tard dans la journée)\n" +
             "  Enchaînement d'un tournoi, le même jour : 1) --refresh \"<page>\" (pages) ; 2) --teamcodes \"<page>\" --refresh-codes (codes,\n" +
             "           rendus et vérifiés le même jour) ; 3) --results \"<page>\" (hors ligne : refuse un état mêlé de plusieurs jours)\n" +
+            "  --teams \"<page du tournoi>\"  (ADR-046) contenu des pages d'équipe des codes vérifiés du tournoi et des fiches réelles de Data/ : absentes\n" +
+            "           du cache, lues (50 titres par requête, même cadence, même verrou) ; lues un autre jour, revérifiées par une requête\n" +
+            "           légère (révision) puis relues si elles ont changé. Rien n'est envoyé si une page du tournoi manque en cache ou si un\n" +
+            "           code utilisé n'est pas vérifié. Code 0 : toutes en cache, consultées le jour courant\n" +
+            "  --import \"<page du tournoi>\" --out <dossier>  (ADR-046) essai à blanc, cache seul (aucune requête, pas de contact) : construit les\n" +
+            "           structures classées, le tournoi, ses résultats et la date d'état, les écrit dans <dossier> (hors du dépôt, copie de\n" +
+            "           Data/), les recharge et refuse tout à la moindre erreur ; rapport sans contenu de page. Code 0 fait, 1 refus\n" +
+            "  --import \"<page du tournoi>\" --apply  mêmes contrôles, puis écrit dans Data/ les seuls fichiers créés ou modifiés (LICENSES.md,\n" +
+            "           puis la date d'état en dernier) ; jamais d'écrasement d'une fiche que l'outil n'a pas importée ; sans requête\n" +
+            "  Enchaînement complet, le même jour : --refresh, --teamcodes --refresh-codes, --teams, --import --out, --import --apply,\n" +
+            "           puis dotnet run --project Tools/validators\n" +
             "  --root   racine du projet (par défaut : retrouvée depuis le dossier courant par PROMPT_MAITRE.md)\n" +
             "  --help   cette aide\n" +
             "Préalable : la variable d'environnement " + ContactProvider.VariableName + " (contact du User-Agent), définie dans\n" +
@@ -85,6 +96,10 @@ namespace EM.Ingestion
             string templatesArg = null;
             string teamCodesArg = null;
             string refreshArg = null;
+            string teamsArg = null;
+            string importArg = null;
+            string outArg = null;
+            bool apply = false;
             string root = null;
             bool refreshCodes = false;
             bool retryMissing = false;
@@ -116,6 +131,21 @@ namespace EM.Ingestion
                         if (i + 1 >= args.Length) { error.WriteLine("--refresh attend une valeur."); return 2; }
                         refreshArg = args[++i];
                         break;
+                    case "--teams":
+                        if (i + 1 >= args.Length) { error.WriteLine("--teams attend une valeur."); return 2; }
+                        teamsArg = args[++i];
+                        break;
+                    case "--import":
+                        if (i + 1 >= args.Length) { error.WriteLine("--import attend une valeur."); return 2; }
+                        importArg = args[++i];
+                        break;
+                    case "--out":
+                        if (i + 1 >= args.Length) { error.WriteLine("--out attend une valeur."); return 2; }
+                        outArg = args[++i];
+                        break;
+                    case "--apply":
+                        apply = true;
+                        break;
                     case "--refresh-codes":
                         refreshCodes = true;
                         break;
@@ -131,6 +161,16 @@ namespace EM.Ingestion
                         error.Write(Usage);
                         return 2;
                 }
+            }
+            if (teamsArg != null || importArg != null || outArg != null || apply)
+            {
+                bool others = pagesArg != null || resultsArg != null || templatesArg != null || teamCodesArg != null || refreshArg != null || refreshCodes || retryMissing;
+                if (teamsArg != null && importArg != null) { error.WriteLine("--teams et --import s'excluent."); return 2; }
+                if (others) { error.WriteLine("--teams et --import s'utilisent seuls (sans --pages, --results, --templates, --teamcodes, --refresh, --refresh-codes ni --retry-missing)."); return 2; }
+                if ((outArg != null || apply) && importArg == null) { error.WriteLine("--out et --apply s'utilisent avec --import."); return 2; }
+                if (teamsArg != null)
+                    return await ImportCommands.RunTeamsAsync(teamsArg, root, getVariable, handlerFactory, clock, findRoot, output, error, ct).ConfigureAwait(false);
+                return ImportCommands.RunImport(importArg, outArg, apply, root, findRoot, output, error);
             }
             if (templatesArg != null && (pagesArg != null || resultsArg != null))
             {

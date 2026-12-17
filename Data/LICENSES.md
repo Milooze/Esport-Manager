@@ -13,4 +13,8 @@ Les données tirées de Liquipedia (identités publiques, équipes, tournois et 
 
 ### Fichiers concernés
 
-À tenir à jour à chaque import. Aucune donnée de Liquipedia n'est encore importée (2026-12-09) : liste vide.
+Liste écrite par l'import (`Tools/ingestion`, ADR-046) entre les deux marqueurs ci-dessous ; `Tools/validators` refuse un fichier de `Data/` sourcé de liquipedia.net qui n'y figure pas.
+
+<!-- liste-liquipedia:debut (bloc généré par Tools/ingestion, ADR-046 : ne pas éditer) -->
+Aucun fichier de Data/ n'est tiré de Liquipedia.
+<!-- liste-liquipedia:fin -->

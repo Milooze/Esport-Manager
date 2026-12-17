@@ -36,7 +36,7 @@ namespace EM.Data
         /// <summary>Dossiers de Data/ où un .json est lu (premier niveau seulement) ; un .json ailleurs est une erreur de base.</summary>
         private static readonly string[] BaseFolders =
         {
-            "eras/rulesets", "world/ecosystems", "world/careers", "eras/buy-policies", "world/params", "world/rating-models", "world/data-state",
+            "eras/rulesets", "world/ecosystems", "world/careers", "eras/buy-policies", "world/params", "world/rating-models", "world/data-state", "world/import-maps",
             "eras/tech", "teams", "players", "staff", "tournaments",
         };
 
@@ -58,6 +58,9 @@ namespace EM.Data
 
         /// <summary>Dates d'état de Data/ (ADR-043), un fichier par jeu.</summary>
         public List<DataState> DataStates { get; private set; }
+
+        /// <summary>Tables de rangement de l'import (ADR-046), une par jeu et par source.</summary>
+        public List<ImportMap> ImportMaps { get; private set; }
         public List<TacticalTechnology> Technologies { get; private set; }
 
         /// <summary>Structures du jeu de base, puis des packs chargés.</summary>
@@ -140,6 +143,7 @@ namespace EM.Data
             catalog.WorldParams = catalog.LoadBase<WorldParams>(data, "world/params", "paramètres du monde");
             catalog.RatingModels = catalog.LoadBase<RatingModel>(data, "world/rating-models", "modèle de niveau");
             catalog.DataStates = catalog.LoadBase<DataState>(data, "world/data-state", "date d'état");
+            catalog.ImportMaps = catalog.LoadBase<ImportMap>(data, "world/import-maps", "table d'import");
             catalog.Technologies = catalog.LoadBase<TacticalTechnology>(data, "eras/tech", "technologie");
             catalog.Organizations.AddRange(catalog.LoadBase<Organization>(data, "teams", "organisation"));
             catalog.Players.AddRange(catalog.LoadBase<Player>(data, "players", "joueur"));

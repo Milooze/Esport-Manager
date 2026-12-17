@@ -37,6 +37,7 @@ namespace EM.Tests.DataFiles
             new object[] { "modèle de niveau", (Func<IDataEntity>)(() => TestRatings.Model()), (Func<string, IDataEntity>)(p => JsonDataLoader.LoadFile<RatingModel>(p)) },
             new object[] { "date d'état sans date", (Func<IDataEntity>)(() => TestDataStates.State(null)), (Func<string, IDataEntity>)(p => JsonDataLoader.LoadFile<DataState>(p)) },
             new object[] { "date d'état écrite", (Func<IDataEntity>)(() => TestDataStates.State(new DateTime(2026, 3, 5))), (Func<string, IDataEntity>)(p => JsonDataLoader.LoadFile<DataState>(p)) },
+            new object[] { "table d'import", (Func<IDataEntity>)(() => TestImportMaps.Map()), (Func<string, IDataEntity>)(p => JsonDataLoader.LoadFile<ImportMap>(p)) },
             new object[] { "manifeste", (Func<IDataEntity>)(() => TestPacks.Manifest("reel-test", PackKind.Real)), (Func<string, IDataEntity>)(p => JsonDataLoader.LoadFile<PackManifest>(p)) },
         };
 

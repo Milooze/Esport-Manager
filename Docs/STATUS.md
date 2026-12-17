@@ -1,6 +1,6 @@
 # STATUS
 
-Mise à jour : 2026-12-17, cinquième essai réel fait (trois requêtes : pages vérifiées le jour même, 36 codes sur 37 vérifiés, classement complet du Major d'Austin, code 0) ; prochaine étape : l'ADR-046 (écriture de l'import dans `Data/` : organisations, tournoi, résultats, date d'état), puis son code (P0 n°2).
+Mise à jour : 2026-12-17, ADR-046 (import vers `Data/` : organisations, tournoi, résultats, date d'état) écrit et commité avec son code, **sans écriture réelle** ; relecture QA 19 : 2 bloquants (`--apply` interrompu sans retour arrière ; tests liés au contenu réel de `Data/`), 6 importants, à corriger avant tout `--apply` réel ; prochaine étape : ces corrections, puis l'accord de l'utilisateur pour `--teams` et la première écriture.
 
 ## Où on en est
 
@@ -88,6 +88,7 @@ Mise à jour : 2026-12-17, cinquième essai réel fait (trois requêtes : pages 
    - Relecture QA 17 de `--refresh` (2026-12-15) : aucun bloquant, 4 importants à corriger **avant** l'essai réel (fiche périmée lue par `--results`, code 0 sur découverte en échec et redirections, retéléchargement d'une page inchangée, mutations survivantes) ; détail au BACKLOG P0 n°2.
    - Corrigé le 2026-12-17 (ADR-043 précisé : jour de vérification, page manquante qui l'emporte, garde fermée), relu (QA 18, `Docs/QA/2026-12-17-revue-corrections-refresh.md`) et corrigé encore : 351 tests, 28 mutations tuées. Session principale : aligner `.claude/rules/data.md` l. 44 (une page en cache peut recevoir une requête légère de révision).
    - **Cinquième essai fait le 2026-12-17** (accord de l'utilisateur, trois requêtes, code 0) : pages vérifiées le jour même sans relecture, 36 codes vérifiés sur 37 (`stream team` : page inexistante ; `team usa blast` : redirection ; tous deux hors classement), classement complet de 32 équipes avec pages et codes du même jour. Neuf requêtes en tout.
+   - **ADR-046 (2026-12-17)** : `ImportMap` (`Data/world/import-maps/liquipedia-cs.json`, `Design`), `--teams`, `--import --out` (essai à blanc hors dépôt), `--apply`, liste des licences générée dans `Data/LICENSES.md` et contrôlée par `Tools/validators` ; 469 tests d'ingestion, 645 SimHarness, validateurs à 0 ; essai à blanc sur le cache réel refusé comme prévu (31 pages d'équipe absentes). **Ne pas lancer `--apply` réel** avant les corrections de QA 19 (`Docs/QA/2026-12-17-revue-import-data.md`). Passage dans Unity (compilation, EditMode, `.meta` écrits à la main) non fait.
 2. Import Liquipedia (P0 n°2), complément de pack et noms sourcés faits ; préalables faits (date d'état de `Data/`, ADR-043) : essai borné de trois pages, puis identités, équipes et résultats sourcés dans `Data/` (liste de `Data/LICENSES.md` à tenir), blocs privés dans un pack ; `RatingModel` et méthode d'estimation faits (ADR-042), l'estimateur s'écrit avec l'import.
 3. Personnalités sourcées des joueurs les plus connus (P0 n°3) ; note de collectif et tirage des traits de fiction (P0 n°4, ADR-037).
 4. Utilisateur : activer « Keep my email private » dans GitHub (ADR-031).

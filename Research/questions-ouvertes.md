@@ -51,3 +51,6 @@ Nouvelles pistes ouvertes par la recherche :
 - C3 : Football Manager, poids de la langue et de la nationalité dans la cohésion (manuel officiel ou présentation des « Dynamics »).
 - C4 : Esports Manager 2026 et ShotCaller, mécanismes officiels de chimie (aucun chiffre fiable).
 - C5 : Counter-Strike, mesure de l'effet de la langue et du temps passé ensemble sur les résultats.
+
+## Table d'import (`Data/world/import-maps/liquipedia-cs.json`, ADR-046)
+- I1 : valeurs de `liquipediatier` (A-Tier, B-Tier, C-Tier) et de `region` (« na ») non observées dans le cache, déduites de la convention de la source ; à vérifier sur une page de tournoi et une page d'équipe réelles avant le premier import.

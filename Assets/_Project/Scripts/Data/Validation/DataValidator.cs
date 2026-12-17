@@ -33,6 +33,7 @@ namespace EM.Data.Validation
             run.WorldParamsYears();
             run.RatingModelPeriods();
             run.DataStateRules();
+            run.ImportMapRules();
             run.EcosystemDesignNames();
         }
 
@@ -760,6 +761,64 @@ namespace EM.Data.Validation
                     if (stateDate != null && tournament.EndDate >= stateDate.Value)
                     {
                         _catalog.Errors.Add("tournoi " + tournament.Id + " : des résultats pour un tournoi qui finit le " + DatedPeriods.Day(tournament.EndDate) + ", le jour de la date d'état de Data/ (" + DatedPeriods.Day(stateDate.Value) + ") ou après");
+                    }
+                }
+            }
+
+            // ---------- Tables d'import (ADR-046) ----------
+
+            /// <summary>
+            /// Provenance Design (le rangement est un choix de jeu), au plus une table par jeu et par source, chaque circuit
+            /// et chaque région visés existent dans au moins un écosystème du jeu. Erreurs de Errors.
+            /// </summary>
+            public void ImportMapRules()
+            {
+                var seen = new Dictionary<string, string>(StringComparer.Ordinal);
+                foreach (var map in _catalog.ImportMaps)
+                {
+                    if (map == null) continue;
+                    string key = (map.GameModuleId ?? string.Empty) + "|" + (map.Source ?? string.Empty);
+                    if (seen.TryGetValue(key, out var first))
+                    {
+                        _catalog.Errors.Add("table d'import " + map.Id + " : le jeu " + map.GameModuleId + " a déjà une table pour la source " + map.Source + " (" + first + ")");
+                    }
+                    else seen[key] = map.Id;
+
+                    if (map.Provenance != null && map.Provenance.Status != ProvenanceStatus.Design)
+                    {
+                        _catalog.Errors.Add("table d'import " + map.Id + " : provenance Design attendue (le rangement est un choix de jeu, ADR-046)");
+                    }
+
+                    var circuits = new HashSet<string>(StringComparer.Ordinal);
+                    var regions = new HashSet<string>(StringComparer.Ordinal);
+                    foreach (var ecosystem in _catalog.Ecosystems)
+                    {
+                        if (ecosystem == null || !string.Equals(ecosystem.GameModuleId, map.GameModuleId, StringComparison.Ordinal)) continue;
+                        foreach (var circuit in ecosystem.Circuits ?? new List<CircuitDefinition>()) if (circuit != null) circuits.Add(circuit.Id);
+                        foreach (var region in ecosystem.RegionIds ?? new List<string>()) regions.Add(region);
+                    }
+
+                    foreach (var tier in map.Tiers ?? new List<ImportTier>())
+                    {
+                        if (tier == null) continue;
+                        if (!string.IsNullOrEmpty(tier.CircuitId) && !circuits.Contains(tier.CircuitId))
+                        {
+                            _catalog.Errors.Add("table d'import " + map.Id + " : le circuit " + tier.CircuitId + " n'existe dans aucun écosystème du jeu " + map.GameModuleId);
+                        }
+
+                        if (!string.IsNullOrEmpty(tier.RegionId) && !regions.Contains(tier.RegionId))
+                        {
+                            _catalog.Errors.Add("table d'import " + map.Id + " : la région " + tier.RegionId + " n'existe dans aucun écosystème du jeu " + map.GameModuleId);
+                        }
+                    }
+
+                    foreach (var region in map.Regions ?? new List<ImportRegion>())
+                    {
+                        if (region == null || string.IsNullOrEmpty(region.RegionId)) continue;
+                        if (!regions.Contains(region.RegionId))
+                        {
+                            _catalog.Errors.Add("table d'import " + map.Id + " : la région " + region.RegionId + " n'existe dans aucun écosystème du jeu " + map.GameModuleId);
+                        }
                     }
                 }
             }

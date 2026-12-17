@@ -154,6 +154,7 @@ Les blocs privés d'une entité réelle de `Data/` (interdits dans `Data/` par `
 | `world/params/` | | `WorldParams` | paramètres d'une année documentée |
 | `world/rating-models/` | | `RatingModel` | modèle de niveau global (ADR-042) |
 | `world/data-state/` | | `DataState` | date d'état de `Data/`, un fichier par jeu (ADR-043) |
+| `world/import-maps/` | | `ImportMap` | rangement des niveaux et régions d'une source dans nos circuits, un fichier par jeu et par source (ADR-046) |
 | `teams/` | `teams/` | `Organization` | structure |
 | `players/` | `players/` | `Player` | joueur |
 | `staff/` | `staff/` | `StaffMember` | membre du staff |
@@ -231,6 +232,16 @@ Date d'état de `Data/` pour un jeu (ADR-043) : le jour où l'import a lu l'éta
 - `Validate()` : identifiant et jeu présents, pas d'heure, provenance requise.
 - Règles de `DataValidator` (erreurs de `Errors`, entités de `Data/` seulement : une entité de pack n'est pas concernée) : au plus une date d'état par jeu ; provenance selon la date (voir plus haut) ; une entité `Real` de `Data/` (joueur, staff, structure, tournoi) exige une `stateDate` écrite pour son jeu (une erreur par jeu : nombre d'entités et la première) ; un tournoi `Real` de `Data/` qui a des résultats et finit le jour de la `stateDate` ou après est refusé (un import du jour de la finale peut avoir lu un classement partiel). Un tournoi futur sans résultat et une appartenance annoncée restent admis (événements programmés, ADR-036).
 - `GameDataCatalog.StateDateOf(jeu)` rend la date ou null ; le rapport du runner affiche une ligne par jeu qui a un fichier de date d'état (« aucune » si null) et un avertissement par jeu si `--from` en diffère, sans le refuser. La règle de départ est celle de la v0.1 (ère moderne) ; la remontée ère par ère demandera un ADR (ADR-043).
+
+### `ImportMap` (`EM.Data`)
+
+Table de rangement de l'import (ADR-046) : comment les niveaux et les régions d'une source externe se rangent dans nos circuits et nos régions. Un fichier par jeu et par source, dans `Data/world/import-maps/` ; premier fichier : `liquipedia-cs`. Le rangement est un choix de jeu : provenance `Design`.
+- `id`, `gameModuleId`, `source` (kebab-case, ex. `liquipedia`), `provenance`.
+- `tiers` (liste ordonnée, la première correspondance l'emporte) : `liquipediaTier` (niveau de la source, tel qu'elle l'écrit), `publisherTier` (niveau de l'éditeur ; écrit, null = n'importe lequel), `circuitId`, `regionId` (écrit, null = la région vient de la table `regions`).
+- `regions` : `liquipediaRegion` (valeur de la source), `regionId` (région de nos écosystèmes). Une région absente n'a pas de correspondance.
+- `Validate()` : identifiant, jeu, source et provenance présents ; au moins un niveau ; niveau de la source et circuit présents ; `publisherTier` null ou non vide ; identifiants en kebab-case ; pas de doublon de (niveau, niveau d'éditeur) ni de région de la source ; une entrée dont un niveau précédent (même niveau de la source, `publisherTier` null) prend déjà tout est refusée comme jamais atteinte.
+- Règles de `DataValidator` (erreurs de `Errors`) : au plus une table par jeu et par source ; provenance `Design` ; chaque `circuitId` existe dans au moins un écosystème du jeu ; chaque `regionId` (niveaux et régions) existe dans la liste de régions d'au moins un écosystème du jeu.
+- Un niveau ou une région sans correspondance n'a pas de valeur par défaut : l'outil d'import n'écrit pas le tournoi (ADR-046).
 
 ### `Organization` (`EM.Sim.Core.Organizations`)
 

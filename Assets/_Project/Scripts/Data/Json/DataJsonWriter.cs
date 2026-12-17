@@ -67,6 +67,7 @@ namespace EM.Data.Json
             { typeof(WorldParams), "world/params" },
             { typeof(RatingModel), "world/rating-models" },
             { typeof(DataState), "world/data-state" },
+            { typeof(ImportMap), "world/import-maps" },
             { typeof(TacticalTechnology), "eras/tech" },
         };
 

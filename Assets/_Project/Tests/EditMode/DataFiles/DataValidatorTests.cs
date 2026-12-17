@@ -43,6 +43,7 @@ namespace EM.Tests.DataFiles
             public List<WorldParams> Params = new List<WorldParams> { TestWorld.WorldParams() };
             public List<RatingModel> RatingModels = new List<RatingModel>();
             public List<DataState> DataStates = new List<DataState>();
+            public List<ImportMap> ImportMaps = new List<ImportMap>();
 
             public World()
             {
@@ -109,6 +110,7 @@ namespace EM.Tests.DataFiles
                 foreach (var param in world.Params) root.WriteBase("world/params", param);
                 foreach (var model in world.RatingModels) root.WriteBase("world/rating-models", model);
                 foreach (var state in world.DataStates) root.WriteBase("world/data-state", state);
+                foreach (var map in world.ImportMaps) root.WriteBase("world/import-maps", map);
                 extra?.Invoke(root);
                 return GameDataCatalog.Load(root.Root, packs.Length == 0 ? null : packs);
             }

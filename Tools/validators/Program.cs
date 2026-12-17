@@ -26,6 +26,7 @@ namespace EM.Validators
             "           un pack introuvable ou écarté donne le code 1, un identifiant vide le code 2\n" +
             "  --details  détail des problèmes de packs (privé : ne pas recopier) ; par défaut, des comptes seulement\n" +
             "Codes : 0 propre ; 1 erreur du jeu de base (références, dates, contrôle « rien de privé dans Data/ »…),\n" +
+            "  fichier de Data/ sourcé de liquipedia.net absent de la liste de Data/LICENSES.md (ADR-046),\n" +
             "  pack demandé non chargé, complément ou contrat de complément sans cible dans Data/ ; 2 arguments invalides\n" +
             "Le résumé de la dernière ligne compte ces erreurs.\n";
 
@@ -103,7 +104,18 @@ namespace EM.Validators
                 return 1;
             }
 
-            return ValidatorReport.Write(catalog, packs, details, Console.Out, Console.Error);
+            int code = ValidatorReport.Write(catalog, packs, details, Console.Out, Console.Error);
+
+            // Licences (ADR-046) : chaque fichier de Data/ sourcé de Liquipedia figure dans la liste de Data/LICENSES.md.
+            var licenseErrors = LicenseList.Check(root);
+            foreach (var error in licenseErrors) Console.Error.WriteLine("Erreur : " + error);
+            if (licenseErrors.Count > 0)
+            {
+                Console.Out.WriteLine(licenseErrors.Count + " fichier(s) sourcé(s) de Liquipedia absent(s) de la liste des licences.");
+                return 1;
+            }
+
+            return code;
         }
     }
 }

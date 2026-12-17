@@ -16,6 +16,11 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <!-- Types de Data/ et écriture des fichiers (ADR-046), comme Tools/validators. -->
+    <ProjectReference Include="..\SimHarness\EM.Sim\EM.Sim.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
     <Compile Remove="EM.Ingestion.Tests\**" />
     <EmbeddedResource Remove="EM.Ingestion.Tests\**" />
     <None Remove="EM.Ingestion.Tests\**" />
