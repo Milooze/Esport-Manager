@@ -25,6 +25,19 @@ namespace EM.Ingestion
 
         /// <summary>Vrai : promeut les fichiers dans Data/ après validation du dossier de travail.</summary>
         public bool Apply { get; set; }
+
+        /// <summary>
+        /// Appelé avant chaque étape de la promotion (« sauvegarde », « journal », « remplacement:&lt;fichier&gt; », « fin ») : sert aux
+        /// tests d'interruption (injection d'échec). Une exception ordinaire déclenche la restauration ; un
+        /// <see cref="SimulatedCrash"/> l'empêche, comme un arrêt brutal du processus.
+        /// </summary>
+        public Action<string> PromotionStep { get; set; }
+    }
+
+    /// <summary>Arrêt brutal simulé (tests) : la promotion s'arrête sans restaurer, le journal reste.</summary>
+    public sealed class SimulatedCrash : Exception
+    {
+        public SimulatedCrash(string step) : base("arrêt brutal simulé à l'étape « " + step + " »") { }
     }
 
     public sealed class ImportReport
@@ -41,6 +54,27 @@ namespace EM.Ingestion
 
         /// <summary>Fichiers promus dans Data/, dans l'ordre (avec Apply seulement).</summary>
         public List<string> Promoted { get; } = new List<string>();
+
+        /// <summary>Fichiers réellement remplacés dans Data/ avant la fin ou l'échec de la promotion, dans l'ordre.</summary>
+        public List<string> Written { get; } = new List<string>();
+
+        /// <summary>Fichiers remis dans leur état d'avant l'import (contenu d'origine rétabli).</summary>
+        public List<string> Restored { get; } = new List<string>();
+
+        /// <summary>Fichiers créés par l'import, supprimés par la restauration.</summary>
+        public List<string> Removed { get; } = new List<string>();
+
+        /// <summary>Fichiers que la restauration n'a pas pu rétablir : le journal reste, et la relance de --apply reprend.</summary>
+        public List<string> RestoreProblems { get; } = new List<string>();
+
+        /// <summary>Échec pendant l'écriture dans Data/ : type d'erreur et étape. Null si la promotion n'a pas échoué.</summary>
+        public string PromotionFailure { get; set; }
+
+        /// <summary>Ce qu'une relance a trouvé : le journal d'un import interrompu précédent, et ce qui en a été fait.</summary>
+        public List<string> Recovery { get; } = new List<string>();
+
+        /// <summary>Vrai si l'import a dû s'arrêter sur un journal inachevé qu'il n'a pas pu défaire.</summary>
+        public bool RecoveryIncomplete { get; set; }
 
         public string StateDay { get; set; }
         public string WorkRoot { get; set; }
@@ -61,17 +95,60 @@ namespace EM.Ingestion
         public const string TeamsFolder = "teams";
         public const string TournamentsFolder = "tournaments";
         public const string StateFolder = "world/data-state";
+        public const string JournalFolder = ValidatorReport.PendingImportFolder;
+        public const string JournalFile = "journal.txt";
+        public const string TempSuffix = ".tmp";
         public const string StateNotes = "Écrit par l'import (ADR-043, ADR-046) : jour de consultation commun à toutes les pages et à tous les codes lus.";
 
         private static readonly Regex ConsultedDay = new Regex(@"consulté le \d{4}-\d{2}-\d{2}", RegexOptions.Compiled);
 
-        /// <summary>Vrai si le dossier est le projet lui-même ou se trouve dessous (comparaison sans casse).</summary>
+        /// <summary>
+        /// Vrai si le dossier est le projet lui-même ou se trouve dessous. Les deux chemins sont d'abord résolus : préfixe
+        /// <c>\\?\</c> retiré, jonctions et liens symboliques suivis. Un chemin illisible compte comme dans le projet (refus).
+        /// </summary>
         public static bool IsInsideProject(string projectRoot, string folder)
         {
-            string root = Path.GetFullPath(projectRoot).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
-            string other = Path.GetFullPath(folder).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+            string root;
+            string other;
+            try
+            {
+                root = ResolvePath(projectRoot);
+                other = ResolvePath(folder);
+            }
+            catch (Exception e) when (e is IOException || e is ArgumentException || e is NotSupportedException || e is UnauthorizedAccessException)
+            {
+                return true;
+            }
+
             return string.Equals(root, other, StringComparison.OrdinalIgnoreCase)
                 || other.StartsWith(root + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase);
+        }
+
+        /// <summary>Chemin absolu sans préfixe \\?\ ni barre finale, dont chaque composant existant qui est une jonction ou un lien est remplacé par sa cible.</summary>
+        public static string ResolvePath(string path)
+        {
+            string full = Path.GetFullPath(path);
+            const string unc = @"\\?\UNC\";
+            const string extended = @"\\?\";
+            if (full.StartsWith(unc, StringComparison.Ordinal)) full = @"\\" + full.Substring(unc.Length);
+            else if (full.StartsWith(extended, StringComparison.Ordinal)) full = full.Substring(extended.Length);
+            string start = Path.GetPathRoot(full);
+            string current = start;
+            string[] parts = full.Substring(start.Length).Split(new[] { Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar }, StringSplitOptions.RemoveEmptyEntries);
+            foreach (string part in parts)
+            {
+                string next = Path.Combine(current, part);
+                FileSystemInfo info = Directory.Exists(next) ? new DirectoryInfo(next) : File.Exists(next) ? new FileInfo(next) : null;
+                if (info != null && info.LinkTarget != null)
+                {
+                    FileSystemInfo target = info.ResolveLinkTarget(true);
+                    if (target != null) next = ResolvePath(target.FullName);
+                }
+
+                current = next;
+            }
+
+            return current.Length > start.Length ? current.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar) : current;
         }
 
         /// <summary>Deux textes de fiche sont égaux au jour de « consulté le » près (ADR-046, idempotence).</summary>
@@ -86,6 +163,12 @@ namespace EM.Ingestion
             {
                 if (string.IsNullOrWhiteSpace(options.OutDir)) { report.Blocking.Add("essai à blanc : --out <dossier hors du dépôt> est obligatoire"); return report; }
                 if (IsInsideProject(root, options.OutDir)) { report.Blocking.Add("--out doit être hors du dépôt : « " + options.OutDir + " » est dans le projet"); return report; }
+                if (JournalExists(root)) { report.Blocking.Add("un import précédent a été interrompu (Data/" + JournalFolder + " existe) : lance --import \"<page>\" --apply, qui restaure Data/ avant tout"); return report; }
+            }
+            else
+            {
+                RecoverPending(root, report);
+                if (report.RecoveryIncomplete) return report;
             }
 
             string work = options.Apply ? Path.Combine(Path.GetTempPath(), "em-import-" + Guid.NewGuid().ToString("N")) : Path.GetFullPath(options.OutDir);
@@ -93,7 +176,7 @@ namespace EM.Ingestion
             try
             {
                 Build(options, root, work, report, cacheNotice);
-                if (options.Apply && !report.Refused) Promote(root, work, report);
+                if (options.Apply && !report.Refused) Promote(root, work, report, options.PromotionStep);
             }
             finally
             {
@@ -102,6 +185,11 @@ namespace EM.Ingestion
 
             return report;
         }
+
+        /// <summary>Vrai si le journal d'une promotion interrompue (ou son dossier de sauvegardes) existe dans Data/.</summary>
+        public static bool JournalExists(string projectRoot) => Directory.Exists(JournalPath(projectRoot));
+
+        private static string JournalPath(string projectRoot) => Path.Combine(ProjectPaths.DataDirectory(projectRoot), JournalFolder);
 
         private static void TryDelete(string folder)
         {
@@ -128,6 +216,9 @@ namespace EM.Ingestion
 
             ImportIndex index = ImportIndex.Build(catalog);
             blocking.AddRange(index.Issues);
+            // Toute entité réelle de Data/ doit se relire : sinon la date d'état avancerait sur une fiche non revérifiée (ADR-046).
+            if (index.UnindexedReal.Count > 0)
+                blocking.Add("entité(s) réelle(s) de Data/ hors de l'index, donc non revérifiées : " + string.Join(", ", index.UnindexedReal.Take(12)) + (index.UnindexedReal.Count > 12 ? " … (" + index.UnindexedReal.Count + " au total)" : string.Empty) + " ; la date d'état n'avance pas tant qu'elles ne sont pas relues (identifiant Liquipedia et page en cache, ou retrait)");
             ImportMap map = catalog.ImportMaps.FirstOrDefault(m => m != null && m.GameModuleId == GameModuleId && m.Source == SourceId);
             if (map == null) { blocking.Add("aucune table d'import pour le jeu " + GameModuleId + " et la source " + SourceId + " dans Data/world/import-maps/"); return; }
 
@@ -155,6 +246,14 @@ namespace EM.Ingestion
             foreach (string title in index.AllTitles)
             {
                 PageRecord record = CheckedPage(cache, title, "fiche de Data/", blocking);
+                if (record != null) indexPages[title] = record;
+            }
+
+            // Pages citées par les sources des fiches de l'index (sous-pages d'un tournoi comprises) : relues le même jour.
+            foreach (string title in index.CitedTitles)
+            {
+                if (indexPages.ContainsKey(title)) continue;
+                PageRecord record = CheckedPage(cache, title, "page citée par une fiche de Data/", blocking);
                 if (record != null) indexPages[title] = record;
             }
 
@@ -195,13 +294,21 @@ namespace EM.Ingestion
             if (blocking.Count > 0) return;
             report.StateDay = stateDay;
 
-            // Index : fiches de tournois déjà écrites (autres que celui-ci), dont la révision ne doit pas avoir changé.
+            // Index : fiches de tournois déjà écrites (autres que celui-ci). Chaque page citée garde la révision analysée (oldid) ;
+            // un tournoi fini avant le nouveau jour d'état sans résultats doit d'abord être réimporté.
             foreach (string title in index.TournamentTitles)
             {
-                if (title == mainTitle || !indexPages.TryGetValue(title, out PageRecord record)) continue;
+                if (title == mainTitle) continue;
                 var existing = catalog.Tournaments.FirstOrDefault(t => t.Id == index.IdOf(title));
-                if (existing?.Provenance?.Sources == null || !existing.Provenance.Sources.Any(s => s != null && s.Contains(record.Permalink ?? "\u0001")))
-                    blocking.Add("tournoi « " + title + " » : sa page a une autre révision que sa fiche ; relance --import pour ce tournoi avant d'en changer la date d'état");
+                foreach (CitedSource source in index.SourcesOf(title))
+                {
+                    if (source.Title == null) blocking.Add("tournoi « " + title + " » : une de ses sources n'a pas la forme attendue, la révision ne se compare pas ; relance --import \"" + title + "\" --apply");
+                    else if (indexPages.TryGetValue(source.Title, out PageRecord cited) && cited.RevisionId != source.Revision)
+                        blocking.Add("tournoi « " + title + " » : sa page « " + source.Title + " » a une autre révision (" + cited.RevisionId + ") que sa fiche (" + source.Revision + ") ; relance --import \"" + title + "\" --apply avant d'en changer la date d'état");
+                }
+
+                if (existing != null && existing.EndDate < stateDate && existing.Results.Count == 0)
+                    blocking.Add("tournoi « " + title + " » : fini le " + existing.EndDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) + " et écrit sans résultats ; relance --import \"" + title + "\" --apply avant d'avancer la date d'état au " + stateDay);
             }
 
             // Structures : celles de l'index (régénérées) et les équipes classées.
@@ -233,6 +340,13 @@ namespace EM.Ingestion
                 if (outcome.Problem != null)
                 {
                     blocking.Add("structure « " + title + " » : " + outcome.Problem);
+                    continue;
+                }
+
+                if (outcome.NotWrittenReason != null)
+                {
+                    if (inIndex) blocking.Add("structure « " + title + " » : " + outcome.NotWrittenReason + " ; la fiche de Data/ ne se régénère pas");
+                    else report.Notes.Add("structure « " + title + " » : " + outcome.NotWrittenReason + " : pas de fiche, résultat par nom");
                     continue;
                 }
 
@@ -414,8 +528,8 @@ namespace EM.Ingestion
             return found ? null : "circuit " + header.CircuitId + " absent des écosystèmes en vigueur le " + day;
         }
 
-        /// <summary>Le fichier est libre, ou c'est la fiche réelle déjà importée de ce titre (jamais d'écrasement d'une autre fiche).</summary>
-        private static bool FileIsFreeOrOwned(string root, GameDataCatalog catalog, string folder, string id, string title)
+        /// <summary>Le fichier est libre, ou c'est la fiche réelle déjà importée de ce titre (jamais d'écrasement d'une autre fiche, ni d'une fiche réelle d'un autre titre).</summary>
+        public static bool FileIsFreeOrOwned(string root, GameDataCatalog catalog, string folder, string id, string title)
         {
             string path = Path.Combine(ProjectPaths.DataDirectory(root), folder, id + ".json");
             if (!File.Exists(path)) return true;
@@ -529,20 +643,179 @@ namespace EM.Ingestion
             foreach (string directory in Directory.GetDirectories(source))
             {
                 string name = Path.GetFileName(directory);
-                if (string.Equals(name, "_cache", StringComparison.OrdinalIgnoreCase)) continue;
+                if (string.Equals(name, "_cache", StringComparison.OrdinalIgnoreCase) || string.Equals(name, JournalFolder, StringComparison.OrdinalIgnoreCase)) continue;
                 CopyData(directory, Path.Combine(target, name));
             }
         }
 
-        private static void Promote(string root, string work, ImportReport report)
+        private sealed class JournalEntry
         {
-            foreach (string rel in report.Promoted)
+            public string Relative;
+            public string Backup; // nom du fichier de sauvegarde dans le dossier du journal ; null : le fichier n'existait pas
+        }
+
+        private static string PathOf(string root, string relative) => Path.Combine(root, relative.Replace('/', Path.DirectorySeparatorChar));
+
+        private static void Step(Action<string> hook, string step) => hook?.Invoke(step);
+
+        /// <summary>
+        /// Remplace les fichiers un par un, la date d'état en dernier. Avant : sauvegarde de chaque fichier visé et journal dans
+        /// Data/.import-en-cours. Sur échec : restauration complète (contenu d'origine rétabli, fichiers créés supprimés) ; si elle
+        /// échoue à son tour, le journal reste et la relance de --apply la reprend.
+        /// </summary>
+        private static void Promote(string root, string work, ImportReport report, Action<string> hook)
+        {
+            if (report.Promoted.Count == 0) return;
+            string journalDir = JournalPath(root);
+            var entries = new List<JournalEntry>();
+            string step = "sauvegarde";
+            try
             {
-                string from = Path.Combine(work, rel.Replace('/', Path.DirectorySeparatorChar));
-                string to = Path.Combine(root, rel.Replace('/', Path.DirectorySeparatorChar));
-                Directory.CreateDirectory(Path.GetDirectoryName(to));
-                File.Copy(from, to, true);
+                Step(hook, step);
+                Directory.CreateDirectory(journalDir);
+                for (int i = 0; i < report.Promoted.Count; i++)
+                {
+                    string target = PathOf(root, report.Promoted[i]);
+                    var entry = new JournalEntry { Relative = report.Promoted[i] };
+                    if (File.Exists(target))
+                    {
+                        entry.Backup = "b" + i.ToString(CultureInfo.InvariantCulture) + ".bak";
+                        File.Copy(target, Path.Combine(journalDir, entry.Backup), true);
+                    }
+
+                    entries.Add(entry);
+                }
+
+                step = "journal";
+                Step(hook, step);
+                WriteJournal(journalDir, entries);
+
+                foreach (JournalEntry entry in entries)
+                {
+                    step = "remplacement:" + entry.Relative;
+                    Step(hook, step);
+                    Replace(PathOf(work, entry.Relative), PathOf(root, entry.Relative));
+                    report.Written.Add(entry.Relative);
+                }
+
+                step = "fin";
+                Step(hook, step);
+                File.AppendAllText(Path.Combine(journalDir, JournalFile), "DONE\n");
             }
+            catch (SimulatedCrash)
+            {
+                throw;
+            }
+            catch (Exception e) when (!(e is OutOfMemoryException))
+            {
+                report.PromotionFailure = e.GetType().Name + " à l'étape « " + step + " »";
+                Restore(root, journalDir, entries, report);
+                return;
+            }
+
+            TryDelete(journalDir);
+        }
+
+        private static void WriteJournal(string journalDir, List<JournalEntry> entries)
+        {
+            var text = new System.Text.StringBuilder();
+            text.Append("em-import-journal 1\n");
+            foreach (JournalEntry entry in entries) text.Append("F|").Append(entry.Relative).Append('|').Append(entry.Backup ?? "-").Append('\n');
+            text.Append("START\n");
+            string path = Path.Combine(journalDir, JournalFile);
+            File.WriteAllText(path + TempSuffix, text.ToString());
+            File.Move(path + TempSuffix, path, true);
+        }
+
+        /// <summary>Remplace un fichier par un autre du même volume : copie à côté, puis déplacement par-dessus (jamais un fichier à moitié écrit).</summary>
+        private static void Replace(string from, string to)
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(to));
+            string temporary = to + TempSuffix;
+            File.Copy(from, temporary, true);
+            File.Move(temporary, to, true);
+        }
+
+        /// <summary>
+        /// Rétablit chaque fichier du journal : sauvegarde recopiée si le contenu a changé, fichier créé supprimé. N'annonce que ce qui
+        /// a vraiment changé. Le dossier du journal n'est retiré que si tout est rétabli.
+        /// </summary>
+        private static void Restore(string root, string journalDir, List<JournalEntry> entries, ImportReport report)
+        {
+            foreach (JournalEntry entry in entries)
+            {
+                string target = PathOf(root, entry.Relative);
+                try
+                {
+                    if (File.Exists(target + TempSuffix)) File.Delete(target + TempSuffix);
+                    if (entry.Backup != null)
+                    {
+                        string backup = Path.Combine(journalDir, entry.Backup);
+                        if (!File.Exists(target) || !File.ReadAllBytes(target).AsSpan().SequenceEqual(File.ReadAllBytes(backup)))
+                        {
+                            Replace(backup, target);
+                            report.Restored.Add(entry.Relative);
+                        }
+                    }
+                    else if (File.Exists(target))
+                    {
+                        File.Delete(target);
+                        report.Removed.Add(entry.Relative);
+                    }
+                }
+                catch (Exception e) when (e is IOException || e is UnauthorizedAccessException)
+                {
+                    report.RestoreProblems.Add(entry.Relative + " (" + e.GetType().Name + ")");
+                }
+            }
+
+            if (report.RestoreProblems.Count == 0) TryDelete(journalDir);
+        }
+
+        /// <summary>
+        /// Journal d'un import précédent encore présent : s'il est complet (DONE) ou n'avait rien commencé, il est retiré ; sinon
+        /// Data/ est restauré d'après lui. Ce qui a été fait est dans report.Recovery, Restored et Removed.
+        /// </summary>
+        private static void RecoverPending(string root, ImportReport report)
+        {
+            string journalDir = JournalPath(root);
+            if (!Directory.Exists(journalDir)) return;
+            string path = Path.Combine(journalDir, JournalFile);
+            string[] lines = File.Exists(path) ? File.ReadAllLines(path) : new string[0];
+            bool started = lines.Contains("START");
+            if (!started)
+            {
+                TryDelete(journalDir);
+                report.Recovery.Add("journal d'un import interrompu avant la première écriture : aucun fichier de Data/ n'avait changé, journal supprimé");
+                return;
+            }
+
+            if (lines.Contains("DONE"))
+            {
+                TryDelete(journalDir);
+                report.Recovery.Add("journal d'un import terminé, resté en place : supprimé");
+                return;
+            }
+
+            var entries = new List<JournalEntry>();
+            foreach (string line in lines.Where(l => l.StartsWith("F|", StringComparison.Ordinal)))
+            {
+                string[] parts = line.Split('|');
+                if (parts.Length != 3) continue;
+                entries.Add(new JournalEntry { Relative = parts[1], Backup = parts[2] == "-" ? null : parts[2] });
+            }
+
+            Restore(root, journalDir, entries, report);
+            report.RecoveryIncomplete = report.RestoreProblems.Count > 0;
+            report.Recovery.Add(report.RecoveryIncomplete
+                ? "journal d'un import interrompu : restauration incomplète (" + report.RestoreProblems.Count + " fichier(s) non rétabli(s)), journal conservé"
+                : "journal d'un import interrompu : Data/ restauré (" + report.Restored.Count + " fichier(s) remis en l'état, " + report.Removed.Count + " fichier(s) créé(s) supprimé(s))");
+            foreach (string f in report.Restored) report.Recovery.Add("restauré : " + f);
+            foreach (string f in report.Removed) report.Recovery.Add("supprimé (créé par l'import interrompu) : " + f);
+            foreach (string f in report.RestoreProblems) report.Recovery.Add("non rétabli : " + f);
+            // Les listes Restored et Removed du rapport ne parlent plus que de l'import en cours (la reprise est dans Recovery).
+            report.Restored.Clear();
+            report.Removed.Clear();
         }
     }
 }

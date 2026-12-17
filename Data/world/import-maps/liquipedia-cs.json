@@ -4,35 +4,52 @@
   "gameModuleId": "cs",
   "source": "liquipedia",
   "tiers": [
-    { "liquipediaTier": "S-Tier", "publisherTier": "Major", "circuitId": "major", "regionId": null },
     {
-      "liquipediaTier": "S-Tier",
-      "publisherTier": null,
+      "sourceTier": "S-Tier",
+      "sourcePublisherTier": "Major",
+      "sourceTierType": null,
+      "circuitId": "major",
+      "regionId": null
+    },
+    {
+      "sourceTier": "S-Tier",
+      "sourcePublisherTier": "Major",
+      "sourceTierType": "Qualifier",
+      "circuitId": "major-qualifier",
+      "regionId": null
+    },
+    {
+      "sourceTier": "S-Tier",
+      "sourcePublisherTier": null,
+      "sourceTierType": null,
       "circuitId": "tier1-circuit",
       "regionId": null
     },
     {
-      "liquipediaTier": "A-Tier",
-      "publisherTier": null,
+      "sourceTier": "A-Tier",
+      "sourcePublisherTier": null,
+      "sourceTierType": null,
       "circuitId": "tier1-circuit",
       "regionId": null
     },
     {
-      "liquipediaTier": "B-Tier",
-      "publisherTier": null,
+      "sourceTier": "B-Tier",
+      "sourcePublisherTier": null,
+      "sourceTierType": null,
       "circuitId": "tier2-circuit",
       "regionId": null
     },
     {
-      "liquipediaTier": "C-Tier",
-      "publisherTier": null,
+      "sourceTier": "C-Tier",
+      "sourcePublisherTier": null,
+      "sourceTierType": null,
       "circuitId": "tier2-circuit",
       "regionId": null
     }
   ],
   "regions": [
-    { "liquipediaRegion": "eu", "regionId": "europe" },
-    { "liquipediaRegion": "na", "regionId": "north-america" }
+    { "sourceRegion": "eu", "regionId": "europe" },
+    { "sourceRegion": "na", "regionId": "north-america" }
   ],
   "provenance": {
     "status": "Design",
@@ -40,7 +57,7 @@
       "Structure de la page « BLAST/Major/2025/Austin » (modèle d'infobox de tournoi : champs liquipediatier et publishertier), révision 3464510, consulté le 2026-12-14",
       "Structure d'une page d'équipe (modèle d'infobox d'équipe : champ region), consulté le 2026-12-14"
     ],
-    "notes": "Rangement des niveaux de la source dans nos circuits : choix de jeu. Premier niveau de la source (S-Tier) avec l'éditeur Major : circuit Major, car seul le Major a ce niveau d'éditeur ; les autres S-Tier vont au Tier 1. A-Tier va au Tier 1, car il groupe les grands tournois hors Major. B-Tier et C-Tier vont au Tier 2-3 (tier2-circuit), qui regroupe déjà plusieurs organisateurs de rang inférieur. Un autre niveau (D-Tier, qualification, exhibition, divers) n'a pas de correspondance : le tournoi n'est pas écrit. Région du tournoi null : un tournoi de ces niveaux est international. Régions : la source écrit « eu » pour Europe et « na » pour Amérique du Nord ; les autres (Asie, Amérique du Sud, Océanie, Afrique…) n'ont pas de correspondance en v0.1, qui simule l'Europe et l'Amérique du Nord (ADR-022, ADR-046). Valeurs observées dans le cache : S-Tier, Major et eu. Les valeurs A-Tier, B-Tier, C-Tier et na viennent de la convention de la source, non relues dans le cache.",
+    "notes": "Rangement des niveaux de la source dans nos circuits : choix de jeu. S-Tier avec l'éditeur Major et sans type de niveau : circuit Major, car seul le Major a ce niveau d'éditeur ; les autres S-Tier vont au Tier 1. S-Tier, éditeur Major et type de niveau Qualifier : circuit des qualifications au Major (major-qualifier : Regional Major Rankings et Major Regional Qualifiers, noms de l'ADR-041) ; c'est une hypothèse, la valeur du type de niveau d'un RMR ou d'un MRQ n'a pas été relevée (voir Research/questions-ouvertes.md). A-Tier va au Tier 1, car il groupe les grands tournois hors Major. B-Tier et C-Tier vont au Tier 2-3 (tier2-circuit), qui regroupe déjà plusieurs organisateurs de rang inférieur. Le type de niveau (sourceTierType) est comparé aussi : null exige qu'il soit absent de la page ; une page qui porte un type (qualification, exhibition, divers…) sans entrée qui le vise n'est pas écrite. Un autre niveau (D-Tier, premier niveau absent) n'a pas de correspondance : le tournoi n'est pas écrit. Région du tournoi null : un tournoi de ces niveaux est international. Régions : la source écrit « eu » pour Europe et « na » pour Amérique du Nord ; les autres (Asie, Amérique du Sud, Océanie, Afrique…) n'ont pas de correspondance en v0.1, qui simule l'Europe et l'Amérique du Nord (ADR-022, ADR-046). Valeurs observées dans le cache : S-Tier, Major et eu. Les valeurs A-Tier, B-Tier, C-Tier, na et Qualifier viennent de la convention de la source, non relues dans le cache.",
     "uncertain": true
   }
 }

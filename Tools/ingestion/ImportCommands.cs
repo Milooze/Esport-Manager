@@ -97,6 +97,7 @@ namespace EM.Ingestion
                 ImportIndex index = ImportIndex.Build(catalog);
                 foreach (string issue in index.Issues) output.WriteLine("   Constat : " + issue);
                 foreach (string indexed in index.AllTitles) teams.Add(indexed);
+                foreach (string cited in index.CitedTitles) teams.Add(cited); // sous-pages des tournois déjà écrits : revérifiées aussi
                 foreach (string t in teams) order.Add(t);
 
                 string today = clock.LocalNow.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
@@ -191,7 +192,8 @@ namespace EM.Ingestion
         /// <summary>
         /// Import hors ligne (cache seul, aucune requête, pas de contact). Sans apply : essai à blanc dans outDir (hors du dépôt).
         /// Avec apply : écriture dans Data/ après validation complète. Code 0 : fait (ou rien à écrire) ; 1 : refus (rien n'est écrit
-        /// dans Data/) ; 2 : arguments ou racine.
+        /// dans Data/), échec de l'écriture (Data/ restauré, ou journal conservé si la restauration échoue) ou verrou du cache pris ;
+        /// 2 : arguments ou racine.
         /// </summary>
         public static int RunImport(string titleArg, string outDir, bool apply, string root, Func<string> findRoot, TextWriter output, TextWriter error)
         {
@@ -210,22 +212,52 @@ namespace EM.Ingestion
             if (!apply && Importer.IsInsideProject(root, outDir)) { error.WriteLine("--out doit être hors du dépôt : « " + outDir + " » est dans le projet."); return 2; }
 
             ImportReport report;
+            string cacheDir = Path.Combine(root, "Data", "_cache", "liquipedia");
             try
             {
+                // Le verrou du cache : un --teams, un --refresh ou un autre import ne change pas le cache pendant la lecture.
+                using RunLock runLock = Directory.Exists(cacheDir) ? RunLock.Acquire(Path.Combine(cacheDir, PageCache.LockFileName)) : null;
                 report = Importer.Run(new ImportOptions { ProjectRoot = root, Title = title, OutDir = outDir, Apply = apply }, message => error.WriteLine(message));
+            }
+            catch (IngestionException ex)
+            {
+                error.WriteLine(ex.Message);
+                return 1;
             }
             catch (Exception ex) when (!(ex is OutOfMemoryException))
             {
-                error.WriteLine("Arrêt : erreur inattendue (" + ex.GetType().Name + "). Rien n'a été écrit dans Data/.");
+                error.WriteLine("Arrêt : erreur inattendue (" + ex.GetType().Name + "). " + (Importer.JournalExists(root)
+                    ? "Une écriture dans Data/ a été interrompue : Data/" + Importer.JournalFolder + " existe ; relance --import --apply, qui restaure Data/ avant tout."
+                    : "Cet import n'a rien écrit dans Data/."));
                 return 1;
             }
 
             output.WriteLine("== Import : " + title + " (" + (apply ? "écriture dans Data/" : "essai à blanc dans " + Path.GetFullPath(outDir)) + ", cache seulement, aucune requête)");
+            foreach (string line in report.Recovery) output.WriteLine("   Reprise : " + line);
             foreach (string note in report.Notes) output.WriteLine("   Constat : " + note);
+            if (report.RecoveryIncomplete)
+            {
+                output.WriteLine("Restauration incomplète : Data/" + Importer.JournalFolder + " est conservé ; relance --import --apply pour la reprendre. Rien de plus n'a été écrit (code 1).");
+                return 1;
+            }
+
+            if (report.PromotionFailure != null)
+            {
+                output.WriteLine("Échec pendant l'écriture dans Data/ : " + report.PromotionFailure + " (code 1).");
+                output.WriteLine("   Écrits avant l'échec : " + (report.Written.Count == 0 ? "aucun" : string.Join(", ", report.Written)));
+                foreach (string f in report.Restored) output.WriteLine("   Restauré : " + f);
+                foreach (string f in report.Removed) output.WriteLine("   Supprimé : " + f);
+                foreach (string f in report.RestoreProblems) output.WriteLine("   Non rétabli : " + f);
+                output.WriteLine(report.RestoreProblems.Count == 0
+                    ? "Restauration complète : " + report.Restored.Count + " fichier(s) remis en l'état, " + report.Removed.Count + " fichier(s) créé(s) supprimé(s). Data/ est comme avant."
+                    : "Restauration incomplète : Data/" + Importer.JournalFolder + " est conservé ; relance --import --apply pour la reprendre.");
+                return 1;
+            }
+
             if (report.Refused)
             {
                 foreach (string b in report.Blocking) output.WriteLine("   Refus : " + b);
-                output.WriteLine("Import refusé : rien n'a été écrit dans Data/ (code 1).");
+                output.WriteLine("Import refusé : cet import n'a rien écrit dans Data/ (code 1).");
                 return 1;
             }
 
@@ -236,7 +268,7 @@ namespace EM.Ingestion
             output.WriteLine("Créés : " + report.Created.Count + " ; modifiés : " + report.Modified.Count + " ; inchangés : " + report.Unchanged.Count + ".");
             if (apply)
             {
-                output.WriteLine(report.Promoted.Count == 0 ? "Rien à écrire dans Data/." : report.Promoted.Count + " fichier(s) écrit(s) dans Data/, la date d'état en dernier. Lance dotnet run --project Tools/validators (code 0 exigé avant tout commit).");
+                output.WriteLine(report.Promoted.Count == 0 ? "Rien à écrire dans Data/." : report.Written.Count + " fichier(s) écrit(s) dans Data/, la date d'état en dernier. Lance dotnet run --project Tools/validators (code 0 exigé avant tout commit).");
             }
             else output.WriteLine("Essai à blanc : rien n'a été écrit dans Data/. Dossier de travail : " + report.WorkRoot);
             output.WriteLine("Attribution : Liquipedia, CC-BY-SA 3.0 (Data/LICENSES.md).");

@@ -35,10 +35,10 @@ namespace EM.Tests.DataFiles
         public void An_import_tier_without_key_or_circuit_or_with_bad_ids_is_refused()
         {
             var map = TestImportMaps.Map();
-            map.Tiers[0].LiquipediaTier = " ";
+            map.Tiers[0].SourceTier = " ";
             map.Tiers[1].CircuitId = null;
             map.Tiers[2].CircuitId = "Circuit Faux";
-            map.Tiers.Add(new ImportTier { LiquipediaTier = "niveau-c", PublisherTier = "", CircuitId = "major", RegionId = "Region Fausse" });
+            map.Tiers.Add(new ImportTier { SourceTier = "niveau-c", SourcePublisherTier = "", CircuitId = "major", RegionId = "Region Fausse" });
             map.Tiers.Add(null);
             Assert.That(map.Validate(), Is.EqualTo(new[]
             {
@@ -55,11 +55,11 @@ namespace EM.Tests.DataFiles
         public void A_duplicated_tier_pair_or_region_is_refused()
         {
             var map = TestImportMaps.Map();
-            map.Tiers.Add(new ImportTier { LiquipediaTier = "niveau-b", PublisherTier = null, CircuitId = "major" });
-            map.Regions.Add(new ImportRegion { LiquipediaRegion = "reg-1", RegionId = "europe" });
+            map.Tiers.Add(new ImportTier { SourceTier = "niveau-b", SourcePublisherTier = null, CircuitId = "major" });
+            map.Regions.Add(new ImportRegion { SourceRegion = "reg-1", RegionId = "europe" });
             Assert.That(map.Validate(), Is.EqualTo(new[]
             {
-                "niveau n°4 : doublon du niveau de la source et du niveau de l'éditeur",
+                "niveau n°4 : doublon du niveau de la source, du niveau de l'éditeur et du type de niveau",
                 "région n°2 : doublon de la région de la source",
             }));
         }
@@ -68,18 +68,53 @@ namespace EM.Tests.DataFiles
         public void An_entry_after_a_catch_all_of_the_same_tier_is_never_reached()
         {
             var map = TestImportMaps.Map();
-            map.Tiers.Add(new ImportTier { LiquipediaTier = "niveau-a", PublisherTier = "editeur-y", CircuitId = "major" });
+            map.Tiers.Add(new ImportTier { SourceTier = "niveau-a", SourcePublisherTier = "editeur-y", CircuitId = "major" });
             Assert.That(map.Validate(), Has.Count.EqualTo(1));
             StringAssert.Contains("niveau n°4 : jamais atteint", map.Validate()[0]);
+        }
+
+        [Test]
+        public void Tier_entries_differing_only_by_case_are_duplicates_as_the_reader_ignores_case()
+        {
+            var map = TestImportMaps.Map();
+            map.Tiers.Add(new ImportTier { SourceTier = "NIVEAU-B", SourcePublisherTier = null, CircuitId = "major" });
+            map.Regions.Add(new ImportRegion { SourceRegion = "REG-1", RegionId = "europe" });
+            Assert.That(map.Validate(), Is.EqualTo(new[]
+            {
+                "niveau n°4 : doublon du niveau de la source, du niveau de l'éditeur et du type de niveau",
+                "région n°2 : doublon de la région de la source",
+            }));
+        }
+
+        [Test]
+        public void A_tier_type_makes_a_distinct_entry_and_an_empty_type_is_refused()
+        {
+            var map = TestImportMaps.Map();
+            map.Tiers.Add(new ImportTier { SourceTier = "niveau-b", SourcePublisherTier = null, SourceTierType = "qualif", CircuitId = "major" });
+            Assert.That(map.Validate(), Is.Empty, "même niveau, type différent : pas un doublon");
+            map.Tiers.Add(new ImportTier { SourceTier = "niveau-c", SourceTierType = " ", CircuitId = "major" });
+            Assert.That(map.Validate(), Is.EqualTo(new[] { "niveau n°5 : type de niveau vide (null = aucun type exigé, ou un texte non vide)" }));
+        }
+
+        [Test]
+        public void An_entry_after_a_catch_all_of_the_same_tier_and_type_is_never_reached_but_another_type_is_fine()
+        {
+            var map = TestImportMaps.Map();
+            map.Tiers.Add(new ImportTier { SourceTier = "niveau-b", SourcePublisherTier = "editeur-y", SourceTierType = "qualif", CircuitId = "major" });
+            Assert.That(map.Validate(), Is.Empty);
+            map.Tiers.Add(new ImportTier { SourceTier = "niveau-b", SourcePublisherTier = null, SourceTierType = "qualif", CircuitId = "major" });
+            map.Tiers.Add(new ImportTier { SourceTier = "niveau-b", SourcePublisherTier = "editeur-z", SourceTierType = "qualif", CircuitId = "major" });
+            Assert.That(map.Validate(), Has.Count.EqualTo(1));
+            StringAssert.Contains("niveau n°6 : jamais atteint", map.Validate()[0]);
         }
 
         [Test]
         public void An_import_region_needs_both_values_and_a_valid_id()
         {
             var map = TestImportMaps.Map();
-            map.Regions[0].LiquipediaRegion = null;
-            map.Regions.Add(new ImportRegion { LiquipediaRegion = "reg-2", RegionId = null });
-            map.Regions.Add(new ImportRegion { LiquipediaRegion = "reg-3", RegionId = "Faux Id" });
+            map.Regions[0].SourceRegion = null;
+            map.Regions.Add(new ImportRegion { SourceRegion = "reg-2", RegionId = null });
+            map.Regions.Add(new ImportRegion { SourceRegion = "reg-3", RegionId = "Faux Id" });
             map.Regions.Add(null);
             Assert.That(map.Validate(), Is.EqualTo(new[]
             {
@@ -90,7 +125,8 @@ namespace EM.Tests.DataFiles
             }));
         }
 
-        [TestCase("publisherTier", "tiers")]
+        [TestCase("sourcePublisherTier", "tiers")]
+        [TestCase("sourceTierType", "tiers")]
         [TestCase("regionId", "tiers")]
         public void An_import_tier_field_that_must_be_written_is_refused_when_missing(string field, string list)
         {
@@ -109,7 +145,7 @@ namespace EM.Tests.DataFiles
         {
             var token = JObject.Parse(DataJsonWriter.Serialize(TestImportMaps.Map()));
             Assert.That(token["tiers"][0]["regionId"].Type, Is.EqualTo(JTokenType.Null));
-            Assert.That(token["tiers"][1]["publisherTier"].Type, Is.EqualTo(JTokenType.Null));
+            Assert.That(token["tiers"][1]["sourcePublisherTier"].Type, Is.EqualTo(JTokenType.Null));
         }
 
         [Test]

@@ -53,4 +53,6 @@ Nouvelles pistes ouvertes par la recherche :
 - C5 : Counter-Strike, mesure de l'effet de la langue et du temps passé ensemble sur les résultats.
 
 ## Table d'import (`Data/world/import-maps/liquipedia-cs.json`, ADR-046)
-- I1 : valeurs de `liquipediatier` (A-Tier, B-Tier, C-Tier) et de `region` (« na ») non observées dans le cache, déduites de la convention de la source ; à vérifier sur une page de tournoi et une page d'équipe réelles avant le premier import.
+- I1 : valeurs de `liquipediatier` (A-Tier, B-Tier, C-Tier) et de `region` (« na ») non observées dans le cache, déduites de la convention de la source ; à vérifier sur une page de tournoi et une page d'équipe réelles avant le premier import. Le type de niveau (`liquipediatiertype`) est maintenant lu aussi : ses valeurs absentes du cache sont aux entrées I2 et I3.
+- I2 : valeur du type de niveau (`liquipediatiertype`) d'un Regional Major Rankings (RMR) et d'un Major Regional Qualifiers (MRQ), et valeur de `publishertier` de ces pages : non relues dans le cache. La table range S-Tier, éditeur Major et type « Qualifier » dans `major-qualifier` ; hypothèse à vérifier sur une page de RMR et une de MRQ (essai borné) avant de compter sur ce circuit.
+- I3 : types de niveau (`liquipediatiertype`) en général : seules les valeurs observées dans le cache sont sûres (aucune valeur de type sur la page du Major d'Austin). Un tournoi qui porte un type sans entrée dans la table n'est pas écrit.

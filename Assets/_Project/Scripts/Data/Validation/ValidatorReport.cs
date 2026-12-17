@@ -21,7 +21,38 @@ namespace EM.Data.Validation
         private const string CategoryOthers = "autres problèmes";
         private static readonly string[] Categories = { CategoryComplements, CategoryDoubts, CategoryOthers };
 
+        /// <summary>Dossier de Data/ qui garde le journal d'une écriture d'import interrompue (Tools/ingestion, ADR-046) : tant qu'il existe, Data/ n'est pas fiable.</summary>
+        public const string PendingImportFolder = ".import-en-cours";
+
+        /// <summary>
+        /// Contrôles de Data/ hors catalogue (ADR-046) : un import interrompu qui n'a pas été défait, et chaque fichier sourcé de
+        /// Liquipedia absent (ou listé à tort) de la liste de Data/LICENSES.md. Chaque ligne est une erreur.
+        /// </summary>
+        public static List<string> RootErrors(string projectRoot)
+        {
+            var errors = new List<string>();
+            if (Directory.Exists(Path.Combine(ProjectPaths.DataDirectory(projectRoot), PendingImportFolder)))
+            {
+                errors.Add("un import a été interrompu : Data/" + PendingImportFolder + " existe ; lance dotnet run --project Tools/ingestion -- --import \"<page>\" --apply pour restaurer Data/");
+            }
+
+            errors.AddRange(LicenseList.Check(projectRoot));
+            return errors;
+        }
+
+        /// <summary>Comme <see cref="Write(GameDataCatalog, IList{string}, bool, TextWriter, TextWriter)"/>, avec les contrôles de la racine (<see cref="RootErrors"/>) : chacun compte pour une erreur et donne le code 1.</summary>
+        public static int Write(GameDataCatalog catalog, string projectRoot, IList<string> requestedPacks, bool details, TextWriter output, TextWriter errors)
+        {
+            var rootErrors = RootErrors(projectRoot);
+            return Write(catalog, requestedPacks, details, output, errors, rootErrors);
+        }
+
         public static int Write(GameDataCatalog catalog, IList<string> requestedPacks, bool details, TextWriter output, TextWriter errors)
+        {
+            return Write(catalog, requestedPacks, details, output, errors, null);
+        }
+
+        private static int Write(GameDataCatalog catalog, IList<string> requestedPacks, bool details, TextWriter output, TextWriter errors, IList<string> rootErrors)
         {
             if (catalog == null) throw new ArgumentNullException(nameof(catalog));
             int missingPacks = 0;
@@ -33,13 +64,16 @@ namespace EM.Data.Validation
             }
 
             Print("Erreurs", catalog.Errors, errors);
+            int rootCount = rootErrors == null ? 0 : rootErrors.Count;
+            if (rootCount > 0) foreach (var error in rootErrors) errors.WriteLine("Erreur : " + error);
             PrintPackSummary(catalog, output);
             if (details) Print(DetailsHeader, catalog.PackIssues, output);
             Print("Avertissements", catalog.Warnings, output);
 
             int orphans = catalog.ComplementOrphanCount;
-            int total = catalog.Errors.Count + missingPacks + orphans;
-            output.WriteLine(catalog.Errors.Count + " erreur(s) du jeu de base, " + missingPacks + " pack(s) demandé(s) non chargé(s), " + orphans + " complément(s) ou contrat(s) sans cible, " + catalog.PackIssues.Count + " problème(s) de pack, " + catalog.Warnings.Count + " avertissement(s).");
+            int total = catalog.Errors.Count + missingPacks + orphans + rootCount;
+            output.WriteLine(catalog.Errors.Count + " erreur(s) du jeu de base, " + missingPacks + " pack(s) demandé(s) non chargé(s), " + orphans + " complément(s) ou contrat(s) sans cible, " + catalog.PackIssues.Count + " problème(s) de pack, " + catalog.Warnings.Count + " avertissement(s)."
+                + (rootErrors == null ? string.Empty : " " + rootCount + " erreur(s) de licences ou d'import en cours."));
             return total == 0 ? 0 : 1;
         }
 

@@ -15,11 +15,11 @@ namespace EM.Tests.Fixtures
             Source = source,
             Tiers =
             {
-                new ImportTier { LiquipediaTier = "niveau-a", PublisherTier = "editeur-x", CircuitId = "major", RegionId = null },
-                new ImportTier { LiquipediaTier = "niveau-a", PublisherTier = null, CircuitId = "tier2", RegionId = "europe" },
-                new ImportTier { LiquipediaTier = "niveau-b", PublisherTier = null, CircuitId = "league", RegionId = null },
+                new ImportTier { SourceTier = "niveau-a", SourcePublisherTier = "editeur-x", CircuitId = "major", RegionId = null },
+                new ImportTier { SourceTier = "niveau-a", SourcePublisherTier = null, CircuitId = "tier2", RegionId = "europe" },
+                new ImportTier { SourceTier = "niveau-b", SourcePublisherTier = null, CircuitId = "league", RegionId = null },
             },
-            Regions = { new ImportRegion { LiquipediaRegion = "reg-1", RegionId = "europe" } },
+            Regions = { new ImportRegion { SourceRegion = "reg-1", RegionId = "europe" } },
             Provenance = TestWorld.TestProvenance(),
         };
     }

@@ -199,10 +199,12 @@ namespace EM.Tests.DataFiles
         /// </summary>
         internal static GameDataCatalog LoadWithModifiedFile(string folder, Func<object> fixture, Action<JObject> modify)
         {
-            string sourceData = ProjectPaths.DataDirectory(DataFilesTests.FindRoot());
             string root = TemporaryRoot();
+            // Structure du vrai Data/ seulement : ni date d'état, ni fiche d'une entité réelle (ce qu'un import y dépose ne change aucun test).
+            string sourceData = root + ".structure";
             try
             {
+                CopyStructure(ProjectPaths.DataDirectory(DataFilesTests.FindRoot()), sourceData);
                 string data = ProjectPaths.DataDirectory(root);
                 if (JsonDataLoader.JsonFiles(Path.Combine(sourceData, folder)).Length > 0)
                 {
@@ -224,6 +226,25 @@ namespace EM.Tests.DataFiles
             finally
             {
                 DeleteQuietly(root);
+                DeleteQuietly(sourceData);
+            }
+        }
+
+        private static readonly System.Text.RegularExpressions.Regex RealOrigin = new System.Text.RegularExpressions.Regex("\"origin\"\\s*:\\s*\"Real\"");
+
+        /// <summary>Copie les .json de Data/ qui ne dépendent pas d'un import : hors _cache/, hors date d'état, hors entités d'origine Real.</summary>
+        private static void CopyStructure(string sourceData, string targetData)
+        {
+            Directory.CreateDirectory(targetData);
+            foreach (var file in Directory.GetFiles(sourceData, "*.json", SearchOption.AllDirectories))
+            {
+                string relative = file.Substring(sourceData.Length + 1);
+                if (relative.StartsWith("_cache" + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase)) continue;
+                if (relative.StartsWith(Path.Combine("world", "data-state") + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase)) continue;
+                if (RealOrigin.IsMatch(File.ReadAllText(file))) continue;
+                string target = Path.Combine(targetData, relative);
+                Directory.CreateDirectory(Path.GetDirectoryName(target));
+                File.Copy(file, target, true);
             }
         }
 

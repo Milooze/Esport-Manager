@@ -57,3 +57,6 @@ mono_crash.*
 
 # Guide de mise en place : conversation personnelle, gardée en local (ADR-031)
 /Esport Manager CS — Guide de mise en place.md
+
+# Journal de promotion de Tools/ingestion --apply (ADR-046), jamais versionné
+Data/.import-en-cours/

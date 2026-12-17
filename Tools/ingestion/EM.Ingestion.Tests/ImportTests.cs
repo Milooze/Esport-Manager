@@ -15,8 +15,10 @@ using NUnit.Framework;
 namespace EM.Ingestion.Tests
 {
     /// <summary>
-    /// Racine de projet fictive (copie de Data/ sans _cache, pages et codes d'un tournoi inventé de quatre équipes écrits dans le
-    /// cache). Aucun réseau, aucune donnée réelle : titres et noms inventés.
+    /// Racine de projet fictive : ne reprend du Data/ du dépôt que sa structure (règles, écosystèmes, tables d'import, entités
+    /// fictives) ; aucun fichier d'une entité réelle, une date d'état neutre (null) et une liste de licences vide, donc le premier
+    /// import réel dans Data/ ne change aucun test. Pages et codes d'un tournoi inventé de quatre équipes dans le cache. Aucun
+    /// réseau, aucune donnée réelle : titres et noms inventés.
     /// </summary>
     internal sealed class ImportWorld : IDisposable
     {
@@ -33,7 +35,9 @@ namespace EM.Ingestion.Tests
             Root = Path.Combine(Path.GetTempPath(), "em-import-test-" + Guid.NewGuid().ToString("N"));
             Directory.CreateDirectory(Root);
             File.WriteAllText(Path.Combine(Root, "PROMPT_MAITRE.md"), "repère\n");
-            CopyData(Path.Combine(RealRoot(), "Data"), Path.Combine(Root, "Data"));
+            CopyStructure(Path.Combine(RealRoot(), "Data"), Path.Combine(Root, "Data"));
+            WriteNeutralState();
+            ResetLicenses();
             Directory.CreateDirectory(CacheDir);
         }
 
@@ -49,15 +53,41 @@ namespace EM.Ingestion.Tests
             return dir.FullName;
         }
 
-        private static void CopyData(string from, string to)
+        private static readonly System.Text.RegularExpressions.Regex RealOrigin = new System.Text.RegularExpressions.Regex("\"origin\"\\s*:\\s*\"Real\"", System.Text.RegularExpressions.RegexOptions.CultureInvariant);
+
+        /// <summary>Copie ce qui ne dépend pas d'un import : ni _cache, ni journal, ni date d'état, ni fiche d'une entité réelle.</summary>
+        private static void CopyStructure(string from, string to)
         {
             Directory.CreateDirectory(to);
-            foreach (string f in Directory.GetFiles(from)) File.Copy(f, Path.Combine(to, Path.GetFileName(f)));
+            foreach (string f in Directory.GetFiles(from))
+            {
+                if (f.EndsWith(".json", StringComparison.Ordinal) && RealOrigin.IsMatch(File.ReadAllText(f))) continue;
+                File.Copy(f, Path.Combine(to, Path.GetFileName(f)));
+            }
+
             foreach (string d in Directory.GetDirectories(from))
             {
-                if (Path.GetFileName(d) == "_cache") continue;
-                CopyData(d, Path.Combine(to, Path.GetFileName(d)));
+                string name = Path.GetFileName(d);
+                if (name == "_cache" || name == "data-state" || name == Importer.JournalFolder) continue;
+                CopyStructure(d, Path.Combine(to, name));
             }
+        }
+
+        /// <summary>Date d'état neutre : aucune date écrite, comme avant tout import.</summary>
+        private void WriteNeutralState()
+        {
+            string folder = Path.Combine(Root, "Data", "world", "data-state");
+            Directory.CreateDirectory(folder);
+            File.WriteAllText(Path.Combine(folder, "etat-cs.json"),
+                "{\n  \"schemaVersion\": 1,\n  \"id\": \"etat-cs\",\n  \"gameModuleId\": \"cs\",\n  \"stateDate\": null,\n  \"provenance\": {\n    \"status\": \"Design\",\n    \"sources\": [],\n    \"notes\": \"Date d'état neutre des tests.\",\n    \"uncertain\": false\n  }\n}\n");
+        }
+
+        /// <summary>Liste des licences sans fichier : le bloc généré est vidé, le reste du texte est gardé.</summary>
+        private void ResetLicenses()
+        {
+            string path = Path.Combine(Root, "Data", LicenseList.LicensesFileName);
+            Assert.That(LicenseList.TryUpdate(File.ReadAllText(path), new List<LicenseList.Entry>(), out string text, out string problem), Is.True, problem);
+            File.WriteAllText(path, text);
         }
 
         public void Dispose()
@@ -81,9 +111,9 @@ namespace EM.Ingestion.Tests
         }
 
         public static string LeagueBox(string sdate = "2025-03-03", string edate = "2025-03-09", string type = "Offline", string prize = "10,000",
-            string tier = "S-Tier", string publisher = "Major", string name = "Coupe fictive") =>
+            string tier = "S-Tier", string publisher = "Major", string name = "Coupe fictive", string tierType = null) =>
             "{{Infobox league|name=" + name + "|type=" + type + "|prizepoolusd=" + prize + "|liquipediatier=" + tier + "|publishertier=" + publisher
-            + "|sdate=" + sdate + "|edate=" + edate + "|team_number=4}}";
+            + (tierType == null ? "" : "|liquipediatiertype=" + tierType) + "|sdate=" + sdate + "|edate=" + edate + "|team_number=4}}";
 
         public static string TeamBox(string name, string region = "eu", string disbanded = null) =>
             "{{Infobox team|name=" + name + "|region=" + region + (disbanded == null ? "" : "|disbanded=" + disbanded) + "|created={{Org}}: 2010-01-01}}\nTexte libre.";
@@ -545,11 +575,30 @@ namespace EM.Ingestion.Tests
             Assert.That(_w.Read("Data/teams/equipe-un.json"), Does.Contain("\"dissolvedOn\": null"));
         }
 
-        [Test]
-        public void UnreadableDissolutionRefusesRatherThanGuessingActive()
+        [TestCase("bientot")]
+        [TestCase("?")]
+        public void UnreadableDissolutionWritesNoFicheAndKeepsAResultByName(string disbanded)
         {
-            _w.Put("Equipe Deux", ImportWorld.TeamBox("Equipe Deux", "eu", "bientot"));
-            Assert.That(Blocking(_w.Dry()), Does.Contain("dissolution illisible"));
+            _w.Put("Equipe Deux", ImportWorld.TeamBox("Equipe Deux", "eu", disbanded));
+            ImportReport r = _w.Apply();
+            Assert.That(r.Refused, Is.False, Blocking(r));
+            Assert.That(_w.Exists("Data/teams/equipe-deux.json"), Is.False, "jamais écrite comme active");
+            Assert.That(r.Notes.Any(n => n.Contains("Equipe Deux") && n.Contains("dissolution illisible")), Is.True);
+            var results = _w.Load().Tournaments.Single().Results;
+            Assert.That(results.Single(x => x.OrganizationName == "Equipe Deux").OrganizationId, Is.Null);
+            Assert.That(results.Count(x => x.OrganizationId != null), Is.EqualTo(3));
+        }
+
+        [Test]
+        public void UnreadableDissolutionOfAFicheAlreadyInDataRefusesTheWholeImport()
+        {
+            Assert.That(_w.Apply().Refused, Is.False);
+            _w.Put("Equipe Deux", ImportWorld.TeamBox("Equipe Deux", "eu", "?"));
+            string before = _w.Fingerprint();
+            ImportReport r = _w.Apply();
+            Assert.That(r.Refused, Is.True);
+            Assert.That(Blocking(r), Does.Contain("Equipe Deux").And.Contain("dissolution illisible").And.Contain("ne se régénère pas"));
+            Assert.That(_w.Fingerprint(), Is.EqualTo(before));
         }
 
         [Test]
@@ -590,7 +639,7 @@ namespace EM.Ingestion.Tests
         }
 
         [Test]
-        public void ARealFicheOfAnotherTitleAtTheSamePathIsNotOverwritten()
+        public void ASecondTitleWithTheSameSlugKeepsTheFirstFicheAndIsKeptAsAName()
         {
             Assert.That(_w.Apply().Refused, Is.False);
             // la page « Equipe Un » devient une autre page dont le slug retombe sur le même fichier : on simule par un titre sans index
@@ -600,7 +649,8 @@ namespace EM.Ingestion.Tests
             string before = _w.Read("Data/teams/equipe-un.json");
             ImportReport r = _w.Apply();
             Assert.That(_w.Read("Data/teams/equipe-un.json"), Is.EqualTo(before));
-            Assert.That(r.Refused || r.Notes.Any(n => n.Contains("déjà pris")), Is.True);
+            Assert.That(r.Refused, Is.False, Blocking(r));
+            Assert.That(r.Notes.Any(n => n.Contains("déjà pris")), Is.True);
         }
 
         [Test]
@@ -633,12 +683,40 @@ namespace EM.Ingestion.Tests
             Assert.That(Blocking(_w.Dry()), Does.Contain(expected));
         }
 
-        [Test]
-        public void TierSTierWithAnotherPublisherGoesToTier1AndATierToTier2()
+        [TestCase("S-Tier", "Other", "tier1-circuit")]
+        [TestCase("S-Tier", "", "tier1-circuit")]
+        [TestCase("A-Tier", "Other", "tier1-circuit")]
+        [TestCase("B-Tier", "", "tier2-circuit")]
+        [TestCase("C-Tier", "", "tier2-circuit")]
+        public void TiersAreRangedByTheImportMap(string tier, string publisher, string circuit)
         {
-            _w.PutTournament(ImportWorld.LeagueBox(publisher: "Other"));
+            _w.PutTournament(ImportWorld.LeagueBox(tier: tier, publisher: publisher));
             Assert.That(_w.Apply().Refused, Is.False);
-            Assert.That(_w.Load().Tournaments.Single().CircuitId, Is.EqualTo("tier1-circuit"));
+            Assert.That(_w.Load().Tournaments.Single().CircuitId, Is.EqualTo(circuit));
+        }
+
+        [TestCase("B-Tier", "", "Qualifier")]
+        [TestCase("S-Tier", "", "Showmatch")]
+        [TestCase("A-Tier", "", "Misc")]
+        [TestCase("S-Tier", "Major", "Showmatch")]
+        public void ATierTypeWithoutAnEntryRefusesTheTournament(string tier, string publisher, string tierType)
+        {
+            _w.PutTournament(ImportWorld.LeagueBox(tier: tier, publisher: publisher, tierType: tierType));
+            string before = _w.Fingerprint();
+            ImportReport r = _w.Apply();
+            Assert.That(r.Refused, Is.True);
+            Assert.That(Blocking(r), Does.Contain("type « " + tierType + " »").And.Contain("sans correspondance"));
+            Assert.That(_w.Fingerprint(), Is.EqualTo(before));
+        }
+
+        [Test]
+        public void AMajorQualifierTypeReachesTheMajorQualifierCircuit()
+        {
+            _w.PutTournament(ImportWorld.LeagueBox(tier: "S-Tier", publisher: "Major", tierType: "Qualifier"));
+            ImportReport r = _w.Apply();
+            Assert.That(r.Refused, Is.False, Blocking(r));
+            Assert.That(_w.Load().Tournaments.Single().CircuitId, Is.EqualTo("major-qualifier"));
+            Assert.That(_w.Load().Errors, Is.Empty);
         }
 
         [TestCase("2025-03", "2025-03-09")]
@@ -751,10 +829,12 @@ namespace EM.Ingestion.Tests
         [Test]
         public void ADataFolderWithErrorsRefusesTheImport()
         {
-            File.WriteAllText(Path.Combine(_w.Root, "Data", "teams", "casse.json"), "{ pas du json");
-            ImportReport r = _w.Apply();
+            // Deux fiches de même identifiant : le dossier se charge, avec une erreur de validation.
+            File.Copy(Path.Combine(_w.Root, "Data", "teams", "club-crown-static.json"), Path.Combine(_w.Root, "Data", "teams", "club-copie.json"));
+            ImportReport r = _w.Dry();
             Assert.That(r.Refused, Is.True);
-            Assert.That(Blocking(r), Does.Contain("Data/").And.Contain("illisible").Or.Contain("ne se charge pas"));
+            Assert.That(Blocking(r), Does.Contain("Data/ ne se charge pas sans erreur"));
+            Assert.That(Directory.Exists(_w.Out), Is.False, "aucun dossier de travail créé");
         }
 
         [Test]

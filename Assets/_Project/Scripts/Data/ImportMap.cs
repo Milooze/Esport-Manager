@@ -44,8 +44,9 @@ namespace EM.Data
 
         private void ValidateTiers(List<string> errors)
         {
-            var pairs = new HashSet<string>(StringComparer.Ordinal);
-            var catchAll = new HashSet<string>(StringComparer.Ordinal);
+            // Même comparaison que la lecture de l'import : sans casse (la seconde de deux entrées qui ne diffèrent que par la casse est un doublon).
+            var pairs = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            var catchAll = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             for (int i = 0; i < Tiers.Count; i++)
             {
                 var tier = Tiers[i];
@@ -56,24 +57,26 @@ namespace EM.Data
                     continue;
                 }
 
-                bool named = !string.IsNullOrWhiteSpace(tier.LiquipediaTier);
+                bool named = !string.IsNullOrWhiteSpace(tier.SourceTier);
                 if (!named) errors.Add(label + " : niveau de la source manquant");
-                if (tier.PublisherTier != null && string.IsNullOrWhiteSpace(tier.PublisherTier)) errors.Add(label + " : niveau de l'éditeur vide (null ou un texte non vide)");
+                if (tier.SourcePublisherTier != null && string.IsNullOrWhiteSpace(tier.SourcePublisherTier)) errors.Add(label + " : niveau de l'éditeur vide (null ou un texte non vide)");
+                if (tier.SourceTierType != null && string.IsNullOrWhiteSpace(tier.SourceTierType)) errors.Add(label + " : type de niveau vide (null = aucun type exigé, ou un texte non vide)");
                 if (string.IsNullOrWhiteSpace(tier.CircuitId)) errors.Add(label + " : circuit manquant");
                 else if (!DataIds.IsValid(tier.CircuitId)) errors.Add(label + " : circuit invalide (kebab-case ASCII attendu)");
                 if (tier.RegionId != null && !DataIds.IsValid(tier.RegionId)) errors.Add(label + " : région invalide (kebab-case ASCII attendu)");
                 if (!named) continue;
 
-                string key = tier.LiquipediaTier + "\u001f" + tier.PublisherTier;
-                if (!pairs.Add(key)) errors.Add(label + " : doublon du niveau de la source et du niveau de l'éditeur");
-                else if (catchAll.Contains(tier.LiquipediaTier) && tier.PublisherTier != null) errors.Add(label + " : jamais atteint, un niveau précédent prend déjà tous les niveaux de l'éditeur de ce niveau de la source");
-                if (tier.PublisherTier == null) catchAll.Add(tier.LiquipediaTier);
+                string key = tier.SourceTier + "\u001f" + tier.SourcePublisherTier + "\u001f" + tier.SourceTierType;
+                string typeKey = tier.SourceTier + "\u001f" + tier.SourceTierType;
+                if (!pairs.Add(key)) errors.Add(label + " : doublon du niveau de la source, du niveau de l'éditeur et du type de niveau");
+                else if (catchAll.Contains(typeKey) && tier.SourcePublisherTier != null) errors.Add(label + " : jamais atteint, un niveau précédent prend déjà tous les niveaux de l'éditeur de ce niveau de la source et de ce type");
+                if (tier.SourcePublisherTier == null) catchAll.Add(typeKey);
             }
         }
 
         private void ValidateRegions(List<string> errors)
         {
-            var seen = new HashSet<string>(StringComparer.Ordinal);
+            var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             for (int i = 0; i < Regions.Count; i++)
             {
                 var region = Regions[i];
@@ -84,8 +87,8 @@ namespace EM.Data
                     continue;
                 }
 
-                if (string.IsNullOrWhiteSpace(region.LiquipediaRegion)) errors.Add(label + " : région de la source manquante");
-                else if (!seen.Add(region.LiquipediaRegion)) errors.Add(label + " : doublon de la région de la source");
+                if (string.IsNullOrWhiteSpace(region.SourceRegion)) errors.Add(label + " : région de la source manquante");
+                else if (!seen.Add(region.SourceRegion)) errors.Add(label + " : doublon de la région de la source");
                 if (string.IsNullOrWhiteSpace(region.RegionId)) errors.Add(label + " : région du jeu manquante");
                 else if (!DataIds.IsValid(region.RegionId)) errors.Add(label + " : région du jeu invalide (kebab-case ASCII attendu)");
             }
@@ -95,12 +98,19 @@ namespace EM.Data
     /// <summary>Un niveau de la source rangé dans un circuit (et, au besoin, une région).</summary>
     public sealed class ImportTier
     {
-        /// <summary>Niveau de la source, tel qu'elle l'écrit.</summary>
-        public string LiquipediaTier { get; set; }
+        /// <summary>Niveau de la source, tel qu'elle l'écrit. Comparé sans casse.</summary>
+        public string SourceTier { get; set; }
 
         /// <summary>Niveau de l'éditeur (ex. Major) ; null = n'importe lequel. Écrit, null compris.</summary>
         [MustBeWritten]
-        public string PublisherTier { get; set; }
+        public string SourcePublisherTier { get; set; }
+
+        /// <summary>
+        /// Type de niveau de la source (qualification, exhibition, divers…) ; null = la page ne porte aucun type. Une page qui
+        /// porte un type sans entrée qui le vise n'est pas écrite. Écrit, null compris.
+        /// </summary>
+        [MustBeWritten]
+        public string SourceTierType { get; set; }
 
         public string CircuitId { get; set; }
 
@@ -112,7 +122,7 @@ namespace EM.Data
     /// <summary>Une région de la source rangée dans une de nos régions.</summary>
     public sealed class ImportRegion
     {
-        public string LiquipediaRegion { get; set; }
+        public string SourceRegion { get; set; }
         public string RegionId { get; set; }
     }
 }

@@ -1604,6 +1604,10 @@ namespace EM.Tests.DataFiles
                 {
                     string relative = file.Substring(source.Length + 1);
                     if (relative.StartsWith("_cache" + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase)) continue;
+                    // Ce que dépose un import réel (date d'état, fiches réelles) ne fait pas partie de la structure copiée ici :
+                    // le test reste le même avant et après le premier import.
+                    if (relative.StartsWith(Path.Combine("world", "data-state") + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase)) continue;
+                    if (System.Text.RegularExpressions.Regex.IsMatch(File.ReadAllText(file), "\"origin\"\\s*:\\s*\"Real\"")) continue;
                     string target = Path.Combine(root.Data, relative);
                     Directory.CreateDirectory(Path.GetDirectoryName(target));
                     File.Copy(file, target, true);

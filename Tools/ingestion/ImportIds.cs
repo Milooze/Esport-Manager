@@ -60,6 +60,35 @@ namespace EM.Ingestion
         }
     }
 
+    /// <summary>Une source de provenance « Liquipedia, « titre » (CC-BY-SA 3.0) — permalien — consulté le jour » lue en titre et en révision.</summary>
+    public sealed class CitedSource
+    {
+        private static readonly System.Text.RegularExpressions.Regex Pattern = new System.Text.RegularExpressions.Regex(
+            @"^Liquipedia, « (?<title>.+?) » \(CC-BY-SA 3\.0\) — \S*[?&]oldid=(?<rev>\d+) — consulté le \d{4}-\d{2}-\d{2}$",
+            System.Text.RegularExpressions.RegexOptions.CultureInvariant);
+
+        /// <summary>Titre normalisé de la page citée ; null si la source n'a pas la forme attendue.</summary>
+        public string Title { get; private set; }
+
+        /// <summary>Révision analysée (oldid) ; 0 si la source n'a pas la forme attendue.</summary>
+        public long Revision { get; private set; }
+
+        public string Text { get; private set; }
+
+        public static CitedSource Parse(string source)
+        {
+            var result = new CitedSource { Text = source };
+            var match = Pattern.Match((source ?? string.Empty).Trim());
+            if (match.Success && long.TryParse(match.Groups["rev"].Value, NumberStyles.None, CultureInfo.InvariantCulture, out long revision))
+            {
+                result.Title = PageCache.NormalizeTitle(match.Groups["title"].Value);
+                result.Revision = revision;
+            }
+
+            return result;
+        }
+    }
+
     /// <summary>
     /// Index titre canonique vers identifiant, reconstruit depuis externalIds.liquipedia des fiches réelles de Data/ (structures
     /// et tournois) : aucune table à part (ADR-046). Le titre est comparé sous sa forme normalisée (espaces, première lettre).
@@ -70,7 +99,22 @@ namespace EM.Ingestion
         private readonly List<string> _organizations = new List<string>();
         private readonly List<string> _tournaments = new List<string>();
 
+        private readonly SortedSet<string> _cited = new SortedSet<string>(StringComparer.Ordinal);
+        private readonly Dictionary<string, List<CitedSource>> _sourcesByTitle = new Dictionary<string, List<CitedSource>>(StringComparer.Ordinal);
+
         public List<string> Issues { get; } = new List<string>();
+
+        /// <summary>
+        /// Entités réelles de Data/ que l'index ne sait pas relire (structure ou tournoi sans identifiant Liquipedia, joueur, staff) :
+        /// leur date d'état ne peut pas être revérifiée, donc un réimport les refuse. Une ligne par entité (type et identifiant).
+        /// </summary>
+        public List<string> UnindexedReal { get; } = new List<string>();
+
+        /// <summary>Titres de toutes les pages citées par les sources des fiches de l'index (sous-pages d'un tournoi comprises), triés.</summary>
+        public IEnumerable<string> CitedTitles => _cited;
+
+        /// <summary>Les sources d'une fiche de l'index (titre de page et révision analysée), vide si le titre n'est pas dans l'index.</summary>
+        public List<CitedSource> SourcesOf(string title) => _sourcesByTitle.TryGetValue(PageCache.NormalizeTitle(title), out var list) ? list : new List<CitedSource>();
 
         /// <summary>Titres des structures de l'index, triés (ordre ordinal).</summary>
         public IEnumerable<string> OrganizationTitles => _organizations.OrderBy(t => t, StringComparer.Ordinal);
@@ -87,14 +131,24 @@ namespace EM.Ingestion
         public static ImportIndex Build(GameDataCatalog catalog)
         {
             var index = new ImportIndex();
-            foreach (var organization in catalog.Organizations) index.Add(organization?.Origin, organization?.Id, organization?.ExternalIds?.Liquipedia, index._organizations);
-            foreach (var tournament in catalog.Tournaments) index.Add(tournament?.Origin, tournament?.Id, tournament?.ExternalIds?.Liquipedia, index._tournaments);
+            foreach (var organization in catalog.Organizations) index.Add(organization?.Origin, organization?.Id, organization?.ExternalIds?.Liquipedia, index._organizations, "structure", organization?.Provenance);
+            foreach (var tournament in catalog.Tournaments) index.Add(tournament?.Origin, tournament?.Id, tournament?.ExternalIds?.Liquipedia, index._tournaments, "tournoi", tournament?.Provenance);
+            foreach (var player in catalog.Players) if (player?.Origin == EntityOrigin.Real) index.UnindexedReal.Add("joueur " + player.Id);
+            foreach (var member in catalog.Staff) if (member?.Origin == EntityOrigin.Real) index.UnindexedReal.Add("staff " + member.Id);
+            index.UnindexedReal.Sort(StringComparer.Ordinal);
             return index;
         }
 
-        private void Add(EntityOrigin? origin, string id, string title, List<string> kind)
+        private void Add(EntityOrigin? origin, string id, string title, List<string> kind, string label, Provenance provenance)
         {
-            if (origin != EntityOrigin.Real || string.IsNullOrWhiteSpace(id) || string.IsNullOrWhiteSpace(title)) return;
+            if (origin != EntityOrigin.Real) return;
+            if (string.IsNullOrWhiteSpace(id)) return;
+            if (string.IsNullOrWhiteSpace(title))
+            {
+                UnindexedReal.Add(label + " " + id);
+                return;
+            }
+
             string key = PageCache.NormalizeTitle(title);
             if (_idByTitle.TryGetValue(key, out string first))
             {
@@ -104,6 +158,15 @@ namespace EM.Ingestion
 
             _idByTitle[key] = id;
             kind.Add(key);
+            var sources = new List<CitedSource>();
+            foreach (string source in provenance?.Sources ?? new List<string>())
+            {
+                CitedSource cited = CitedSource.Parse(source);
+                sources.Add(cited);
+                if (cited.Title != null) _cited.Add(cited.Title);
+            }
+
+            _sourcesByTitle[key] = sources;
         }
     }
 }

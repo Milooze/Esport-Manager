@@ -11,7 +11,8 @@ namespace EM.Data.Validation
     /// <summary>
     /// Liste des fichiers de Data/ tirés de Liquipedia, tenue dans Data/LICENSES.md entre deux marqueurs (ADR-046). L'import
     /// réécrit le bloc ; Tools/validators refuse (code 1) un fichier de Data/ sourcé de liquipedia.net qui n'y figure pas.
-    /// Un fichier est repéré par sa provenance de premier niveau : une source qui contient « liquipedia.net ».
+    /// Un fichier est repéré par toute provenance qu'il porte, de premier niveau ou de bloc (<c>provenance</c>, <c>nameProvenance</c>…) :
+    /// une source qui contient « liquipedia.net ». Une ligne de la liste qui vise un fichier supprimé est une erreur.
     /// </summary>
     public static class LicenseList
     {
@@ -23,6 +24,8 @@ namespace EM.Data.Validation
         private static readonly Regex PageSource = new Regex(
             @"^Liquipedia, « (?<title>.+?) » \(CC-BY-SA 3\.0\) — \S*oldid=(?<rev>\d+) — consulté le (?<day>\d{4}-\d{2}-\d{2})$",
             RegexOptions.Compiled | RegexOptions.CultureInvariant);
+
+        private static readonly Regex ListedPath = new Regex(@"^- `(?<path>[^`]+)` :", RegexOptions.Compiled | RegexOptions.Multiline | RegexOptions.CultureInvariant);
 
         /// <summary>Un fichier de Data/ sourcé de Liquipedia : chemin relatif à la racine (« Data/… », barres obliques) et ses sources.</summary>
         public sealed class Entry
@@ -44,10 +47,20 @@ namespace EM.Data.Validation
                 JObject json;
                 try { json = JObject.Parse(File.ReadAllText(file)); }
                 catch (Exception e) when (e is IOException || e is UnauthorizedAccessException || e is Newtonsoft.Json.JsonException) { continue; }
-                var sources = (json["provenance"] as JObject)?["sources"] as JArray;
-                if (sources == null) continue;
-                var mine = sources.Where(s => s.Type == JTokenType.String).Select(s => (string)s)
-                    .Where(s => s.IndexOf(HostFragment, StringComparison.OrdinalIgnoreCase) >= 0).ToList();
+                var mine = new List<string>();
+                foreach (var property in json.Descendants().OfType<JProperty>())
+                {
+                    if (!property.Name.EndsWith("provenance", StringComparison.OrdinalIgnoreCase)) continue;
+                    var sources = (property.Value as JObject)?["sources"] as JArray;
+                    if (sources == null) continue;
+                    foreach (var source in sources)
+                    {
+                        if (source.Type != JTokenType.String) continue;
+                        string text = (string)source;
+                        if (text.IndexOf(HostFragment, StringComparison.OrdinalIgnoreCase) >= 0 && !mine.Contains(text)) mine.Add(text);
+                    }
+                }
+
                 if (mine.Count == 0) continue;
                 string relative = RelativePath(root, file);
                 entries.Add(new Entry { Path = relative, Sources = mine });
@@ -119,11 +132,11 @@ namespace EM.Data.Validation
         {
             var errors = new List<string>();
             var entries = Scan(root);
-            if (entries.Count == 0) return errors;
             string path = System.IO.Path.Combine(ProjectPaths.DataDirectory(root), LicensesFileName);
             string text;
             try { text = File.Exists(path) ? File.ReadAllText(path) : null; }
             catch (Exception e) when (e is IOException || e is UnauthorizedAccessException) { text = null; }
+            if (entries.Count == 0 && (text == null || text.IndexOf(BeginMarker, StringComparison.Ordinal) < 0)) return errors;
             if (text == null)
             {
                 errors.Add("licences : Data/" + LicensesFileName + " illisible ou absent alors que " + entries.Count + " fichier(s) de Data/ sont tirés de Liquipedia");
@@ -145,6 +158,18 @@ namespace EM.Data.Validation
                 {
                     errors.Add("licences : " + entry.Path + " est sourcé de Liquipedia mais absent de la liste de Data/" + LicensesFileName);
                 }
+            }
+
+            // Une ligne de la liste vise un fichier qui n'existe plus (ou qui n'est plus sourcé de Liquipedia).
+            var scanned = new HashSet<string>(entries.Select(e => e.Path), StringComparer.Ordinal);
+            foreach (Match line in ListedPath.Matches(block))
+            {
+                string listed = line.Groups["path"].Value;
+                if (scanned.Contains(listed)) continue;
+                string file = System.IO.Path.Combine(root, listed.Replace('/', System.IO.Path.DirectorySeparatorChar));
+                errors.Add(File.Exists(file)
+                    ? "licences : " + listed + " figure dans la liste de Data/" + LicensesFileName + " mais n'est plus sourcé de Liquipedia"
+                    : "licences : " + listed + " figure dans la liste de Data/" + LicensesFileName + " mais le fichier n'existe plus");
             }
 
             return errors;

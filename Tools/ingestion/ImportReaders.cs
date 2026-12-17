@@ -118,8 +118,11 @@ namespace EM.Ingestion
         /// <summary>Nom affiché : celui de l'infobox, à défaut le titre.</summary>
         public string DisplayName { get; set; }
 
-        /// <summary>Constat bloquant : page sans infobox lisible, ou champ de dissolution illisible.</summary>
+        /// <summary>Constat bloquant : page sans infobox lisible.</summary>
         public string Problem { get; set; }
+
+        /// <summary>Raison pour laquelle la structure n'a pas de fiche (dissolution illisible) : un résultat par nom, bloquant seulement si la fiche est déjà dans Data/.</summary>
+        public string NotWrittenReason { get; set; }
 
         /// <summary>Région absente ou sans correspondance dans la table d'import : pas de fiche, le résultat prend un nom.</summary>
         public bool RegionUnmapped { get; set; }
@@ -149,11 +152,12 @@ namespace EM.Ingestion
             string rawDisbanded = infobox.Named("disbanded");
             PartialDate? dissolved = null;
             string disbanded = InfoboxReader.Clean(rawDisbanded);
-            if (disbanded.Length > 0 && disbanded != "?")
+            if (disbanded.Length > 0)
             {
+                // « ? » (dissoute, date inconnue) ou tout texte illisible : jamais supposée active (aucune valeur n'est devinée).
                 if (!PartialDate.TryParse(disbanded, out PartialDate parsed))
                 {
-                    outcome.Problem = "date de dissolution illisible : la structure n'est pas écrite plutôt que supposée active";
+                    outcome.NotWrittenReason = "date de dissolution illisible : la structure n'est pas écrite plutôt que supposée active";
                     return outcome;
                 }
 
@@ -162,7 +166,7 @@ namespace EM.Ingestion
 
             string region = InfoboxReader.Clean(infobox.Named("region")).ToLowerInvariant();
             outcome.Region = region;
-            string regionId = region.Length == 0 ? null : map.Regions.FirstOrDefault(r => string.Equals(r.LiquipediaRegion, region, StringComparison.OrdinalIgnoreCase))?.RegionId;
+            string regionId = region.Length == 0 ? null : map.Regions.FirstOrDefault(r => string.Equals(r.SourceRegion, region, StringComparison.OrdinalIgnoreCase))?.RegionId;
             if (regionId == null)
             {
                 outcome.RegionUnmapped = true;
@@ -244,12 +248,15 @@ namespace EM.Ingestion
 
             string tier = InfoboxReader.Clean(infobox.Named("liquipediatier"));
             string publisher = InfoboxReader.Clean(infobox.Named("publishertier"));
+            string tierType = InfoboxReader.Clean(infobox.Named("liquipediatiertype"));
+            // Un type de niveau (qualification, exhibition, divers…) se range par une entrée qui le vise ; null exige un type absent.
             ImportTier match = tier.Length == 0 ? null : map.Tiers.FirstOrDefault(t =>
-                string.Equals(t.LiquipediaTier, tier, StringComparison.OrdinalIgnoreCase)
-                && (t.PublisherTier == null || string.Equals(t.PublisherTier, publisher, StringComparison.OrdinalIgnoreCase)));
+                string.Equals(t.SourceTier, tier, StringComparison.OrdinalIgnoreCase)
+                && (t.SourcePublisherTier == null || string.Equals(t.SourcePublisherTier, publisher, StringComparison.OrdinalIgnoreCase))
+                && (t.SourceTierType == null ? tierType.Length == 0 : string.Equals(t.SourceTierType, tierType, StringComparison.OrdinalIgnoreCase)));
             if (match == null)
             {
-                header.Problem = "niveau « " + (tier.Length == 0 ? "absent" : tier) + " » (éditeur « " + (publisher.Length == 0 ? "absent" : publisher) + " ») sans correspondance dans la table d'import " + map.Id + " : le tournoi n'est pas écrit";
+                header.Problem = "niveau « " + (tier.Length == 0 ? "absent" : tier) + " » (éditeur « " + (publisher.Length == 0 ? "absent" : publisher) + " », type « " + (tierType.Length == 0 ? "absent" : tierType) + " ») sans correspondance dans la table d'import " + map.Id + " : le tournoi n'est pas écrit";
                 return header;
             }
 
@@ -260,7 +267,7 @@ namespace EM.Ingestion
                 string region = InfoboxReader.Clean(infobox.Named("region")).ToLowerInvariant();
                 if (region.Length > 0)
                 {
-                    header.RegionId = map.Regions.FirstOrDefault(r => string.Equals(r.LiquipediaRegion, region, StringComparison.OrdinalIgnoreCase))?.RegionId;
+                    header.RegionId = map.Regions.FirstOrDefault(r => string.Equals(r.SourceRegion, region, StringComparison.OrdinalIgnoreCase))?.RegionId;
                     if (header.RegionId == null) header.Problem = "région « " + region + " » du tournoi sans correspondance dans la table d'import : le tournoi n'est pas écrit";
                 }
             }
