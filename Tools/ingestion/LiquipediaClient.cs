@@ -129,9 +129,12 @@ namespace EM.Ingestion
             public RevisionStatus Status { get; set; }
             public long RevisionId { get; set; }
             public string Detail { get; set; }
+
+            /// <summary>Titre de la cible quand la page demandée est une redirection suivie par l'API (redirects=1) ; sinon null. La révision est celle de la cible.</summary>
+            public string Target { get; set; }
         }
 
-        /// <summary>Requête légère : révisions seulement (aucun contenu, aucun rvslots), pour comparer au cache.</summary>
+        /// <summary>Requête légère : révisions seulement (aucun contenu, aucun rvslots), redirections suivies (redirects=1), pour comparer au cache.</summary>
         public static string BuildRevisionsQuery(IReadOnlyList<string> titles)
         {
             var parts = new List<string>
@@ -139,6 +142,7 @@ namespace EM.Ingestion
                 "action=query",
                 "prop=revisions",
                 "rvprop=" + Uri.EscapeDataString("ids|timestamp"),
+                "redirects=1",
                 "format=json",
                 "formatversion=2",
                 "titles=" + Uri.EscapeDataString(string.Join("|", titles))
@@ -185,6 +189,7 @@ namespace EM.Ingestion
                     Warnings.Add("l'API signale des avertissements (champ « warnings ») ; relis la réponse avant de t'y fier.");
 
                 Dictionary<string, string> normalized = ReadFromTo(query, "normalized");
+                Dictionary<string, string> redirects = ReadFromTo(query, "redirects");
                 var byTitle = new Dictionary<string, JsonElement>(StringComparer.Ordinal);
                 foreach (JsonElement page in pages.EnumerateArray())
                 {
@@ -196,9 +201,13 @@ namespace EM.Ingestion
                     var check = new RevisionCheck { Requested = requested };
                     into[requested] = check;
                     string key = normalized.TryGetValue(requested, out string n) ? n : requested;
+                    bool followed = false;
+                    for (int hops = 0; hops < 10 && redirects.TryGetValue(key, out string to); hops++) { key = to; followed = true; }
+                    if (followed) check.Target = PageCache.NormalizeTitle(key);
+                    string via = followed ? "redirection vers " + check.Target + " : " : "";
                     if (!byTitle.TryGetValue(key, out JsonElement pg)) throw new IngestionException("Arrêt : la réponse n'a pas la forme attendue (« " + requested + " » absente de la réponse).");
-                    if (TryProp(pg, "missing", out JsonElement m) && m.ValueKind == JsonValueKind.True) { check.Status = RevisionStatus.Missing; check.Detail = "page manquante"; continue; }
-                    if (TryProp(pg, "invalid", out JsonElement inv) && inv.ValueKind == JsonValueKind.True) { check.Status = RevisionStatus.Invalid; check.Detail = "titre invalide"; continue; }
+                    if (TryProp(pg, "missing", out JsonElement m) && m.ValueKind == JsonValueKind.True) { check.Status = RevisionStatus.Missing; check.Detail = via + "page manquante"; continue; }
+                    if (TryProp(pg, "invalid", out JsonElement inv) && inv.ValueKind == JsonValueKind.True) { check.Status = RevisionStatus.Invalid; check.Detail = via + "titre invalide"; continue; }
                     if (!TryProp(pg, "revisions", out JsonElement revs) || revs.ValueKind != JsonValueKind.Array || revs.GetArrayLength() == 0
                         || !TryProp(revs[0], "revid", out JsonElement rid) || !TryInt(rid, out long revId))
                         throw new IngestionException("Arrêt : la réponse n'a pas la forme attendue (révision de « " + requested + " »).");
@@ -522,7 +531,7 @@ namespace EM.Ingestion
                     || pages.ValueKind != JsonValueKind.Array)
                     throw new IngestionException("Arrêt : la réponse n'a pas la forme attendue (query.pages).");
                 if (TryProp(root, "continue", out _))
-                    throw new IngestionException("Arrêt : réponse incomplète (champ « continue » : l'API a tronqué le résultat). Rien n'a été mis en cache.");
+                    throw new IngestionException("Arrêt : réponse incomplète (champ « continue » : l'API a tronqué le résultat). Ce lot n'a pas été mis en cache ; les lots précédents de cette exécution, s'il y en a, l'ont été.");
                 if (TryProp(root, "warnings", out _))
                     Warnings.Add("l'API signale des avertissements (champ « warnings ») ; relis la réponse avant de t'y fier.");
 

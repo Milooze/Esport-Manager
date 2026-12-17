@@ -79,22 +79,29 @@ namespace EM.Ingestion
         /// </summary>
         public PageRecord TryRead(string title)
         {
+            PageRecord record = TryReadCore(title, out string reason);
+            return reason == null ? record : Unusable(title, reason);
+        }
+
+        private PageRecord TryReadCore(string title, out string reason)
+        {
+            reason = null;
             string path = PathFor(title);
             if (!File.Exists(path)) return null;
             try
             {
                 var record = JsonSerializer.Deserialize<PageRecord>(File.ReadAllText(path, Encoding.UTF8), Options);
                 if (record == null || string.IsNullOrEmpty(record.Wikitext) || record.RevisionId <= 0)
-                    return Unusable(title, "fiche incomplète");
+                { reason = "fiche incomplète"; return null; }
                 string wanted = NormalizeTitle(title);
                 bool sameTitle = NormalizeTitle(record.Title) == wanted;
                 bool aliased = record.Aliases != null && record.Aliases.Contains(wanted);
-                if (!sameTitle && !aliased) return Unusable(title, "titre différent");
+                if (!sameTitle && !aliased) { reason = "titre différent"; return null; }
                 return record;
             }
-            catch (JsonException) { return Unusable(title, "JSON invalide"); }
-            catch (IOException) { return Unusable(title, "lecture impossible"); }
-            catch (UnauthorizedAccessException) { return Unusable(title, "lecture impossible"); }
+            catch (JsonException) { reason = "JSON invalide"; return null; }
+            catch (IOException) { reason = "lecture impossible"; return null; }
+            catch (UnauthorizedAccessException) { reason = "lecture impossible"; return null; }
         }
 
         private PageRecord Unusable(string title, string reason)
@@ -150,40 +157,125 @@ namespace EM.Ingestion
 
         public string MissingPath => Path.Combine(_directory, MissingFileName);
 
-        private System.Collections.Generic.Dictionary<string, string> ReadMissing()
+        private bool _missingWarned;
+        private readonly System.Collections.Generic.Dictionary<string, string> _runNotes = new System.Collections.Generic.Dictionary<string, string>(StringComparer.Ordinal);
+
+        private static bool IsDay(string value) =>
+            value != null && value.Length == 10 && DateTime.TryParseExact(value, "yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out _);
+
+        /// <summary>
+        /// Lit le cache négatif. <paramref name="problem"/> : null si le fichier est absent ou valide ; sinon la raison (JSON invalide,
+        /// forme inattendue, valeur non datée, lecture impossible). Un fichier illisible est signalé une seule fois par instance,
+        /// sauf en lecture seule (l'appelant bloque alors avec un constat) ; il n'est jamais remplacé ici.
+        /// </summary>
+        private System.Collections.Generic.Dictionary<string, string> ReadMissing(out string problem)
         {
+            problem = null;
             var map = new System.Collections.Generic.Dictionary<string, string>(StringComparer.Ordinal);
             try
             {
                 if (!File.Exists(MissingPath)) return map;
                 var read = JsonSerializer.Deserialize<System.Collections.Generic.Dictionary<string, string>>(File.ReadAllText(MissingPath, Encoding.UTF8), Options);
-                if (read != null) foreach (var kv in read) if (kv.Key != null && kv.Value != null) map[kv.Key] = kv.Value;
+                if (read == null) problem = "contenu nul";
+                else
+                    foreach (var kv in read)
+                    {
+                        if (kv.Key == null || !IsDay(kv.Value)) { problem = "valeur non datée pour « " + kv.Key + " »"; continue; }
+                        map[kv.Key] = kv.Value;
+                    }
             }
-            catch (JsonException) { _notify?.Invoke("Cache négatif illisible (JSON invalide) : ignoré, remplacé à la prochaine écriture."); }
-            catch (IOException) { _notify?.Invoke("Cache négatif illisible (lecture impossible) : ignoré."); }
-            catch (UnauthorizedAccessException) { _notify?.Invoke("Cache négatif illisible (lecture impossible) : ignoré."); }
+            catch (JsonException) { problem = "JSON invalide ou de forme inattendue"; }
+            catch (IOException) { problem = "lecture impossible"; }
+            catch (UnauthorizedAccessException) { problem = "lecture impossible"; }
+            if (problem != null && !Offline && !_missingWarned)
+            {
+                _missingWarned = true;
+                _notify?.Invoke("Cache négatif illisible (" + problem + ") : ignoré ; --refresh le réécrit une fois toutes les pages revérifiées.");
+            }
             return map;
+        }
+
+        /// <summary>Raison pour laquelle missing-pages.json est illisible (absent ou valide : null). Sans notification.</summary>
+        public string MissingProblem
+        {
+            get
+            {
+                bool warned = _missingWarned;
+                _missingWarned = true; // l'appelant rapporte lui-même
+                try { ReadMissing(out string problem); return problem; }
+                finally { _missingWarned = warned; }
+            }
         }
 
         /// <summary>Vrai si la page a été constatée manquante ce jour local (AAAA-MM-JJ) : elle n'est pas redemandée le même jour.</summary>
         public bool IsKnownMissingOn(string title, string day) =>
-            !string.IsNullOrEmpty(day) && ReadMissing().TryGetValue(NormalizeTitle(title), out string d) && d == day;
+            !string.IsNullOrEmpty(day) && ReadMissing(out _).TryGetValue(NormalizeTitle(title), out string d) && d == day;
 
-        /// <summary>Note (titre, jour) d'une page manquante.</summary>
-        public void NoteMissing(string title, string day)
+        /// <summary>Jour local de la note de page manquante (AAAA-MM-JJ), ou null si la page n'est pas notée manquante.</summary>
+        public string MissingDay(string title) =>
+            ReadMissing(out _).TryGetValue(NormalizeTitle(title), out string d) ? d : null;
+
+        /// <summary>
+        /// Note le jour de vérification d'une fiche dont la révision est celle que l'API rend (sans relire le contenu) ; la fiche
+        /// est écrite sous le titre demandé (fiche principale ou d'alias, la liste d'alias est gardée) et la note de page manquante est effacée.
+        /// </summary>
+        public void MarkVerified(string requestedTitle, PageRecord record, string day, string at)
         {
-            var map = ReadMissing();
-            map[NormalizeTitle(title)] = day;
-            WriteJson(MissingPath, new System.Collections.Generic.SortedDictionary<string, string>(map, StringComparer.Ordinal));
+            record.VerifiedLocalDay = day;
+            record.VerifiedAt = at;
+            record.MissingLocalDay = null;
+            WriteFile(PathFor(requestedTitle), record);
+            ForgetMissing(requestedTitle);
         }
 
-        /// <summary>Retire la note quand la page est lue en cache.</summary>
+        /// <summary>
+        /// Note (titre, jour) d'une page manquante, dans missing-pages.json et dans la fiche gardée du titre (la perte du fichier
+        /// ne lève pas la garde). Un fichier illisible n'est pas remplacé ici : <see cref="RepairMissingFile"/>.
+        /// </summary>
+        public void NoteMissing(string title, string day)
+        {
+            string key = NormalizeTitle(title);
+            _runNotes[key] = day;
+            var map = ReadMissing(out string problem);
+            map[key] = day;
+            if (problem == null)
+                WriteJson(MissingPath, new System.Collections.Generic.SortedDictionary<string, string>(map, StringComparer.Ordinal));
+            PageRecord record = TryReadCore(title, out string reason);
+            if (record != null && reason == null)
+            {
+                record.MissingLocalDay = day;
+                WriteFile(PathFor(title), record);
+            }
+        }
+
+        /// <summary>Retire la note (fichier et fiche) quand la page est lue en cache.</summary>
         public void ForgetMissing(string title)
         {
-            if (!File.Exists(MissingPath)) return;
-            var map = ReadMissing();
-            if (map.Remove(NormalizeTitle(title)))
-                WriteJson(MissingPath, new System.Collections.Generic.SortedDictionary<string, string>(map, StringComparer.Ordinal));
+            string key = NormalizeTitle(title);
+            _runNotes.Remove(key);
+            if (File.Exists(MissingPath))
+            {
+                var map = ReadMissing(out string problem);
+                if (problem == null && map.Remove(key))
+                    WriteJson(MissingPath, new System.Collections.Generic.SortedDictionary<string, string>(map, StringComparer.Ordinal));
+            }
+            PageRecord record = TryReadCore(title, out string reason);
+            if (record != null && reason == null && record.MissingLocalDay != null)
+            {
+                record.MissingLocalDay = null;
+                WriteFile(PathFor(title), record);
+            }
+        }
+
+        /// <summary>
+        /// Réécrit un missing-pages.json illisible avec les notes de cette exécution. À appeler seulement quand toutes les pages du
+        /// tournoi viennent d'être revérifiées (--refresh) : une page non vérifiée aurait perdu sa note. Vrai si le fichier a été réécrit.
+        /// </summary>
+        public bool RepairMissingFile()
+        {
+            if (MissingProblem == null) return false;
+            WriteJson(MissingPath, new System.Collections.Generic.SortedDictionary<string, string>(_runNotes, StringComparer.Ordinal));
+            return true;
         }
 
         /// <summary>Écrit aussi la fiche sous le titre demandé quand l'API l'a normalisé autrement que <see cref="NormalizeTitle"/>.</summary>
@@ -195,9 +287,11 @@ namespace EM.Ingestion
                 Title = record.Title, PageId = record.PageId, RevisionId = record.RevisionId,
                 RevisionTimestamp = record.RevisionTimestamp, RetrievedAt = record.RetrievedAt, Source = record.Source,
                 Permalink = record.Permalink, Wikitext = record.Wikitext, RetrievedLocalDay = record.RetrievedLocalDay,
+                VerifiedLocalDay = record.VerifiedLocalDay, VerifiedAt = record.VerifiedAt,
                 Aliases = new System.Collections.Generic.List<string> { NormalizeTitle(requestedTitle) }
             };
             WriteFile(PathFor(requestedTitle), alias);
+            ForgetMissing(requestedTitle); // la cible est lue : la note du titre demandé n'a plus lieu d'être
         }
 
         private void WriteFile(string path, PageRecord record) => WriteJson(path, record);

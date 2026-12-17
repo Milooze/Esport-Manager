@@ -21,6 +21,25 @@ namespace EM.Ingestion
         /// <summary>Titres demandés que l'API a normalisés en <see cref="Title"/> (fiche d'alias) ; null pour la fiche principale.</summary>
         [JsonPropertyName("aliases")] public System.Collections.Generic.List<string> Aliases { get; set; }
 
+        /// <summary>
+        /// Dernier jour local (AAAA-MM-JJ) où l'API a rendu cette même révision comme courante, sans relire le contenu
+        /// (ADR-043, précision du 2026-12-17). Absent d'une fiche plus ancienne : le jour de lecture fait foi.
+        /// </summary>
+        [JsonPropertyName("verifiedLocalDay"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string VerifiedLocalDay { get; set; }
+
+        /// <summary>Instant UTC de cette vérification.</summary>
+        [JsonPropertyName("verifiedAt"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string VerifiedAt { get; set; }
+
+        /// <summary>
+        /// Jour local où l'API a rendu cette page manquante alors que la fiche était gardée (--refresh) : double de la note de
+        /// missing-pages.json, pour que la perte de ce fichier ne lève pas la garde de --results. Effacé quand la page est relue ou vérifiée.
+        /// </summary>
+        [JsonPropertyName("missingLocalDay"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string MissingLocalDay { get; set; }
+
+        /// <summary>Jour de consultation retenu : le jour de vérification, à défaut le jour de lecture (vide si aucun n'est gardé).</summary>
+        [JsonIgnore]
+        public string ConsultedLocalDay => !string.IsNullOrEmpty(VerifiedLocalDay) ? VerifiedLocalDay : (RetrievedLocalDay ?? "");
+
         [JsonIgnore]
         public bool IsRedirect => Wikitext != null && Wikitext.TrimStart().StartsWith("#REDIRECT", StringComparison.OrdinalIgnoreCase);
     }

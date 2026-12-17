@@ -2,6 +2,13 @@
 
 Format : une section par jalon, du plus récent au plus ancien.
 
+## Non publié — corrections de `--refresh` (2026-12-17, QA 17 et QA 18, ADR-043 précisé)
+
+- Jour de vérification : une révision constatée inchangée par la requête légère (`redirects=1`) note `verifiedLocalDay` sans relire le contenu ; `--results`, le constat des jours différents et « À citer » lisent ce jour.
+- Redirections suivies (fiche de la cible sous le titre demandé, alias noté, jamais de fiche écrasée par `#REDIRECT`) ; `--refresh` sort avec 1 quand la découverte échoue ; plafond de 200 pages par tournoi ; annonce du nombre maximal de requêtes.
+- Pages manquantes : la note l'emporte sur la fiche en cache ; elle est aussi gardée dans la fiche ; un fichier `missing-pages.json` illisible bloque le classement ; `--retry-missing`.
+- 351 tests (`EM.Ingestion.Tests`), 28 mutations tuées ; aucun appel réel.
+
 ## Non publié — rafraîchissement du cache (2026-12-15, QA 11 I3)
 
 - `Tools/ingestion --refresh "<page du tournoi>"` : découvre la page et ses sous-pages, compare les révisions par une requête légère (`prop=revisions`, `rvprop=ids|timestamp`, sans contenu, 50 titres par requête, 2 s), puis relit les pages changées, absentes ou lues un autre jour, pour que tout le tournoi soit lu le même jour ; sortie par page (inchangée, relue, manquante) ; code 0 si tout le tournoi est en cache au jour courant.

@@ -12,6 +12,12 @@ namespace EM.Ingestion
         public string Title { get; set; }
         public List<Placement> Placements { get; } = new List<Placement>();
         public List<string> Issues { get; } = new List<string>();
+
+        /// <summary>
+        /// Constats sur la structure de la page du tournoi (page absente ou mal formée, Infobox league, TeamPrizePool, Slot,
+        /// tournamentN vide, team_number) : ils empêchent de découvrir les sous-pages avec certitude. Déjà inclus dans <see cref="Issues"/>.
+        /// </summary>
+        public List<string> StructureIssues { get; } = new List<string>();
         public List<PhaseOutcome> Phases { get; } = new List<PhaseOutcome>();
 
         /// <summary>Pages lues (titre et permalien à citer dans la provenance).</summary>
@@ -46,41 +52,58 @@ namespace EM.Ingestion
         private static readonly Regex TournamentKey = new Regex(@"^tournament(\d+)$", RegexOptions.IgnoreCase | RegexOptions.Compiled);
 
         /// <param name="codes">Cache de codes d'équipe ; null : codes tels quels (comportement d'avant l'ADR-045).</param>
-        public static TournamentResults Read(Func<string, PageRecord> source, string title, TeamCodeFile codes = null)
+        /// <param name="missingDay">
+        /// Note de page manquante (missing-pages.json, ou missingLocalDay de la fiche, la plus récente des deux) : titre vers le jour de la note, ou null. Une note datée du jour de
+        /// consultation de la fiche ou après l'emporte sur la fiche (I1, QA 17) : constat bloquant.
+        /// </param>
+        public static TournamentResults Read(Func<string, PageRecord> source, string title, TeamCodeFile codes = null, Func<string, string> missingDay = null)
         {
             var result = new TournamentResults { Title = title, TeamsResolved = codes != null };
             Func<string, string> map = null;
             if (codes != null) // seuls les codes vérifiés se traduisent ; un autre bloque plus bas
                 map = c => codes.Codes.TryGetValue(c, out TeamCodeEntry e) && e.IsVerified ? e.Page : c;
+            void Structure(string issue) { result.Issues.Add(issue); result.StructureIssues.Add(issue); }
+            string NoteIssue(string requested, PageRecord record, string prefix)
+            {
+                string note = missingDay?.Invoke(requested);
+                string onRecord = record.MissingLocalDay; // double de la note dans la fiche : la perte du fichier de notes ne lève pas la garde
+                if (!string.IsNullOrEmpty(onRecord) && (note == null || string.CompareOrdinal(onRecord, note) > 0)) note = onRecord;
+                if (note == null) return null;
+                string consulted = record.ConsultedLocalDay;
+                if (consulted.Length > 0 && string.CompareOrdinal(note, consulted) < 0) return null; // note plus ancienne que la fiche
+                return prefix + " (notée manquante le " + note + ", fiche consultée le " + (consulted.Length == 0 ? "jour non gardé" : consulted) + ") : " + requested;
+            }
             PageRecord main = source(title);
             if (main == null)
             {
-                result.Issues.Add("page du tournoi absente du cache : " + title);
+                Structure("page du tournoi absente du cache : " + title);
                 return result;
             }
+            string mainNote = NoteIssue(title, main, "page du tournoi absente");
+            if (mainNote != null) Structure(mainNote);
             result.AllPages.Add(main);
             result.PagesRead.Add(new KeyValuePair<string, string>(main.Title ?? title, main.Permalink));
-            result.PageDays.Add(new KeyValuePair<string, string>(main.Title ?? title, main.RetrievedLocalDay ?? ""));
+            result.PageDays.Add(new KeyValuePair<string, string>(main.Title ?? title, main.ConsultedLocalDay));
 
             var errors = new List<string>();
             string text = WikiParser.Preprocess(main.Wikitext, errors);
             List<WikiTemplate> infobox = WikiParser.FindAll(text, "Infobox league", errors);
             List<WikiTemplate> pools = WikiParser.FindAll(text, "TeamPrizePool", errors);
-            foreach (string e in errors.Distinct()) result.Issues.Add("page du tournoi mal formée : " + e);
+            foreach (string e in errors.Distinct()) Structure("page du tournoi mal formée : " + e);
 
             int? teamNumber = null;
-            if (infobox.Count != 1) result.Issues.Add("Infobox league attendue une fois, trouvée " + infobox.Count + " fois");
+            if (infobox.Count != 1) Structure("Infobox league attendue une fois, trouvée " + infobox.Count + " fois");
             else
             {
                 string raw = (infobox[0].Named("team_number") ?? "").Trim();
-                if (raw.Length == 0) result.Issues.Add("team_number absent de l'Infobox league : contrôle impossible");
+                if (raw.Length == 0) Structure("team_number absent de l'Infobox league : contrôle impossible");
                 else if (int.TryParse(raw, NumberStyles.None, CultureInfo.InvariantCulture, out int tn) && tn > 0) teamNumber = tn;
-                else result.Issues.Add("team_number illisible (« " + raw + " »)");
+                else Structure("team_number illisible (« " + raw + " »)");
             }
 
             var slotCounts = new List<int>();
             var phaseTitles = new List<string>();
-            if (pools.Count != 1) result.Issues.Add("TeamPrizePool attendu une fois, trouvé " + pools.Count + " fois : contrôle impossible");
+            if (pools.Count != 1) Structure("TeamPrizePool attendu une fois, trouvé " + pools.Count + " fois : contrôle impossible");
             else
             {
                 foreach (WikiParam p in pools[0].Params)
@@ -92,7 +115,7 @@ namespace EM.Ingestion
                         string count = (slot.Named("count") ?? "").Trim();
                         if (count.Length == 0) slotCounts.Add(1);
                         else if (int.TryParse(count, NumberStyles.None, CultureInfo.InvariantCulture, out int c) && c > 0) slotCounts.Add(c);
-                        else result.Issues.Add("Slot avec un count illisible (« " + count + " »)");
+                        else Structure("Slot avec un count illisible (« " + count + " »)");
                     }
                 }
                 var numbered = new List<KeyValuePair<int, string>>();
@@ -106,10 +129,10 @@ namespace EM.Ingestion
                 foreach (KeyValuePair<int, string> entry in numbered.OrderBy(x => x.Key))
                 {
                     string value = entry.Value;
-                    if (value.Length == 0) { result.Issues.Add("tournament" + entry.Key + " est vide"); continue; }
+                    if (value.Length == 0) { Structure("tournament" + entry.Key + " est vide"); continue; }
                     phaseTitles.Add(ResolvePhaseTitle(main.Title ?? title, value));
                 }
-                if (slotCounts.Count == 0) result.Issues.Add("aucun Slot dans TeamPrizePool : contrôle impossible");
+                if (slotCounts.Count == 0) Structure("aucun Slot dans TeamPrizePool : contrôle impossible");
             }
             if (phaseTitles.Count == 0 && pools.Count == 1) phaseTitles.Add(main.Title ?? title);
 
@@ -124,9 +147,11 @@ namespace EM.Ingestion
                 }
                 if (!ReferenceEquals(page, main))
                 {
+                    string subNote = NoteIssue(phaseTitle, page, "sous-page manquante");
+                    if (subNote != null) result.Issues.Add(subNote);
                     result.AllPages.Add(page);
                     result.PagesRead.Add(new KeyValuePair<string, string>(page.Title ?? phaseTitle, page.Permalink));
-                    result.PageDays.Add(new KeyValuePair<string, string>(page.Title ?? phaseTitle, page.RetrievedLocalDay ?? ""));
+                    result.PageDays.Add(new KeyValuePair<string, string>(page.Title ?? phaseTitle, page.ConsultedLocalDay));
                 }
                 result.PhasePages.Add(page);
                 PhaseOutcome outcome = PhaseStandings.Analyze(phaseTitle, page.Wikitext, map);

@@ -149,11 +149,12 @@ namespace EM.Ingestion.Tests
         public async Task ContentRequestsAlsoComeInBatchesOf50()
         {
             string subs = string.Join("", Enumerable.Range(1, 54).Select(i => "|tournament" + i + "=Mini/P" + i));
-            Page("Mini", Fixtures.MainPage("1", subs, 4), 7, Yesterday);
-            for (int i = 1; i <= 54; i++) Page("Mini/P" + i, "{{Foo}}", 7, Yesterday);
+            // Révisions changées (une révision identique ne relit plus rien, I3) : la page du tournoi seule d'abord, puis 54 sous-pages (50 + 4).
+            Page("Mini", Fixtures.MainPage("1", subs, 4), 8, Yesterday);
+            for (int i = 1; i <= 54; i++) Page("Mini/P" + i, "{{Foo}}", 8, Yesterday);
             var (code, output, error) = await Run(new[] { "--refresh", "Mini" });
             Assert.That(code, Is.EqualTo(0), error + output);
-            Assert.That(_content.Select(c => c.Split('|').Length).ToArray(), Is.EqualTo(new[] { 50, 5 }));
+            Assert.That(_content.Select(c => c.Split('|').Length).ToArray(), Is.EqualTo(new[] { 1, 50, 4 }));
         }
 
         [Test]
@@ -169,16 +170,18 @@ namespace EM.Ingestion.Tests
         }
 
         [Test]
-        public async Task UnchangedPageReadOnAnotherDayIsRereadSoTheWholeTournamentIsOneDay()
+        public async Task UnchangedPageReadOnAnotherDayIsVerifiedWithoutRereadingTheContent()
         {
             Page("Mini", MiniMain, 7, Today);
             Page("Mini/Finale", MiniBracket, 7, Yesterday);
             var (code, output, error) = await Run(new[] { "--refresh", "Mini" });
             Assert.That(code, Is.EqualTo(0), error + output);
-            Assert.That(_content, Is.EqualTo(new[] { "Mini/Finale" }), "seule la page d'un autre jour est relue");
-            Assert.That(output, Does.Contain("Mini/Finale : relue (révision inchangée, lue le 2026-12-13)"));
-            Assert.That(Cached("Mini/Finale").RetrievedLocalDay, Is.EqualTo(Today));
-            Assert.That(Cached("Mini").RetrievedLocalDay, Is.EqualTo(Today));
+            Assert.That(_content, Is.Empty, "révision identique : le contenu n'est pas relu (ADR-043, jour de vérification)");
+            Assert.That(output, Does.Contain("Mini/Finale : inchangée (révision 7, vérifiée le 2026-12-14, lue le 2026-12-13)"));
+            Assert.That(Cached("Mini/Finale").RetrievedLocalDay, Is.EqualTo(Yesterday), "le jour de lecture ne change pas");
+            Assert.That(Cached("Mini/Finale").VerifiedLocalDay, Is.EqualTo(Today));
+            Assert.That(Cached("Mini/Finale").VerifiedAt, Does.StartWith("2026-12-14T"));
+            Assert.That(Cached("Mini").VerifiedLocalDay, Is.Null, "déjà consultée le jour même : rien à écrire");
         }
 
         [Test]
@@ -197,7 +200,7 @@ namespace EM.Ingestion.Tests
             var second = await Run(new[] { "--refresh", "Mini" });
             Assert.That(second.code, Is.EqualTo(1));
             Assert.That(_content, Is.Empty, "pas redemandée le même jour");
-            Assert.That(second.output, Does.Contain("Mini/Finale : manquante (constatée aujourd'hui, non redemandée)"));
+            Assert.That(second.output, Does.Contain("Mini/Finale : manquante (constatée aujourd'hui, non redemandée ;"));
             // --pages respecte le même cache négatif
             _handler.Requests.Clear();
             var pages = await Run(new[] { "--pages", "Mini/Finale" });

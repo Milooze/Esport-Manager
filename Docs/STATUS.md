@@ -1,6 +1,6 @@
 # STATUS
 
-Mise à jour : 2026-12-15, rafraîchissement du cache commité (60c0c91) et relu (QA 17 : 4 importants, non corrigés, `Docs/QA/2026-12-15-revue-refresh.md`) ; prochaine étape : corriger QA 17 (BACKLOG P0 n°2 ; amender l'ADR-043 pour le jour de vérification), puis l'essai réel le même jour sur le Major d'Austin avec l'accord de l'utilisateur ; arrêt à 97 % de la semaine.
+Mise à jour : 2026-12-17, corrections de `--refresh` commitées (QA 17 et QA 18 ; jour de vérification, redirections, pages manquantes ; 351 tests, 28 mutations tuées) ; prochaine étape : l'essai réel le même jour sur le Major d'Austin (`--refresh`, `--teamcodes --refresh-codes`, `--results`), avec l'accord de l'utilisateur, puis la table page d'équipe vers identifiant de `Data/` (P0 n°2).
 
 ## Où on en est
 
@@ -86,6 +86,7 @@ Mise à jour : 2026-12-15, rafraîchissement du cache commité (60c0c91) et relu
    - Corrections faites le 2026-12-15 (263 tests, 6 mutations tuées) : le Major d'Austin n'est plus classé tant que ses pages et ses codes ne sont pas relus le même jour et les pages d'équipe vérifiées ; il faut d'abord le rafraîchissement du cache.
    - Rafraîchissement du cache fait le 2026-12-15 : `--refresh "<page>"` (révisions par lots de 50 sans contenu, relecture des pages changées ou lues un autre jour), cache négatif daté ; 286 tests, 4 mutations tuées ; pas encore de relecture adversariale ni d'appel réel. Essai suivant (accord de l'utilisateur) : `--refresh "BLAST/Major/2025/Austin"`, `--teamcodes "BLAST/Major/2025/Austin" --refresh-codes`, `--results "BLAST/Major/2025/Austin"`, le même jour ; environ cinq requêtes (une légère, une ou deux de contenu, un `expandtemplates`, un `prop=info`).
    - Relecture QA 17 de `--refresh` (2026-12-15) : aucun bloquant, 4 importants à corriger **avant** l'essai réel (fiche périmée lue par `--results`, code 0 sur découverte en échec et redirections, retéléchargement d'une page inchangée, mutations survivantes) ; détail au BACKLOG P0 n°2.
+   - Corrigé le 2026-12-17 (ADR-043 précisé : jour de vérification, page manquante qui l'emporte, garde fermée), relu (QA 18, `Docs/QA/2026-12-17-revue-corrections-refresh.md`) et corrigé encore : 351 tests, 28 mutations tuées. Session principale : aligner `.claude/rules/data.md` l. 44 (une page en cache peut recevoir une requête légère de révision).
 2. Import Liquipedia (P0 n°2), complément de pack et noms sourcés faits ; préalables faits (date d'état de `Data/`, ADR-043) : essai borné de trois pages, puis identités, équipes et résultats sourcés dans `Data/` (liste de `Data/LICENSES.md` à tenir), blocs privés dans un pack ; `RatingModel` et méthode d'estimation faits (ADR-042), l'estimateur s'écrit avec l'import.
 3. Personnalités sourcées des joueurs les plus connus (P0 n°3) ; note de collectif et tirage des traits de fiction (P0 n°4, ADR-037).
 4. Utilisateur : activer « Keep my email private » dans GitHub (ADR-031).
