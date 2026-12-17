@@ -25,7 +25,7 @@ namespace EM.Data.Validation
             @"^Liquipedia, « (?<title>.+?) » \(CC-BY-SA 3\.0\) — \S*oldid=(?<rev>\d+) — consulté le (?<day>\d{4}-\d{2}-\d{2})$",
             RegexOptions.Compiled | RegexOptions.CultureInvariant);
 
-        private static readonly Regex ListedPath = new Regex(@"^- `(?<path>[^`]+)` :", RegexOptions.Compiled | RegexOptions.Multiline | RegexOptions.CultureInvariant);
+        private static readonly Regex ListedPath = new Regex(@"^- `(?<path>[^`]+)` :(?<rest>[^\r\n]*)", RegexOptions.Compiled | RegexOptions.Multiline | RegexOptions.CultureInvariant);
 
         /// <summary>Un fichier de Data/ sourcé de Liquipedia : chemin relatif à la racine (« Data/… », barres obliques) et ses sources.</summary>
         public sealed class Entry
@@ -87,12 +87,16 @@ namespace EM.Data.Validation
             if (list.Count == 0) builder.Append("Aucun fichier de Data/ n'est tiré de Liquipedia.\n");
             foreach (var entry in list)
             {
-                builder.Append("- `").Append(entry.Path).Append("` : ").Append(string.Join(" ; ", entry.Sources.Select(Short))).Append('\n');
+                builder.Append(RenderLine(entry)).Append('\n');
             }
 
             builder.Append(EndMarker);
             return builder.ToString();
         }
+
+        /// <summary>La ligne que l'import écrit pour ce fichier, sans fin de ligne.</summary>
+        public static string RenderLine(Entry entry) =>
+            "- `" + entry.Path + "` : " + string.Join(" ; ", entry.Sources.Select(Short));
 
         private static string Short(string source)
         {
@@ -157,6 +161,24 @@ namespace EM.Data.Validation
                 if (block.IndexOf("`" + entry.Path + "`", StringComparison.Ordinal) < 0)
                 {
                     errors.Add("licences : " + entry.Path + " est sourcé de Liquipedia mais absent de la liste de Data/" + LicensesFileName);
+                }
+            }
+
+            // Le contenu de chaque ligne (page, révision, jour de consultation) est celui de la provenance de la fiche (QA 20, m-d).
+            var listedLines = new Dictionary<string, string>(StringComparer.Ordinal);
+            foreach (Match line in ListedPath.Matches(block))
+            {
+                string listed = line.Groups["path"].Value;
+                if (!listedLines.ContainsKey(listed)) listedLines[listed] = ("- `" + listed + "` :" + line.Groups["rest"].Value).TrimEnd();
+            }
+
+            foreach (var entry in entries)
+            {
+                if (!listedLines.TryGetValue(entry.Path, out string actual)) continue;
+                string expected = RenderLine(entry);
+                if (!string.Equals(actual, expected, StringComparison.Ordinal))
+                {
+                    errors.Add("licences : la ligne de " + entry.Path + " dans Data/" + LicensesFileName + " ne reprend pas la provenance de la fiche (page, révision ou jour de consultation différents) : relancer l'import ou la remettre à l'identique (« " + expected + " »)");
                 }
             }
 

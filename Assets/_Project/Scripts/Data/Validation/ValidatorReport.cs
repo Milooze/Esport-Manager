@@ -24,6 +24,12 @@ namespace EM.Data.Validation
         /// <summary>Dossier de Data/ qui garde le journal d'une écriture d'import interrompue (Tools/ingestion, ADR-046) : tant qu'il existe, Data/ n'est pas fiable.</summary>
         public const string PendingImportFolder = ".import-en-cours";
 
+        /// <summary>Constat d'un import interrompu (validateurs, chargement du catalogue, --teams, --refresh).</summary>
+        public const string PendingImportMessage = "un import a été interrompu : Data/" + PendingImportFolder + " existe ; lance dotnet run --project Tools/ingestion -- --import \"<page>\" --apply pour restaurer Data/";
+
+        /// <summary>Vrai si Data/ garde le journal d'un import interrompu.</summary>
+        public static bool ImportIsPending(string projectRoot) => Directory.Exists(Path.Combine(ProjectPaths.DataDirectory(projectRoot), PendingImportFolder));
+
         /// <summary>
         /// Contrôles de Data/ hors catalogue (ADR-046) : un import interrompu qui n'a pas été défait, et chaque fichier sourcé de
         /// Liquipedia absent (ou listé à tort) de la liste de Data/LICENSES.md. Chaque ligne est une erreur.
@@ -31,10 +37,7 @@ namespace EM.Data.Validation
         public static List<string> RootErrors(string projectRoot)
         {
             var errors = new List<string>();
-            if (Directory.Exists(Path.Combine(ProjectPaths.DataDirectory(projectRoot), PendingImportFolder)))
-            {
-                errors.Add("un import a été interrompu : Data/" + PendingImportFolder + " existe ; lance dotnet run --project Tools/ingestion -- --import \"<page>\" --apply pour restaurer Data/");
-            }
+            if (ImportIsPending(projectRoot)) errors.Add(PendingImportMessage);
 
             errors.AddRange(LicenseList.Check(projectRoot));
             return errors;
@@ -44,6 +47,8 @@ namespace EM.Data.Validation
         public static int Write(GameDataCatalog catalog, string projectRoot, IList<string> requestedPacks, bool details, TextWriter output, TextWriter errors)
         {
             var rootErrors = RootErrors(projectRoot);
+            // Le chargement du catalogue signale déjà l'import interrompu : une seule fois dans le résumé.
+            rootErrors.RemoveAll(e => catalog.Errors.Contains(e));
             return Write(catalog, requestedPacks, details, output, errors, rootErrors);
         }
 

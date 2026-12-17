@@ -531,6 +531,7 @@ namespace EM.Ingestion
             var state = new Dictionary<string, string>(StringComparer.Ordinal);
             string today = null;
             string startAt = Iso(clock.UtcNow);
+            if (ImportCommands.PendingImportRefusal(root, output)) return 1;
             try
             {
                 using RunLock runLock = RunLock.Acquire(Path.Combine(cacheDir, PageCache.LockFileName));

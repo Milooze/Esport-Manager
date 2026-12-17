@@ -170,6 +170,29 @@ namespace EM.Tests.DataFiles
         }
 
         [Test]
+        public void A_real_tournament_result_for_a_structure_dissolved_before_it_started_is_refused()
+        {
+            Func<PartialDate, GameDataCatalog> load = dissolved => Load(w =>
+            {
+                w.Tournament = RealTournament();
+                w.DataStates.Add(TestDataStates.State(new DateTime(2026, 1, 1)));
+                w.Org.DissolvedOn = dissolved;
+            });
+            string refused = "tournoi tournoi-reel-test : un résultat pour club-test, dissoute (2022-06-01) avant le début du tournoi (2025-03-01)";
+            AssertError(load(new PartialDate(2022, 6, 1)), refused);
+            AssertError(load(new PartialDate(2025, 3, 1)), "dissoute (2025-03-01) avant le début du tournoi (2025-03-01)");
+            AssertNoError(load(new PartialDate(2025, 3, 2)), "avant le début du tournoi");
+            AssertNoError(load(new PartialDate(2025)), "avant le début du tournoi");
+            AssertNoError(Load(w => { w.Tournament = RealTournament(); w.DataStates.Add(TestDataStates.State(new DateTime(2026, 1, 1))); }), "avant le début du tournoi");
+        }
+
+        [Test]
+        public void A_fictional_tournament_result_for_a_dissolved_structure_is_not_checked()
+        {
+            AssertNoError(Load(w => w.Org.DissolvedOn = new PartialDate(2022, 6, 1)), "avant le début du tournoi");
+        }
+
+        [Test]
         public void A_future_real_tournament_without_results_is_accepted()
         {
             var catalog = Load(w =>

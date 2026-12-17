@@ -282,6 +282,29 @@ namespace EM.Ingestion.Tests
         }
 
         [Test]
+        public async Task TheSubPagesCitedByATournamentOfDataAreRevalidatedByTheLightRequest()
+        {
+            // Q9 : un tournoi de Data/ cite une sous-page ; lue un autre jour, elle est revérifiée comme les fiches.
+            _w.PutTournament();
+            Assert.That(_w.Apply().Refused, Is.False);
+            foreach (string t in ImportWorld.Teams.Concat(new[] { ImportWorld.Main, ImportWorld.Phase }))
+            {
+                PageRecord rec = _w.Cache.TryRead(t);
+                rec.RetrievedLocalDay = "2026-12-13";
+                _w.Cache.Write(rec);
+                _wiki[t] = (7, rec.Wikitext);
+            }
+
+            var o = new StringWriter();
+            int code = await Cli.RunAsync(new[] { "--teams", ImportWorld.Main, "--root", _w.Root }, n => n == ContactProvider.VariableName ? Contact : null,
+                () => _handler, _clock, () => _w.Root, o, new StringWriter(), CancellationToken.None);
+            Assert.That(code, Is.EqualTo(0), o.ToString());
+            Assert.That(_light.Count, Is.EqualTo(1));
+            Assert.That(_light.Single(), Does.Contain(ImportWorld.Phase), "la sous-page citée par la fiche du tournoi est revérifiée");
+            CollectionAssert.AreEquivalent(ImportWorld.Teams.Concat(new[] { ImportWorld.Main, ImportWorld.Phase }), _light.Single());
+        }
+
+        [Test]
         public async Task TeamsAndPagesOptionsExcludeEachOther()
         {
             var o = new StringWriter();

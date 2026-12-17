@@ -145,11 +145,40 @@ namespace EM.Tests.DataFiles
         {
             Write("Data/teams/a-equipe.json", "[" + PageSource + "]");
             Write("Data/teams/b-ancienne.json", "[\"Invention du projet\"]");
-            WriteLicenses("- `Data/teams/a-equipe.json` : x\n- `Data/teams/supprimee.json` : y\n- `Data/teams/b-ancienne.json` : z");
+            WriteLicenses(LicenseList.RenderLine(LicenseList.Scan(_root).Single()) + "\n- `Data/teams/supprimee.json` : y\n- `Data/teams/b-ancienne.json` : z");
             var errors = LicenseList.Check(_root);
             Assert.That(errors.Count, Is.EqualTo(2));
             Assert.That(errors[0], Does.Contain("Data/teams/supprimee.json").And.Contain("le fichier n'existe plus"));
             Assert.That(errors[1], Does.Contain("Data/teams/b-ancienne.json").And.Contain("n'est plus sourcé de Liquipedia"));
+        }
+
+        [Test]
+        public void A_line_with_another_revision_or_consultation_day_than_the_fiche_is_refused()
+        {
+            Write("Data/teams/a-equipe.json", "[" + PageSource + "]");
+            string line = LicenseList.RenderLine(LicenseList.Scan(_root).Single());
+            Assert.That(line, Does.Contain("révision 42, consulté le 2026-12-14"));
+            WriteLicenses(line);
+            Assert.That(LicenseList.Check(_root), Is.Empty, "la ligne écrite par l'import est acceptée");
+
+            WriteLicenses(line.Replace("révision 42", "révision 99"));
+            Assert.That(LicenseList.Check(_root).Single(), Does.Contain("Data/teams/a-equipe.json").And.Contain("ne reprend pas la provenance de la fiche").And.Contain("révision 42"));
+
+            WriteLicenses(line.Replace("2026-12-14", "2001-01-01"));
+            Assert.That(LicenseList.Check(_root).Single(), Does.Contain("ne reprend pas la provenance de la fiche"));
+
+            WriteLicenses(line.Replace("« Equipe Fictive »", "« Autre Equipe »"));
+            Assert.That(LicenseList.Check(_root).Single(), Does.Contain("ne reprend pas la provenance de la fiche"));
+        }
+
+        [Test]
+        public void The_line_check_accepts_windows_line_endings_and_several_files()
+        {
+            Write("Data/teams/a-equipe.json", "[" + PageSource + "]");
+            Write("Data/teams/b-equipe.json", "[" + PageSource + "]");
+            string block = string.Join("\r\n", LicenseList.Scan(_root).Select(LicenseList.RenderLine));
+            WriteLicenses(block);
+            Assert.That(LicenseList.Check(_root), Is.Empty);
         }
 
         [Test]
@@ -256,6 +285,24 @@ namespace EM.Tests.DataFiles
                 Assert.That(LicenseList.TryUpdate(File.ReadAllText(Path.Combine(root.Data, "LICENSES.md")), LicenseList.Scan(root.Root), out string updated, out _), Is.True);
                 File.WriteAllText(Path.Combine(root.Data, "LICENSES.md"), updated);
                 Assert.That(Cli("--root", root.Root).Code, Is.EqualTo(0));
+            }
+        }
+
+        [Test]
+        public void The_catalog_itself_reports_an_interrupted_import_and_the_summary_counts_it_once()
+        {
+            using (var root = EM.Tests.Fixtures.TestRoot.Create())
+            {
+                Assert.That(GameDataCatalog.Load(root.Root).Errors, Is.Empty);
+                Directory.CreateDirectory(Path.Combine(root.Data, ValidatorReport.PendingImportFolder));
+                var catalog = GameDataCatalog.Load(root.Root);
+                Assert.That(catalog.Errors, Is.EqualTo(new[] { ValidatorReport.PendingImportMessage }), "le jeu refuse de charger Data/ dans cet état");
+                var output = new StringWriter();
+                var errors = new StringWriter();
+                int code = ValidatorReport.Write(catalog, root.Root, new string[0], false, output, errors);
+                Assert.That(code, Is.EqualTo(1));
+                Assert.That(errors.ToString().Split(new[] { "un import a été interrompu" }, StringSplitOptions.None).Length, Is.EqualTo(2), "signalé une seule fois");
+                Assert.That(output.ToString(), Does.StartWith("1 erreur(s) du jeu de base").And.Contain("0 erreur(s) de licences ou d'import en cours."));
             }
         }
 

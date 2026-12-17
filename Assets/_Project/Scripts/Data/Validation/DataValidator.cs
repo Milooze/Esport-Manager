@@ -33,6 +33,7 @@ namespace EM.Data.Validation
             run.WorldParamsYears();
             run.RatingModelPeriods();
             run.DataStateRules();
+            run.ResultsAfterDissolution();
             run.ImportMapRules();
             run.EcosystemDesignNames();
         }
@@ -761,6 +762,32 @@ namespace EM.Data.Validation
                     if (stateDate != null && tournament.EndDate >= stateDate.Value)
                     {
                         _catalog.Errors.Add("tournoi " + tournament.Id + " : des résultats pour un tournoi qui finit le " + DatedPeriods.Day(tournament.EndDate) + ", le jour de la date d'état de Data/ (" + DatedPeriods.Day(stateDate.Value) + ") ou après");
+                    }
+                }
+            }
+
+            /// <summary>
+            /// Un résultat d'une structure classée dans un tournoi du jeu de base qui commence au plus tôt le premier jour sans elle
+            /// est une erreur pour un tournoi réel (structure dissoute avant le tournoi, QA 20) ; les tournois fictifs ne sont pas contrôlés. Seules les impossibilités certaines comptent : une
+            /// dissolution partielle (« 2026 ») se lit à sa fin la plus tardive. Un résultat par nom, une structure de pack ou un
+            /// tournoi de pack ne sont pas contrôlés.
+            /// </summary>
+            public void ResultsAfterDissolution()
+            {
+                foreach (var tournament in _catalog.Tournaments)
+                {
+                    if (tournament == null || tournament.Origin != EntityOrigin.Real || _catalog.PackOf<Tournament>(tournament.Id) != null) continue;
+                    foreach (var result in tournament.Results)
+                    {
+                        if (result == null || string.IsNullOrWhiteSpace(result.OrganizationId)) continue;
+                        if (IsPackOrganization(result.OrganizationId)) continue;
+                        if (!_organizations.TryGetValue(result.OrganizationId, out var organization)) continue;
+                        if (organization.DissolvedOn == null || !organization.DissolvedOn.Value.IsSet) continue;
+                        DateTime firstDayWithout = organization.DissolvedOn.Value.LatestExclusive.AddDays(-1);
+                        if (tournament.StartDate >= firstDayWithout)
+                        {
+                            _catalog.Errors.Add("tournoi " + tournament.Id + " : un résultat pour " + result.OrganizationId + ", dissoute (" + organization.DissolvedOn.Value + ") avant le début du tournoi (" + DatedPeriods.Day(tournament.StartDate) + ")");
+                        }
                     }
                 }
             }

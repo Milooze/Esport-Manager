@@ -101,6 +101,7 @@ namespace EM.Ingestion
 
         private readonly SortedSet<string> _cited = new SortedSet<string>(StringComparer.Ordinal);
         private readonly Dictionary<string, List<CitedSource>> _sourcesByTitle = new Dictionary<string, List<CitedSource>>(StringComparer.Ordinal);
+        private readonly Dictionary<string, SortedSet<string>> _citedBy = new Dictionary<string, SortedSet<string>>(StringComparer.Ordinal);
 
         public List<string> Issues { get; } = new List<string>();
 
@@ -112,6 +113,28 @@ namespace EM.Ingestion
 
         /// <summary>Titres de toutes les pages citées par les sources des fiches de l'index (sous-pages d'un tournoi comprises), triés.</summary>
         public IEnumerable<string> CitedTitles => _cited;
+
+        /// <summary>
+        /// Titres des pages citées par les sources des fiches de l'index autres que celle de <paramref name="owner"/> : la fiche
+        /// qu'on réimporte est régénérée depuis ses pages actuelles, ses propres sources ne comptent donc pas (QA 20, I-A).
+        /// </summary>
+        public IEnumerable<string> CitedTitlesExcept(string owner)
+        {
+            string key = PageCache.NormalizeTitle(owner);
+            return _cited.Where(t => _citedBy[t].Any(o => !string.Equals(o, key, StringComparison.Ordinal)));
+        }
+
+        /// <summary>Titres des fiches de l'index (autres que <paramref name="except"/>) dont les sources citent cette page, triés.</summary>
+        public List<string> CitedBy(string page, string except = null)
+        {
+            string skip = except == null ? null : PageCache.NormalizeTitle(except);
+            return _citedBy.TryGetValue(PageCache.NormalizeTitle(page), out var owners)
+                ? owners.Where(o => !string.Equals(o, skip, StringComparison.Ordinal)).ToList()
+                : new List<string>();
+        }
+
+        /// <summary>Vrai si ce titre est celui d'un tournoi de l'index.</summary>
+        public bool IsTournament(string title) => _tournaments.Contains(PageCache.NormalizeTitle(title));
 
         /// <summary>Les sources d'une fiche de l'index (titre de page et révision analysée), vide si le titre n'est pas dans l'index.</summary>
         public List<CitedSource> SourcesOf(string title) => _sourcesByTitle.TryGetValue(PageCache.NormalizeTitle(title), out var list) ? list : new List<CitedSource>();
@@ -163,7 +186,10 @@ namespace EM.Ingestion
             {
                 CitedSource cited = CitedSource.Parse(source);
                 sources.Add(cited);
-                if (cited.Title != null) _cited.Add(cited.Title);
+                if (cited.Title == null) continue;
+                _cited.Add(cited.Title);
+                if (!_citedBy.TryGetValue(cited.Title, out var owners)) _citedBy[cited.Title] = owners = new SortedSet<string>(StringComparer.Ordinal);
+                owners.Add(key);
             }
 
             _sourcesByTitle[key] = sources;

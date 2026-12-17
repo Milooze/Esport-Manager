@@ -11,7 +11,7 @@ using EM.Data;
 namespace EM.Ingestion
 {
     /// <summary>Commandes --teams et --import (ADR-046). --teams interroge l'API ; --import ne lit que le cache.</summary>
-    internal static class ImportCommands
+    public static class ImportCommands
     {
         private static string Iso(DateTimeOffset utc) =>
             utc.UtcDateTime.ToString("yyyy-MM-dd'T'HH:mm:ss'Z'", CultureInfo.InvariantCulture);
@@ -41,6 +41,7 @@ namespace EM.Ingestion
                 return 2;
             }
 
+            if (PendingImportRefusal(root, output)) return 1;
             string cacheDir = Path.Combine(root, "Data", "_cache", "liquipedia");
             var cache = new PageCache(cacheDir, message => error.WriteLine(message));
             var offline = new PageCache(cacheDir, message => error.WriteLine(message)) { Offline = true };
@@ -190,12 +191,24 @@ namespace EM.Ingestion
         }
 
         /// <summary>
+        /// Vrai (avec le constat écrit) si Data/.import-en-cours existe : Data/ est à moitié promu, l'index des fiches n'est pas fiable
+        /// et --teams ou --refresh enverraient des requêtes pour des fiches qui vont être défaites (QA 20, m-f). Rien n'est envoyé.
+        /// </summary>
+        internal static bool PendingImportRefusal(string root, TextWriter output)
+        {
+            if (!Importer.JournalExists(root)) return false;
+            output.WriteLine("   Constat : " + EM.Data.Validation.ValidatorReport.PendingImportMessage);
+            output.WriteLine("Rien n'est envoyé (code 1).");
+            return true;
+        }
+
+        /// <summary>
         /// Import hors ligne (cache seul, aucune requête, pas de contact). Sans apply : essai à blanc dans outDir (hors du dépôt).
         /// Avec apply : écriture dans Data/ après validation complète. Code 0 : fait (ou rien à écrire) ; 1 : refus (rien n'est écrit
         /// dans Data/), échec de l'écriture (Data/ restauré, ou journal conservé si la restauration échoue) ou verrou du cache pris ;
         /// 2 : arguments ou racine.
         /// </summary>
-        public static int RunImport(string titleArg, string outDir, bool apply, string root, Func<string> findRoot, TextWriter output, TextWriter error)
+        public static int RunImport(string titleArg, string outDir, bool apply, string root, Func<string> findRoot, TextWriter output, TextWriter error, Action<string> promotionStep = null)
         {
             string title = (titleArg ?? "").Trim();
             if (title.Length == 0) { error.WriteLine("--import attend le titre de la page du tournoi."); return 2; }
@@ -209,7 +222,7 @@ namespace EM.Ingestion
                 return 2;
             }
 
-            if (!apply && Importer.IsInsideProject(root, outDir)) { error.WriteLine("--out doit être hors du dépôt : « " + outDir + " » est dans le projet."); return 2; }
+            if (!apply && Importer.IsInsideProject(root, outDir)) { error.WriteLine("--out doit être hors du dépôt : « " + outDir + " » est dans le projet ou n'est pas un chemin local ordinaire (partage réseau, périphérique)."); return 2; }
 
             ImportReport report;
             string cacheDir = Path.Combine(root, "Data", "_cache", "liquipedia");
@@ -217,7 +230,7 @@ namespace EM.Ingestion
             {
                 // Le verrou du cache : un --teams, un --refresh ou un autre import ne change pas le cache pendant la lecture.
                 using RunLock runLock = Directory.Exists(cacheDir) ? RunLock.Acquire(Path.Combine(cacheDir, PageCache.LockFileName)) : null;
-                report = Importer.Run(new ImportOptions { ProjectRoot = root, Title = title, OutDir = outDir, Apply = apply }, message => error.WriteLine(message));
+                report = Importer.Run(new ImportOptions { ProjectRoot = root, Title = title, OutDir = outDir, Apply = apply, PromotionStep = promotionStep }, message => error.WriteLine(message));
             }
             catch (IngestionException ex)
             {
@@ -235,6 +248,12 @@ namespace EM.Ingestion
             output.WriteLine("== Import : " + title + " (" + (apply ? "écriture dans Data/" : "essai à blanc dans " + Path.GetFullPath(outDir)) + ", cache seulement, aucune requête)");
             foreach (string line in report.Recovery) output.WriteLine("   Reprise : " + line);
             foreach (string note in report.Notes) output.WriteLine("   Constat : " + note);
+            if (report.RecoveryRefusal != null)
+            {
+                output.WriteLine("Journal d'import refusé : " + report.RecoveryRefusal + " (code 1).");
+                return 1;
+            }
+
             if (report.RecoveryIncomplete)
             {
                 output.WriteLine("Restauration incomplète : Data/" + Importer.JournalFolder + " est conservé ; relance --import --apply pour la reprendre. Rien de plus n'a été écrit (code 1).");

@@ -151,6 +151,8 @@ namespace EM.Data
             catalog.Tournaments.AddRange(catalog.LoadBase<Tournament>(data, "tournaments", "tournoi"));
 
             catalog.CheckStrayFiles(data);
+            // Un import interrompu laisse Data/ à moitié promu : le jeu ne le charge pas dans cet état (ADR-046, QA 20 m-f).
+            if (ValidatorReport.ImportIsPending(projectRoot)) catalog.Errors.Add(ValidatorReport.PendingImportMessage);
             catalog.Names = new DisplayNames();
             if (packIds != null) catalog.LoadPacks(ProjectPaths.PacksDirectory(projectRoot), packIds);
 

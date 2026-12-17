@@ -115,7 +115,6 @@ namespace EM.Ingestion.Tests
             _w.WriteCodes(ImportWorld.Codes.Zip(ImportWorld.Teams, (c, t) => (c, t)).ToArray());
             _w.Put("Equipe Deux", ImportWorld.TeamBox("Equipe Deux Renommee"), day, 9);
             string before = _w.Fingerprint();
-            var steps = new List<string>();
             ImportReport dry = Importer.Run(new ImportOptions { ProjectRoot = _w.Root, Title = ImportWorld.Main, OutDir = _w.Out });
             Assert.That(dry.Refused, Is.False, Blocking(dry));
             int count = 2 + dry.Promoted.Count + 1;
@@ -132,7 +131,6 @@ namespace EM.Ingestion.Tests
 
             Assert.That(Apply(null).Refused, Is.False, "l'import complet réussit ensuite");
             Assert.That(_w.Read("Data/teams/equipe-deux.json"), Does.Contain("Equipe Deux Renommee"));
-            Assert.That(steps, Is.Empty);
         }
 
         [Test]
