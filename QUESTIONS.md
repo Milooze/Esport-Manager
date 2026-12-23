@@ -1,10 +1,10 @@
 # Questions à arbitrer
 
-Mise à jour : 2026-11-29. Pour chaque question : ma recommandation, et l'option « choisis » si tu veux que je tranche.
+Mise à jour : 2026-12-23. Pour chaque question : ma recommandation, et l'option « choisis » si tu veux que je tranche.
 
 ## Encore ouvertes
 
-Aucune pour l'instant. Q18 à Q21, posées après la revue de la phase 3 (`Docs/QA/2026-11-29-revue-phase-3.md`), ont été tranchées le 2026-11-29.
+- **Q22 — Contact du User-Agent Liquipedia** (2026-12-23 ; confidentialité, sans option « choisis ») : qui définit `EM_LIQUIPEDIA_CONTACT`, et dans quel shell ? L'ADR-026 dit que l'utilisateur la définit lui-même, dans l'onglet du Terminal qui lance l'outil ; `Docs/STATUS.md` note qu'il ne peut pas le faire, et les essais réels du 14 au 17 décembre l'ont passée, avec son accord, en préfixe d'une seule commande lancée par l'agent (ni fichier, ni historique de shell). Recommandation : confirmer cette pratique par un ADR qui amende l'ADR-026 (préfixe d'une seule commande réseau, jamais dans un fichier, un script ni la configuration, accord avant chaque exécution avec le nombre de requêtes prévu). D'ici la réponse, l'ADR-026 s'applique tel qu'écrit.
 
 ## Tranchées
 

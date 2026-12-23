@@ -9,7 +9,7 @@ Phase en cours et prochaine action : @Docs/STATUS.md
 - **Piliers** (détail : `Docs/GDD.md`) : simulation profonde et explicable ; monde vivant qui diverge ; personnalités et vestiaire ; règles et économie datées par version ; interface de régie lisible.
 - **Cible** : joueurs PC de jeux de gestion sportive et amateurs de CS. Niveau visé : un jeu crédible de studio indé sérieux. Profondeur de simulation d'abord, interface aboutie ensuite, jamais l'inverse.
 - **Périmètre** : solo, hors ligne, sauvegardes locales ; ni monétisation, ni Steamworks, ni services en ligne. Multi-jeux plus tard (`IGameModule`), seul Counter-Strike est implémenté.
-- **v0.1** (ADR-022) : ère moderne CS2, départ à la date du pack réel (ADR-036 ; sans pack, toute date que couvrent les données), deux modes de carrière, Europe et Amérique du Nord, environ 40 équipes et 250 joueurs, 2 à 3 saisons. Ensuite, remontée ère par ère jusqu'à 1999.
+- **v0.1** (ADR-022) : ère moderne CS2, départ à la date d'état de `Data/` (ADR-043, qui amende l'ADR-036 : sans date d'état, la date du pack réel chargé ; sans l'une ni l'autre, toute date que couvrent les données), deux modes de carrière, Europe et Amérique du Nord, environ 40 équipes et 250 joueurs, 2 à 3 saisons. Ensuite, remontée ère par ère jusqu'à 1999.
 - **Usage et cadre légal** (ADR-012, ADR-033, ADR-039) : jeu personnel, jamais distribué. Le jeu n'affiche que les vrais joueurs, équipes, staffs et tournois, sourcés et écrits dans `Data/` (dépôt public, choix de l'utilisateur du 2026-12-08) ; les données tirées de Liquipedia y restent sous CC-BY-SA 3.0 (`Data/LICENSES.md`). Personnalités, attributs estimés, notes, logos et photos des personnes et structures réelles restent dans `UserData/`, jamais versionné. On peut fonder son équipe et créer des joueurs personnalisés ; les joueurs du mode A restent générés (ADR-015).
 - Brief complet : `PROMPT_MAITRE.md`. Ne pas le déplacer : c'est le repère de racine de `ProjectPaths.RootMarker`.
 
@@ -38,9 +38,9 @@ Phase en cours et prochaine action : @Docs/STATUS.md
 
 ## 5. Collecte de données (détail : `.claude/rules/data.md`)
 
-- **Liquipedia** : API seulement, jamais de scraping HTML. Sans `LPDB_API_KEY` : API MediaWiki (ADR-024), 1 requête toutes les 2 s au plus, `action=parse` évité (1 toutes les 30 s au plus), gzip, un client HTTP réutilisé, une seule IP, cache local systématique dans `Data/_cache/` (ignoré par git).
+- **Liquipedia** : API seulement, jamais de scraping HTML. Sans `LPDB_API_KEY` : API MediaWiki (ADR-024), 1 requête toutes les 2 s au plus, `action=parse` évité (1 toutes les 30 s au plus), `action=expandtemplates` réservé aux codes d'équipe (même cadence, ADR-045), gzip, un client HTTP réutilisé, une seule IP, cache local systématique dans `Data/_cache/` (ignoré par git).
 - **User-Agent** : `EsportManager/0.1 (<contact>)`, contact lu dans la variable `EM_LIQUIPEDIA_CONTACT` que l'utilisateur définit lui-même ; le script refuse de démarrer sans elle (ADR-026). N'écris jamais l'adresse dans un fichier.
-- Attribution CC-BY-SA 3.0 dans `Data/LICENSES.md` (à tenir à jour à chaque import) et dans les crédits du jeu. Identités, équipes, tournois et résultats réels vont dans `Data/` ; personnalités, attributs estimés et images dans `UserData/` (ADR-039).
+- Attribution CC-BY-SA 3.0 dans `Data/LICENSES.md` (liste des fichiers tirés de Liquipedia écrite par l'import, jamais à la main, ADR-046) et dans les crédits du jeu. Identités, équipes, tournois et résultats réels vont dans `Data/` ; personnalités, attributs estimés et images dans `UserData/` (ADR-039).
 - **HLTV** : aucune extraction automatisée, lecture ponctuelle seulement. `WebFetch` est refusé sur ces deux sites, et un hook refuse les requêtes en ligne de commande vers eux (`.claude/settings.json`, `.claude/hooks/garde-sources.sh`).
 - Toute source : URL et date de consultation dans le fichier de l'entité.
 - Recherche bornée : un sujet à la fois, plafond de requêtes fixé d'avance, fichier écrit au fil de l'eau (ADR-011, ADR-019).
@@ -65,8 +65,8 @@ Phase en cours et prochaine action : @Docs/STATUS.md
 Plan court → une fonctionnalité à la fois → implémentation → vérification → commit → `Docs/STATUS.md`, `JOURNAL.md`, `CHANGELOG.md` et `BACKLOG.md` à jour. Le jeu reste toujours compilable et lançable.
 
 Vérifications :
-- Hors Unity : `dotnet test Tools/SimHarness/EM.Sim.Tests` (compile avec les contraintes d'Unity et lance les tests NUnit).
-- Avant tout commit qui touche `Data/` : `dotnet run --project Tools/validators` doit sortir avec 0 (références, dates, rien de privé dans `Data/`, ADR-038 et ADR-039) ; sinon, le hook `.claude/hooks/garde-commit.sh` refuse le commit.
+- Hors Unity : `dotnet test Tools/SimHarness/EM.Sim.Tests` (compile avec les contraintes d'Unity et lance les tests NUnit) ; si `Tools/ingestion/` ou `Assets/_Project/Scripts/` change, aussi `dotnet test Tools/ingestion/EM.Ingestion.Tests` (faux serveur, aucune requête), que SimHarness ne lance pas.
+- Avant tout commit qui touche `Data/` : `dotnet run --project Tools/validators` doit sortir avec 0 (références, dates, rien de privé, date d'état, liste des licences, import interrompu : ADR-038, ADR-039, ADR-043, ADR-046), lancé dans sa propre commande. Le hook `.claude/hooks/garde-commit.sh` refuse alors le commit, mais il lit `git status` avant la commande : jamais d'écriture dans `Data/` (dont `--import --apply`) et de commit dans la même commande.
 - Dans Unity : tests EditMode par la CLI (`unity test D:\JEUX\CLAUDE --mode EditMode`, éditeur fermé) ou depuis l'éditeur ouvert ; console sans erreur ; capture d'écran relue pour tout changement visible.
 - Runner headless (`Tools/runner`, skill `simuler-periode`) : données et calendrier depuis la phase 3 ; critères de calibration avec le moteur de saison (phase 5).
 
@@ -112,7 +112,7 @@ CLAUDE.md · PROMPT_MAITRE.md · QUESTIONS.md
 Docs/          STATUS · GDD · BACKLOG · JOURNAL · CHANGELOG · TOOLS · DATA_SCHEMA · memory/ · Calibration/ · QA/ · Screenshots/ (à venir)
 Research/      recherche sourcée (genre/, histoire/, economie/, ecosysteme/, questions-ouvertes.md)
 Data/          données du jeu, vrais noms sourcés compris (eras/, world/, teams/, …) · LICENSES.md (attributions) · _cache/ (ignoré)
-Tools/         SimHarness/ (tests hors Unity) · runner/ (runner headless) · validators/ (validation entre fichiers, ADR-038) · ingestion/ (à venir, phase 4)
+Tools/         SimHarness/ (tests hors Unity) · runner/ (runner headless) · validators/ (validation entre fichiers, ADR-038) · ingestion/ (import Liquipedia vers Data/, ADR-044 à 046 ; tests : EM.Ingestion.Tests) · migrations/ (mise à jour du schéma, ADR-034)
 UserData/      données privées : personnalités, attributs estimés, images, packs personnels (ignoré par git)
 Assets/_Project/  Scripts/ (Sim/Core, Sim/Games/CounterStrike, Data, Game, UI, DebugTools, Editor) · UI/ · Scenes/ · Tests/EditMode/ · Art/ · Audio/ · Data/ · Settings/ · ThirdParty/
 ```

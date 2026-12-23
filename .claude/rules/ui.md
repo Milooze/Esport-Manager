@@ -21,8 +21,8 @@ Référence obligatoire avant tout écran : `Docs/memory/UI_BENCHMARK.md` (check
 ## Contenu
 
 - Les captures de « Screen inspiration » sont une checklist fonctionnelle : ne jamais reprendre une mise en page, une palette, une icône, un libellé ou une charte (ADR-009). Le `critique-qa` compare chaque maquette à la capture la plus proche.
-- Monde fictif d'abord : un club se lit par son nom, son sigle et son emblème généré ; tout nom affiché passe par le `NamePack` actif ; un identifiant technique ne s'affiche jamais comme nom.
-- Une donnée estimée ou non vérifiée porte sa puce de provenance (Estimé, Non vérifié).
+- Monde réel (ADR-039, ADR-041) : le jeu affiche les vraies structures, joueurs, tournois et circuits de `Data/`, sous leur `defaultName` (vrai nom sourcé, ou libellé `Design` d'un regroupement), qu'un `NamePack` personnel de l'utilisateur peut remplacer. Sans logo de pack (`UserData/`), une structure se lit par son nom, son sigle et un emblème procédural qui n'imite jamais son logo (CLAUDE.md §9). Un identifiant technique ne s'affiche jamais comme nom.
+- Une donnée estimée ou non vérifiée porte sa puce de provenance (Estimé, Non vérifié). Niveau et attributs d'un joueur réel : « estimé », avec l'intervalle et sans décimale (ADR-042) ; traits tirés faute de source : « traits de fiction de cette partie » (ADR-035), jamais présentés comme son caractère.
 - Aucun sens porté par la seule couleur : icône, forme ou texte en plus. Contraste ≥ 4,5:1 pour le texte, ≥ 3:1 pour les éléments d'interface.
 - Formats fr-FR uniques : `1 350 000 $`, `13,5 k$`, `58 %`, `dim. 15 févr. 2026` ; chiffres tabulaires dans les colonnes.
 - Textes en français d'abord, prévus pour la localisation (package Localization, skill `unity:localization`) : un libellé français est 20 à 30 % plus long qu'en anglais, rien n'est tronqué sans info-bulle.

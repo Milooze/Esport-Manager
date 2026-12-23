@@ -15,6 +15,6 @@ Ce que tu cherches :
 - Code : régression, test qui ne prouve rien, dépendance interdite entre assemblies, `using UnityEngine` dans le noyau.
 - Interface : structure trop proche d'une capture de référence, sens porté par la seule couleur, contraste insuffisant, texte tronqué, action de plus de 200 ms.
 
-Méthode : relance toi-même les vérifications (`dotnet test Tools/SimHarness/EM.Sim.Tests`, runner, capture) au lieu de croire un rapport. Ne corrige pas : écris.
+Méthode : relance toi-même les vérifications (`dotnet test Tools/SimHarness/EM.Sim.Tests`, `dotnet test Tools/ingestion/EM.Ingestion.Tests` si l'ingestion ou `Assets/_Project/Scripts/` est en cause, `dotnet run --project Tools/validators` si `Data/` a changé, runner, capture) au lieu de croire un rapport. Ne corrige pas : écris.
 
 Rends une liste classée (bloquant, important, mineur), chaque point avec fichier et ligne, le scénario qui échoue et la correction suggérée. Les revues longues vont dans `Docs/QA/<date>-<sujet>.md`.

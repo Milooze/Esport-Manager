@@ -7,7 +7,7 @@ description: Lancer le runner headless sur une période et plusieurs graines, pu
 
 Le runner headless est `Tools/runner` (net10.0, sur `EM.Sim`). Depuis la phase 3, il charge `Data/`, parcourt le calendrier de la période jour par jour et écrit le rapport, mais il ne simule encore aucune saison : le moteur de saison arrive en phase 5 (`Docs/BACKLOG.md`, P1). Tant qu'il manque, le rapport le dit en tête : ne conclus rien sur l'équilibrage et n'ajoute aucun chiffre à la main.
 
-1. **Paramètres** : date de départ (v0.1 : 2026-01-05), nombre d'années (v0.1 : 2 à 3 saisons), graines (5 au moins, ex. `1-5`), sujet du rapport en kebab-case. Le mode (Histoire ou Libre) et le choix d'un pack local viendront avec le moteur de saison.
+1. **Paramètres** : date de départ (v0.1 : la date d'état de `Data/`, `Data/world/data-state/etat-cs.json`, ADR-043 ; tant qu'elle est nulle, toute date que couvrent les données, par exemple 2026-01-05 ; une autre date reste possible pour une calibration, le rapport la signale), nombre d'années (v0.1 : 2 à 3 saisons), graines (5 au moins, ex. `1-5`), sujet du rapport en kebab-case. Le mode (Histoire ou Libre) et le choix d'un pack local viendront avec le moteur de saison ; un rapport fait avec un pack, ou qui donne par joueur le niveau ou les traits d'un joueur réel, ira dans `UserData/reports/`, jamais dans `Docs/` (ADR-040, ADR-042).
 2. **Préparer** : `dotnet test Tools/SimHarness/EM.Sim.Tests` vert ; aucun fichier de `Data/` modifié sans test.
 3. **Lancer** depuis la racine du dépôt :
    ```

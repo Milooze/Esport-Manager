@@ -5,6 +5,7 @@ paths:
   - "Tools/ingestion/**"
   - "Tools/validators/**"
   - "Tools/migrations/**"
+  - "Assets/_Project/Scripts/Data/**"
 ---
 
 # Règles des données
@@ -19,6 +20,8 @@ Schéma de référence : `Docs/DATA_SCHEMA.md` (version 1, ADR-034). Chargement 
 - Dates ISO 8601 ; une date de source imprécise reste partielle (`"2019"`, `"2019-05"`), jamais complétée par un jour inventé. Périodes : `validFrom` inclus, `validUntil` exclu ; tournois et phases : `startDate` et `endDate` inclus.
 - Montants en dollars US entiers (ADR-017), inconnus = `null`, jamais 0. Attributs décimaux de 1 à 20 (10 = neutre).
 - Identifiants techniques en kebab-case. Les entités réelles (joueurs, équipes, staffs, tournois, circuits) s'écrivent dans `Data/` avec une provenance `Sourced` : identité publique, équipes et résultats sourcés seulement, année de naissance seule (ADR-039). Le chargeur admet dans `Data/` les entités `Fictional` et `Real`, et refuse `Generated`, `Custom` et `Unknown` ; `PublicDataRules` refuse tout contenu privé d'une entité réelle (voir Validation). Armes et cartes : identifiants et libellés réels (`ak47`, `de_inferno`, ADR-031). Préfixes réservés : `custom-` (créations de l'utilisateur), `gen-` (entités générées, dont les joueurs du mode A, ADR-015).
+- Date d'état (ADR-043) : `Data/world/data-state/etat-cs.json` (un fichier par jeu) dit quel jour les entités réelles de `Data/` décrivent le monde : le jour de consultation commun à toutes les pages et à tous les codes de l'import. Écrite, elle est `Sourced` (source « consulté le AAAA-MM-JJ » à cette date) ; nulle, `Design`. Seul `--import --apply` l'écrit, en dernier ; jamais à la main. Une entité `Real` de `Data/` exige une date d'état écrite pour son jeu ; un tournoi réel qui porte des résultats et finit le jour de la date d'état ou après est refusé.
+- Départ de carrière (ADR-036 amendé par l'ADR-043, `GameDataCatalog.CareerStartIssue`) : exactement la date d'état ; sans elle, exactement la `referenceDate` du pack réel chargé ; sinon toute date que couvrent les données. Un pack réel d'une autre `referenceDate` que la date d'état reçoit un constat dans `PackIssues` et reste chargé.
 
 ## Provenance (obligatoire)
 
@@ -39,19 +42,29 @@ Schéma de référence : `Docs/DATA_SCHEMA.md` (version 1, ADR-034). Chargement 
 ## Collecte
 
 - **Liquipedia** (ADR-024, ADR-026) : API seulement, jamais de page HTML.
-  - Sans `LPDB_API_KEY` : API MediaWiki (`action=query` et wikitext) ; 1 requête toutes les 2 s au plus ; `action=parse` évité, 1 toutes les 30 s au plus.
+  - Sans `LPDB_API_KEY` : API MediaWiki (`action=query` : wikitext, révisions sans contenu, `prop=info`, `prop=templates`) ; 1 requête toutes les 2 s au plus, même d'une exécution à l'autre ; `action=parse` évité, 1 toutes les 30 s au plus ; `action=expandtemplates` réservé aux codes d'équipe (`--teamcodes`, 50 codes au plus par requête), 1 toutes les 30 s au plus en plus des 2 s, jamais pour lire des résultats (ADR-045). Les résultats se lisent dans le wikitext des sous-pages ; pas de clé LiquipediaDB pour la v0.1 (ADR-044).
   - gzip, un seul client HTTP réutilisé, une seule IP, aucune parallélisation.
-  - Cache local systématique dans `Data/_cache/` (ignoré par git) : une page déjà en cache n'est pas redemandée.
+  - Cache local systématique dans `Data/_cache/liquipedia/` (ignoré par git). `--pages` ne redemande jamais une page en cache ; une page notée manquante n'est pas redemandée le même jour, sauf avec `--retry-missing`. `--refresh` et `--teams` revérifient une page lue un autre jour par une requête légère de révision (`prop=revisions`, sans contenu, 50 titres par lot) et ne relisent son contenu que si la révision a changé ; la page compte alors comme consultée ce jour-là (ADR-043, précision du 2026-12-17 ; ADR-046).
   - User-Agent `EsportManager/0.1 (<contact>)`, contact lu dans `EM_LIQUIPEDIA_CONTACT`, que l'utilisateur définit lui-même ; le script refuse de démarrer si la variable manque. L'adresse n'est écrite dans aucun fichier. Le script se lance depuis un onglet du Terminal (l'outil PowerShell de Claude ne voit pas les variables de l'utilisateur).
+  - Seules les commandes réseau (`--pages`, `--templates`, `--teamcodes`, `--refresh`, `--teams`) lisent la variable ; `--results` et `--import` (`--out` ou `--apply`) lisent le cache seul, sans contact ni requête. Chaque exécution réseau transmet le contact à Liquipedia : jamais sans l'accord de l'utilisateur, demandé avec le nombre de requêtes prévu. Qui définit la variable, et dans quel shell : question Q22 de `QUESTIONS.md`, ouverte le 2026-12-23 ; d'ici sa réponse, la règle ci-dessus s'applique telle qu'écrite (ADR-026, CLAUDE.md §15).
   - L'utilisateur a relu `liquipedia.net/api-terms-of-use` le 2026-12-01 (page bloquée pour l'agent).
-  - Attribution CC-BY-SA 3.0 dans `Data/LICENSES.md` (à tenir à jour à chaque import), dans le manifeste d'un pack et dans les crédits ; identités, équipes, tournois et résultats réels vont dans `Data/`, personnalités, attributs estimés et images dans `UserData/` (ADR-039).
+  - Attribution CC-BY-SA 3.0 dans `Data/LICENSES.md`, dans le manifeste d'un pack et dans les crédits ; identités, équipes, tournois et résultats réels vont dans `Data/`, personnalités, attributs estimés et images dans `UserData/` (ADR-039). La liste des fichiers tirés de Liquipedia (bloc entre les marqueurs `liste-liquipedia`) est écrite par `--import --apply`, jamais à la main ; `Tools/validators` sort avec 1 si une fiche sourcée de Liquipedia n'y figure pas, si sa ligne diffère de sa provenance (page, révision, jour) ou si une ligne vise un fichier supprimé ; remède : relancer l'import (ADR-046).
 - **HLTV** : aucune extraction automatisée ; lecture ponctuelle seulement.
 - Recherche web : bornée, un sujet à la fois, plafond de requêtes annoncé, résultats écrits au fil de l'eau dans `Research/`, ou dans `UserData/` quand ils portent sur la personnalité ou les attributs d'une personne réelle, ou sur des doutes à son sujet.
+
+## Import vers `Data/` (ADR-043 à ADR-046)
+
+- Structures, tournois et résultats réels n'entrent dans `Data/` que par l'import d'un tournoi (`Tools/ingestion`, détail dans `Docs/TOOLS.md`), jamais écrits ni corrigés à la main. Joueurs et staff réels attendent l'ADR-047 : une fiche réelle de joueur ou de staff dans `Data/` bloque tout import.
+- Identifiant tiré du titre canonique de la page, figé à la première écriture et jamais renommé ; un titre devenu redirection ou manquant bloque l'import.
+- Classement calculé par l'import depuis le wikitext des sous-pages et contrôlé par la dotation ; un format inconnu ou un contrôle raté n'écrit rien. Jamais de classement deviné ni complété à la main (ADR-044).
+- Enchaînement, le même jour local : `--refresh "<page>"`, `--teamcodes "<page>" --refresh-codes` (codes d'un autre jour), `--teams "<page>"`, `--import "<page>" --out <dossier hors du dépôt>` (essai à blanc), relecture du rapport et des fichiers écrits, `--import "<page>" --apply`, puis `dotnet run --project Tools/validators` à 0 et le commit, chacun dans sa propre commande. Des pages ou des codes d'un autre jour font tout refuser : on relit tout le même jour.
+- La première écriture réelle dans `Data/` attend l'accord de l'utilisateur (ADR-046). L'import écrit seul la date d'état (en dernier) et la liste des licences ; la table d'import `Data/world/import-maps/liquipedia-cs.json` (`Design`) range niveaux et régions.
+- Import interrompu : tant que `Data/.import-en-cours/` existe (ignoré par git, donc absent de `git status`), le jeu, `Tools/validators`, `--import --out`, `--teams` et `--refresh` refusent `Data/`. Remède : relancer `--import "<page>" --apply`, qui défait d'abord l'import interrompu d'après son journal. Jamais de suppression à la main de ce dossier : si l'outil refuse le journal, le montrer à l'utilisateur (CLAUDE.md §3).
 
 ## Validation
 
 - `dotnet test Tools/SimHarness/EM.Sim.Tests` charge tout `Data/` (`DataFilesTests`), sans aucun pack : il doit rester vert après chaque ajout.
 - Les packs ne se chargent qu'à la demande (`GameDataCatalog.Load(racine, packs)`). Une fiche de pack qui vise une structure ou un joueur introuvable ou hors de portée est écartée (retirée des listes et de l'index des identifiants) et signalée dans `PackIssues` ; une date impossible, un chevauchement, un circuit, une carte ou une région en défaut, ou un doute (préfixe « doute : »), est signalé et la fiche est gardée (ADR-038).
-- Validateurs entre fichiers : `DataValidator` (`Assets/_Project/Scripts/Data/Validation/`) et l'outil `Tools/validators/`. `dotnet run --project Tools/validators` doit sortir avec 0 avant tout commit qui touche `Data/` (le hook `.claude/hooks/garde-commit.sh` refuse sinon le commit) ; il ne lit un pack que par `--packs`.
+- Validateurs entre fichiers : `DataValidator` (`Assets/_Project/Scripts/Data/Validation/`) et l'outil `Tools/validators/`. `dotnet run --project Tools/validators` doit sortir avec 0 avant tout commit qui touche `Data/`, lancé dans sa propre commande ; il ne lit un pack que par `--packs`, et sort aussi avec 1 pour la liste des licences ou un import interrompu (ADR-046). Le hook `.claude/hooks/garde-commit.sh` lit `git status` avant la commande : une même commande qui écrit dans `Data/` (dont `--import --apply`) puis commite passe sans validation. Le commit se fait donc toujours dans une commande à part.
 - Rien de privé dans `Data/` (ADR-039) : `PublicDataRules` refuse, pour une entité réelle, la personnalité, le tempérament, les défauts, les attributs, les contrats, les instantanés de structure, l'occupation et les langues du profil, les notes et les doutes sur une personne, les blocs non `Sourced` et la date de naissance complète ; une fiche fictive qui porte un identifiant externe est aussi refusée. La garde des noms réels de l'ADR-038 est retirée.
-- `UserData/` n'est jamais versionné. Seules l'identité publique, les équipes et les résultats sourcés d'une entité réelle passent d'un pack à `Data/` (ADR-039).
+- `UserData/` n'est jamais versionné. Aucune fiche ne se recopie d'un pack vers `Data/` : une entité réelle n'y entre que par l'import (section Import ; ADR-039, ADR-046).
