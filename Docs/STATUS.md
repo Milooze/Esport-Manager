@@ -1,6 +1,6 @@
 # STATUS
 
-Mise à jour : 2026-12-23, **première écriture réelle dans `Data/` faite** (accord de l'utilisateur, ADR-048) : Major d'Austin 2025, 17 structures, le tournoi et son classement complet de 32 équipes, date d'état 2026-12-23, liste des licences ; 5 requêtes (14 en tout) ; validateurs à 0, 663 SimHarness et 561 tests d'ingestion verts sur le vrai `Data/` ; table d'import complétée (régions écrites en toutes lettres : europe, north america) ; prochaine étape : corrections de QA 21 (A-I1 d'abord : `--import "A|B"`), avant le deuxième import ; arrêt vers 95 % de la fenêtre de 5 h.
+Mise à jour : 2026-12-23, **première écriture réelle dans `Data/` faite** (accord de l'utilisateur, ADR-048) : Major d'Austin 2025, 17 structures, le tournoi et son classement complet de 32 équipes, date d'état 2026-12-23, liste des licences ; 5 requêtes (14 en tout) ; validateurs à 0, 663 SimHarness et 561 tests d'ingestion verts sur le vrai `Data/` ; table d'import complétée (régions écrites en toutes lettres : europe, north america) ; A-m4 et A-m5 de QA 21 corrigés ; prochaine étape : les autres corrections de QA 21 (A-I1 d'abord : `--import "A|B"`), avant le deuxième import ; arrêt vers 95 % de la fenêtre de 5 h.
 
 ## Où on en est
 

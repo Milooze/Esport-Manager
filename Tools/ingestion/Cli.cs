@@ -535,6 +535,7 @@ namespace EM.Ingestion
             try
             {
                 using RunLock runLock = RunLock.Acquire(Path.Combine(cacheDir, PageCache.LockFileName));
+                if (ImportCommands.PendingImportRefusal(root, output)) return 1; // revérifié sous le verrou (QA 21, A-m5)
                 using var client = new LiquipediaClient(handlerFactory(), contact, clock, cache, cadence);
                 today = clock.LocalNow.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
                 output.WriteLine("== Rafraîchissement : " + title + " (jour courant : " + today + ")");

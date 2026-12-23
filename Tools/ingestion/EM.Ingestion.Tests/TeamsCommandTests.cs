@@ -282,9 +282,10 @@ namespace EM.Ingestion.Tests
         }
 
         [Test]
-        public async Task TheSubPagesCitedByATournamentOfDataAreRevalidatedByTheLightRequest()
+        public async Task TheFichesOfDataAreRevalidatedButNotTheOldSubPagesOfThePreparedTournament()
         {
-            // Q9 : un tournoi de Data/ cite une sous-page ; lue un autre jour, elle est revérifiée comme les fiches.
+            // Q9 puis QA 21 (A-m4) : les fiches de Data/ lues un autre jour sont revérifiées ; les sous-pages que cite la fiche du
+            // tournoi préparé ne le sont pas (sa nouvelle lecture les remplace, --refresh vérifie ses pages actuelles), comme à l'import.
             _w.PutTournament();
             Assert.That(_w.Apply().Refused, Is.False);
             foreach (string t in ImportWorld.Teams.Concat(new[] { ImportWorld.Main, ImportWorld.Phase }))
@@ -300,8 +301,8 @@ namespace EM.Ingestion.Tests
                 () => _handler, _clock, () => _w.Root, o, new StringWriter(), CancellationToken.None);
             Assert.That(code, Is.EqualTo(0), o.ToString());
             Assert.That(_light.Count, Is.EqualTo(1));
-            Assert.That(_light.Single(), Does.Contain(ImportWorld.Phase), "la sous-page citée par la fiche du tournoi est revérifiée");
-            CollectionAssert.AreEquivalent(ImportWorld.Teams.Concat(new[] { ImportWorld.Main, ImportWorld.Phase }), _light.Single());
+            Assert.That(_light.Single(), Does.Not.Contain(ImportWorld.Phase), "ancienne source du tournoi préparé : remplacée par sa nouvelle lecture");
+            CollectionAssert.AreEquivalent(ImportWorld.Teams.Concat(new[] { ImportWorld.Main }), _light.Single());
         }
 
         [Test]

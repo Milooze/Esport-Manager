@@ -50,6 +50,8 @@ namespace EM.Ingestion
             try
             {
                 using RunLock runLock = RunLock.Acquire(Path.Combine(cacheDir, PageCache.LockFileName));
+                // Revérifié sous le verrou : un --apply tué entre la première vérification et la prise du verrou (QA 21, A-m5).
+                if (PendingImportRefusal(root, output)) return 1;
                 output.WriteLine("== Pages d'équipe : " + title);
                 string missingProblem = offline.MissingProblem;
                 if (missingProblem != null)
@@ -95,10 +97,19 @@ namespace EM.Ingestion
                 }
 
                 GameDataCatalog catalog = GameDataCatalog.Load(root);
+                if (catalog.Errors.Count > 0)
+                {
+                    output.WriteLine("   Constat : Data/ ne se charge pas sans erreur (" + catalog.Errors.Count + ") ; première : " + catalog.Errors[0]);
+                    output.WriteLine("Rien n'est envoyé : lance Tools/validators (code 1).");
+                    return 1;
+                }
+
                 ImportIndex index = ImportIndex.Build(catalog);
                 foreach (string issue in index.Issues) output.WriteLine("   Constat : " + issue);
                 foreach (string indexed in index.AllTitles) teams.Add(indexed);
-                foreach (string cited in index.CitedTitles) teams.Add(cited); // sous-pages des tournois déjà écrits : revérifiées aussi
+                // Sous-pages des autres tournois déjà écrits : revérifiées aussi. Celles du tournoi préparé sont exclues, comme à
+                // l'import : sa nouvelle lecture les remplace, et --refresh vérifie ses pages actuelles (QA 21, A-m4).
+                foreach (string cited in index.CitedTitlesExcept(PageCache.NormalizeTitle(title))) teams.Add(cited);
                 foreach (string t in teams) order.Add(t);
 
                 string today = clock.LocalNow.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
