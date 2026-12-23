@@ -2,11 +2,11 @@
   "schemaVersion": 1,
   "id": "etat-cs",
   "gameModuleId": "cs",
-  "stateDate": null,
+  "stateDate": "2026-12-23",
   "provenance": {
-    "status": "Design",
-    "sources": [],
-    "notes": "Aucun état réel importé ; l'import écrira la date (ADR-043).",
+    "status": "Sourced",
+    "sources": ["Liquipedia (https://liquipedia.net/counterstrike/), API MediaWiki — consulté le 2026-12-23"],
+    "notes": "Écrit par l'import (ADR-043, ADR-046) : jour de consultation commun à toutes les pages et à tous les codes lus.",
     "uncertain": false
   }
 }

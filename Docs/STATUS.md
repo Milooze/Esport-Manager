@@ -1,6 +1,6 @@
 # STATUS
 
-Mise à jour : 2026-12-23, passage dans Unity fait (663 tests EditMode verts, console propre, `.meta` écrits à la main acceptés) et relecture QA 21 des corrections de QA 20 (13 constats confirmés, aucun bloquant ; `Docs/QA/2026-12-23-revue-corrections-qa20.md`) ; B21-5 corrigé (un `disbanded` complet s'écrit au lendemain dans `dissolvedOn` ; 561 tests d'ingestion) ; Q22 tranchée (ADR-048) ; prochaine étape : la première écriture réelle, qui attend l'accord de l'utilisateur pour ses commandes réseau, puis les autres corrections de QA 21 (A-I1 d'abord : `--import "A|B"`) avant le deuxième import.
+Mise à jour : 2026-12-23, **première écriture réelle dans `Data/` faite** (accord de l'utilisateur, ADR-048) : Major d'Austin 2025, 17 structures, le tournoi et son classement complet de 32 équipes, date d'état 2026-12-23, liste des licences ; 5 requêtes (14 en tout) ; validateurs à 0, 663 SimHarness et 561 tests d'ingestion verts sur le vrai `Data/` ; table d'import complétée (régions écrites en toutes lettres : europe, north america) ; prochaine étape : corrections de QA 21 (A-I1 d'abord : `--import "A|B"`), avant le deuxième import ; arrêt vers 95 % de la fenêtre de 5 h.
 
 ## Où on en est
 

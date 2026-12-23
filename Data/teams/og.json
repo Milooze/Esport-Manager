@@ -1,0 +1,23 @@
+{
+  "schemaVersion": 1,
+  "id": "og",
+  "origin": "Real",
+  "gameModuleId": "cs",
+  "externalIds": {
+    "liquipedia": "OG"
+  },
+  "defaultName": "OG",
+  "formerNames": [],
+  "aliases": [],
+  "regionId": "europe",
+  "dissolvedOn": null,
+  "snapshots": [],
+  "provenance": {
+    "status": "Sourced",
+    "sources": [
+      "Liquipedia, « OG » (CC-BY-SA 3.0) — https://liquipedia.net/counterstrike/index.php?title=OG&oldid=3482622 — consulté le 2026-12-23"
+    ],
+    "notes": "Champs repris de l'infobox de la page : nom, région (par la table d'import), dissolution. Pays, fondation, abréviation, anciens noms et structure mère ne sont pas repris (ADR-046).",
+    "uncertain": false
+  }
+}

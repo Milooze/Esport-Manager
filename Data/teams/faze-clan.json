@@ -1,0 +1,23 @@
+{
+  "schemaVersion": 1,
+  "id": "faze-clan",
+  "origin": "Real",
+  "gameModuleId": "cs",
+  "externalIds": {
+    "liquipedia": "FaZe Clan"
+  },
+  "defaultName": "FaZe Clan",
+  "formerNames": [],
+  "aliases": [],
+  "regionId": "europe",
+  "dissolvedOn": null,
+  "snapshots": [],
+  "provenance": {
+    "status": "Sourced",
+    "sources": [
+      "Liquipedia, « FaZe Clan » (CC-BY-SA 3.0) — https://liquipedia.net/counterstrike/index.php?title=FaZe_Clan&oldid=3480791 — consulté le 2026-12-23"
+    ],
+    "notes": "Champs repris de l'infobox de la page : nom, région (par la table d'import), dissolution. Pays, fondation, abréviation, anciens noms et structure mère ne sont pas repris (ADR-046).",
+    "uncertain": false
+  }
+}

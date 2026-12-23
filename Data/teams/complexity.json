@@ -1,0 +1,23 @@
+{
+  "schemaVersion": 1,
+  "id": "complexity",
+  "origin": "Real",
+  "gameModuleId": "cs",
+  "externalIds": {
+    "liquipedia": "Complexity"
+  },
+  "defaultName": "Complexity",
+  "formerNames": [],
+  "aliases": [],
+  "regionId": "north-america",
+  "dissolvedOn": "2025-08-20",
+  "snapshots": [],
+  "provenance": {
+    "status": "Sourced",
+    "sources": [
+      "Liquipedia, « Complexity » (CC-BY-SA 3.0) — https://liquipedia.net/counterstrike/index.php?title=Complexity&oldid=3472616 — consulté le 2026-12-23"
+    ],
+    "notes": "Champs repris de l'infobox de la page : nom, région (par la table d'import), dissolution. Pays, fondation, abréviation, anciens noms et structure mère ne sont pas repris (ADR-046).",
+    "uncertain": false
+  }
+}

@@ -106,3 +106,9 @@ Le classement est identique à celui du quatrième essai. Neuf requêtes en tout
 
 - Six requêtes en tout pour les quatre essais, code 0 à chaque fois ; rien d'écrit hors du cache.
 - Le fichier `.lock` (vide) reste dans le cache après l'exécution : le verrou tient à l'ouverture exclusive, pas à la présence du fichier.
+
+## Sixième essai : première écriture réelle (2026-12-23)
+
+Accord de l'utilisateur ; contact passé en préfixe d'une seule commande (ADR-048). `--refresh` : 1 requête légère, les 5 pages du Major d'Austin inchangées depuis le 2026-12-14, vérifiées le jour même. `--teamcodes --refresh-codes` : 2 requêtes, 36 codes vérifiés sur 37 (`stream team` : page manquante ; `team usa blast` : redirection vers Team USA ; tous deux hors classement). `--teams` : 2 requêtes (une légère, une de contenu pour 31 pages). Total : 5 requêtes, 14 depuis le premier essai.
+
+Constat : le champ `region` de l'infobox d'équipe s'écrit tantôt en abrégé (`eu`, `na`, `sa`), tantôt en toutes lettres (`europe`, `north america`, `south america`, `cis`, `asia`, `china`, `oceania`). La table d'import range désormais `europe` et `north america` ; les autres régions n'ont pas de région de jeu en v0.1 (ADR-022).

@@ -16,5 +16,23 @@ Les données tirées de Liquipedia (identités publiques, équipes, tournois et 
 Liste écrite par l'import (`Tools/ingestion`, ADR-046) entre les deux marqueurs ci-dessous ; `Tools/validators` refuse un fichier de `Data/` sourcé de liquipedia.net qui n'y figure pas.
 
 <!-- liste-liquipedia:debut (bloc généré par Tools/ingestion, ADR-046 : ne pas éditer) -->
-Aucun fichier de Data/ n'est tiré de Liquipedia.
+- `Data/teams/3dmax.json` : « 3DMAX » (révision 3467626, consulté le 2026-12-23)
+- `Data/teams/aurora-gaming.json` : « Aurora Gaming » (révision 3448247, consulté le 2026-12-23)
+- `Data/teams/b8.json` : « B8 » (révision 3461704, consulté le 2026-12-23)
+- `Data/teams/complexity.json` : « Complexity » (révision 3472616, consulté le 2026-12-23)
+- `Data/teams/faze-clan.json` : « FaZe Clan » (révision 3480791, consulté le 2026-12-23)
+- `Data/teams/g2-esports.json` : « G2 Esports » (révision 3454263, consulté le 2026-12-23)
+- `Data/teams/heroic.json` : « HEROIC » (révision 3460175, consulté le 2026-12-23)
+- `Data/teams/m80.json` : « M80 » (révision 3450534, consulté le 2026-12-23)
+- `Data/teams/metizport.json` : « Metizport » (révision 3483061, consulté le 2026-12-23)
+- `Data/teams/mouz.json` : « MOUZ » (révision 3424497, consulté le 2026-12-23)
+- `Data/teams/natus-vincere.json` : « Natus Vincere » (révision 3480789, consulté le 2026-12-23)
+- `Data/teams/nrg.json` : « NRG » (révision 3479702, consulté le 2026-12-23)
+- `Data/teams/og.json` : « OG » (révision 3482622, consulté le 2026-12-23)
+- `Data/teams/team-falcons.json` : « Team Falcons » (révision 3482764, consulté le 2026-12-23)
+- `Data/teams/team-liquid.json` : « Team Liquid » (révision 3459499, consulté le 2026-12-23)
+- `Data/teams/team-vitality.json` : « Team Vitality » (révision 3480182, consulté le 2026-12-23)
+- `Data/teams/wildcard.json` : « Wildcard » (révision 3482856, consulté le 2026-12-23)
+- `Data/tournaments/blast-major-2025-austin.json` : « BLAST/Major/2025/Austin » (révision 3464510, consulté le 2026-12-23) ; « BLAST/Major/2025/Austin/Stage 1 » (révision 3147837, consulté le 2026-12-23) ; « BLAST/Major/2025/Austin/Stage 2 » (révision 3147516, consulté le 2026-12-23) ; « BLAST/Major/2025/Austin/Stage 3 » (révision 3151532, consulté le 2026-12-23) ; « BLAST/Major/2025/Austin/Playoffs » (révision 3153383, consulté le 2026-12-23)
+- `Data/world/data-state/etat-cs.json` : Liquipedia (https://liquipedia.net/counterstrike/), API MediaWiki — consulté le 2026-12-23
 <!-- liste-liquipedia:fin -->

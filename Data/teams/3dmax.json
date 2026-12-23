@@ -1,0 +1,23 @@
+{
+  "schemaVersion": 1,
+  "id": "3dmax",
+  "origin": "Real",
+  "gameModuleId": "cs",
+  "externalIds": {
+    "liquipedia": "3DMAX"
+  },
+  "defaultName": "3DMAX",
+  "formerNames": [],
+  "aliases": [],
+  "regionId": "europe",
+  "dissolvedOn": "2026-09-30",
+  "snapshots": [],
+  "provenance": {
+    "status": "Sourced",
+    "sources": [
+      "Liquipedia, « 3DMAX » (CC-BY-SA 3.0) — https://liquipedia.net/counterstrike/index.php?title=3DMAX&oldid=3467626 — consulté le 2026-12-23"
+    ],
+    "notes": "Champs repris de l'infobox de la page : nom, région (par la table d'import), dissolution. Pays, fondation, abréviation, anciens noms et structure mère ne sont pas repris (ADR-046).",
+    "uncertain": false
+  }
+}
