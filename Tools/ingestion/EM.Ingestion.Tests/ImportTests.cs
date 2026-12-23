@@ -575,6 +575,50 @@ namespace EM.Ingestion.Tests
             Assert.That(_w.Read("Data/teams/equipe-un.json"), Does.Contain("\"dissolvedOn\": null"));
         }
 
+        // QA 21, B21-5 : « disbanded » est le jour de la dissolution ; dissolvedOn, le premier jour sans la structure (exclu).
+        [TestCase("2026-01-01", "2026-01-02")]
+        [TestCase("2025-12-31", "2026-01-01")]
+        [TestCase("2028-02-28", "2028-02-29")]
+        [TestCase("2025", "2025")]
+        public void ACompleteDissolutionDateIsWrittenAsTheNextDayAndAPartialOneAsIs(string disbanded, string written)
+        {
+            _w.Put("Equipe Deux", ImportWorld.TeamBox("Equipe Deux", "eu", disbanded));
+            ImportReport r = _w.Apply();
+            Assert.That(r.Refused, Is.False, Blocking(r));
+            Assert.That(_w.Read("Data/teams/equipe-deux.json"), Does.Contain("\"dissolvedOn\": \"" + written + "\""));
+        }
+
+        [Test]
+        public void ATeamDissolvedOnTheFirstDayOfTheTournamentKeepsItsResult()
+        {
+            _w.Put("Equipe Deux", ImportWorld.TeamBox("Equipe Deux", "eu", "2025-03-03"));
+            ImportReport r = _w.Apply();
+            Assert.That(r.Refused, Is.False, Blocking(r));
+            Assert.That(_w.Read("Data/teams/equipe-deux.json"), Does.Contain("\"dissolvedOn\": \"2025-03-04\""));
+            Assert.That(_w.Load().Tournaments.Single().Results.Any(x => x.OrganizationId == "equipe-deux"), Is.True);
+        }
+
+        [Test]
+        public void ATeamDissolvedTheDayBeforeTheTournamentRefusesTheImport()
+        {
+            _w.Put("Equipe Deux", ImportWorld.TeamBox("Equipe Deux", "eu", "2025-03-02"));
+            string before = _w.Fingerprint();
+            ImportReport r = _w.Apply();
+            Assert.That(r.Refused, Is.True);
+            Assert.That(Blocking(r), Does.Contain("equipe-deux").And.Contain("2025-03-03"));
+            Assert.That(_w.Fingerprint(), Is.EqualTo(before));
+        }
+
+        [Test]
+        public void ADissolutionOnTheLastAdmittedDayWritesNoFiche()
+        {
+            _w.Put("Equipe Deux", ImportWorld.TeamBox("Equipe Deux", "eu", "9998-12-31"));
+            ImportReport r = _w.Apply();
+            Assert.That(r.Refused, Is.False, Blocking(r));
+            Assert.That(_w.Exists("Data/teams/equipe-deux.json"), Is.False);
+            Assert.That(r.Notes.Any(n => n.Contains("Equipe Deux") && n.Contains("hors des dates admises")), Is.True);
+        }
+
         [TestCase("bientot")]
         [TestCase("?")]
         public void UnreadableDissolutionWritesNoFicheAndKeepsAResultByName(string disbanded)

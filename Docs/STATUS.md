@@ -1,6 +1,6 @@
 # STATUS
 
-Mise à jour : 2026-12-23, passage dans Unity fait (663 tests EditMode verts, console propre, `.meta` écrits à la main acceptés) et relecture QA 21 des corrections de QA 20 (13 constats confirmés, aucun bloquant ; `Docs/QA/2026-12-23-revue-corrections-qa20.md`) ; prochaine étape : corriger QA 21 (A-I1 d'abord : `--import "A|B"`), puis la première écriture réelle, qui attend l'accord de l'utilisateur et sa réponse à Q22 ; arrêt à 77 % de la fenêtre de 5 h (la relecture en a pris environ 70 points).
+Mise à jour : 2026-12-23, passage dans Unity fait (663 tests EditMode verts, console propre, `.meta` écrits à la main acceptés) et relecture QA 21 des corrections de QA 20 (13 constats confirmés, aucun bloquant ; `Docs/QA/2026-12-23-revue-corrections-qa20.md`) ; B21-5 corrigé (un `disbanded` complet s'écrit au lendemain dans `dissolvedOn` ; 561 tests d'ingestion) ; Q22 tranchée (ADR-048) ; prochaine étape : la première écriture réelle, qui attend l'accord de l'utilisateur pour ses commandes réseau, puis les autres corrections de QA 21 (A-I1 d'abord : `--import "A|B"`) avant le deuxième import.
 
 ## Où on en est
 

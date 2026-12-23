@@ -161,6 +161,21 @@ namespace EM.Ingestion
                     return outcome;
                 }
 
+                // dissolvedOn est le premier jour sans la structure (exclu) ; « disbanded » est le jour de la dissolution, où elle
+                // existe encore et peut jouer : une date complète s'écrit donc au lendemain. Une date partielle reste telle quelle
+                // (aucun jour inventé). Précision de l'ADR-046 du 2026-12-23 (QA 21, B21-5).
+                if (parsed.Precision == DatePrecision.Day)
+                {
+                    DateTime next = parsed.Earliest.AddDays(1);
+                    if (next.Year > PartialDate.MaxYear)
+                    {
+                        outcome.NotWrittenReason = "date de dissolution hors des dates admises : la structure n'est pas écrite";
+                        return outcome;
+                    }
+
+                    parsed = PartialDate.FromDate(next);
+                }
+
                 dissolved = parsed;
             }
 
