@@ -25,7 +25,7 @@ Phase en cours et prochaine action : @Docs/STATUS.md
 
 - **Tu agis seul** sur : code, scènes (via skills et CLI), packages, données, recherche, organisation des fichiers, commits et push sur `origin`.
 - **Dépôt public** (ADR-028, ADR-031) : rien de personnel dans les fichiers versionnés ni dans les commits ; ce dépôt commite avec l'adresse noreply de GitHub (`git config user.email`), à vérifier avant chaque commit.
-- **Tu demandes** : portes des phases 2 et 6 (choix créatifs majeurs), usage de Claude in Chrome, création de compte, toute dépense ou crédit, suppression de travail significatif, push forcé, toute question légale.
+- **Tu demandes** : portes des phases 2 et 6 (choix créatifs majeurs), usage de Claude in Chrome, création de compte, toute dépense ou crédit, suppression de travail significatif, push forcé, toute question légale, chaque exécution qui interroge Liquipedia (ADR-048).
 - **Sollicitations minimales** : en dehors de ces cas, l'utilisateur n'est sollicité que pour les connexions de compte, les fenêtres UAC et l'acceptation de conditions. Le reste se tranche et se documente en ADR.
 - Questions groupées en un seul message, chacune avec ta recommandation et une option « choisis ». Arbitrages : `QUESTIONS.md` (racine).
 
@@ -39,7 +39,7 @@ Phase en cours et prochaine action : @Docs/STATUS.md
 ## 5. Collecte de données (détail : `.claude/rules/data.md`)
 
 - **Liquipedia** : API seulement, jamais de scraping HTML. Sans `LPDB_API_KEY` : API MediaWiki (ADR-024), 1 requête toutes les 2 s au plus, `action=parse` évité (1 toutes les 30 s au plus), `action=expandtemplates` réservé aux codes d'équipe (même cadence, ADR-045), gzip, un client HTTP réutilisé, une seule IP, cache local systématique dans `Data/_cache/` (ignoré par git).
-- **User-Agent** : `EsportManager/0.1 (<contact>)`, contact lu dans la variable `EM_LIQUIPEDIA_CONTACT` que l'utilisateur définit lui-même ; le script refuse de démarrer sans elle (ADR-026). N'écris jamais l'adresse dans un fichier.
+- **User-Agent** : `EsportManager/0.1 (<contact>)`, contact lu dans la variable `EM_LIQUIPEDIA_CONTACT` ; le script refuse de démarrer sans elle (ADR-026). Tu la passes en préfixe d'une seule commande réseau lancée par l'outil Bash, après l'accord de l'utilisateur pour cette exécution (ADR-048) ; jamais `export`, jamais dans un shell interactif ni dans un fichier.
 - Attribution CC-BY-SA 3.0 dans `Data/LICENSES.md` (liste des fichiers tirés de Liquipedia écrite par l'import, jamais à la main, ADR-046) et dans les crédits du jeu. Identités, équipes, tournois et résultats réels vont dans `Data/` ; personnalités, attributs estimés et images dans `UserData/` (ADR-039).
 - **HLTV** : aucune extraction automatisée, lecture ponctuelle seulement. `WebFetch` est refusé sur ces deux sites, et un hook refuse les requêtes en ligne de commande vers eux (`.claude/settings.json`, `.claude/hooks/garde-sources.sh`).
 - Toute source : URL et date de consultation dans le fichier de l'entité.

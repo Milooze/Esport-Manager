@@ -4,7 +4,7 @@ Mise à jour : 2026-12-23. Pour chaque question : ma recommandation, et l'option
 
 ## Encore ouvertes
 
-- **Q22 — Contact du User-Agent Liquipedia** (2026-12-23 ; confidentialité, sans option « choisis ») : qui définit `EM_LIQUIPEDIA_CONTACT`, et dans quel shell ? L'ADR-026 dit que l'utilisateur la définit lui-même, dans l'onglet du Terminal qui lance l'outil ; `Docs/STATUS.md` note qu'il ne peut pas le faire, et les essais réels du 14 au 17 décembre l'ont passée, avec son accord, en préfixe d'une seule commande lancée par l'agent (ni fichier, ni historique de shell). Recommandation : confirmer cette pratique par un ADR qui amende l'ADR-026 (préfixe d'une seule commande réseau, jamais dans un fichier, un script ni la configuration, accord avant chaque exécution avec le nombre de requêtes prévu). D'ici la réponse, l'ADR-026 s'applique tel qu'écrit.
+Aucune pour l'instant. Q22, posée le 2026-12-23, a été tranchée le même jour (ADR-048).
 
 ## Tranchées
 
@@ -26,8 +26,9 @@ Mise à jour : 2026-12-23. Pour chaque question : ma recommandation, et l'option
 | Q14 Données Liquipedia | API MediaWiki pour la v0.1, sous conditions ; LiquipediaDB plus tard si besoin | ADR-024 |
 | Q15 Périmètre de la v0.1 | Ère moderne CS2 d'abord, puis remontée ère par ère | ADR-022 |
 | Q16 Modèle d'évolution du monde | Validé | ADR-023 |
-| Q17 Contact du User-Agent Liquipedia | E-mail de l'utilisateur, dans la variable `EM_LIQUIPEDIA_CONTACT` qu'il définit lui-même | ADR-026 |
+| Q17 Contact du User-Agent Liquipedia | E-mail de l'utilisateur, dans la variable `EM_LIQUIPEDIA_CONTACT` (qui la définit : Q22) | ADR-026, ADR-048 |
 | Q18 Identité git publique | Adresse noreply de GitHub pour les commits de ce dépôt depuis le 2026-11-29 ; les trois premiers commits publiés gardent l'adresse personnelle (historique non réécrit) | ADR-031 |
 | Q19 Dépôt public et noms réels | Le dépôt source public n'est pas une publication du jeu ; les armes et cartes réelles de `Data/eras/` sont neutralisées avant le premier build distribué | ADR-031 |
 | Q20 Guide de mise en place | Retiré du dépôt le 2026-11-29 ; copie locale, ignorée par git | ADR-031 |
 | Q21 Licence du dépôt public | Tous droits réservés : aucun fichier de licence | ADR-031 |
+| Q22 Qui définit le contact du User-Agent | L'agent, en préfixe d'une seule commande réseau, après l'accord de l'utilisateur pour chaque exécution ; jamais `export`, jamais dans un shell interactif ni dans un fichier | ADR-048 |
