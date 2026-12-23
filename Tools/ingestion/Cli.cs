@@ -65,8 +65,10 @@ namespace EM.Ingestion
             "           puis dotnet run --project Tools/validators\n" +
             "  --root   racine du projet (par défaut : retrouvée depuis le dossier courant par PROMPT_MAITRE.md)\n" +
             "  --help   cette aide\n" +
-            "Préalable : la variable d'environnement " + ContactProvider.VariableName + " (contact du User-Agent), définie dans\n" +
-            "l'onglet du Terminal qui lance l'outil, pour cette session seulement. Sans elle, l'outil refuse de démarrer.\n" +
+            "Contact : les commandes réseau (--pages, --templates, --teamcodes, --refresh, --teams) lisent la variable\n" +
+            ContactProvider.VariableName + " (contact du User-Agent) et refusent de démarrer sans elle ; --results et --import s'en\n" +
+            "passent (cache seul). L'agent la passe au début d'une seule commande lancée par l'outil Bash, après l'accord de\n" +
+            "l'utilisateur (ADR-048) ; jamais d'export, ni dans un onglet du Terminal, ni dans un fichier.\n" +
             "Cadence : une requête toutes les 2 s au plus, même d'une exécution à l'autre (état dans le cache) ; une seule\n" +
             "instance à la fois (verrou du cache) ; un code 429 ou 5xx arrête l'outil sans nouvelle tentative.\n" +
             "--pages : une page déjà en cache n'est pas redemandée, ni une page notée manquante le jour courant (missing-pages.json).\n" +

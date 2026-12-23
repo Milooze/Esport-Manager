@@ -3,7 +3,9 @@ using System;
 namespace EM.Ingestion
 {
     /// <summary>
-    /// Lit le contact du User-Agent dans EM_LIQUIPEDIA_CONTACT (ADR-026). La valeur n'est jamais affichée ni écrite.
+    /// Lit le contact du User-Agent dans EM_LIQUIPEDIA_CONTACT (ADR-026, amendé par l'ADR-048 : l'agent la passe au début
+    /// d'une seule commande réseau, après l'accord de l'utilisateur). Seules les commandes réseau la lisent. La valeur n'est
+    /// jamais affichée ni écrite.
     /// </summary>
     public static class ContactProvider
     {
@@ -15,11 +17,11 @@ namespace EM.Ingestion
             string value = getVariable(VariableName);
             if (string.IsNullOrWhiteSpace(value))
                 throw new IngestionException(
-                    "La variable d'environnement " + VariableName + " est absente ou vide ; l'outil refuse de démarrer.\n" +
-                    "Définis-la dans l'onglet du Terminal qui lance l'outil, pour cette seule session, par exemple :\n" +
-                    "  PowerShell : $env:" + VariableName + " = '<ton contact>'\n" +
-                    "  Bash       : export " + VariableName + "='<ton contact>'\n" +
-                    "Ne l'écris dans aucun fichier du dépôt.");
+                    "La variable d'environnement " + VariableName + " est absente ou vide ; cette commande réseau refuse de démarrer.\n" +
+                    "Passe-la au début de cette seule commande, lancée par l'outil Bash, après l'accord de l'utilisateur (ADR-048) :\n" +
+                    "  " + VariableName + "='<contact>' dotnet run --project Tools/ingestion -- <commande>\n" +
+                    "Jamais d'export, jamais tapée dans un onglet du Terminal ni dans un autre shell interactif (leur historique peut\n" +
+                    "s'écrire dans un fichier), jamais écrite dans un fichier.");
             value = value.Trim();
             foreach (char c in value)
                 if (c < ' ' || c > '~')
