@@ -18,14 +18,16 @@ Mise à jour : 2026-12-01, schéma de données version 1 (ADR-033 à 036), aprè
 | --- | --- | --- | --- |
 | `EM.Sim.Core` | `Assets/_Project/Scripts/Sim/Core` | rien (`noEngineReferences`) | RNG, journal de décisions, provenance, dates partielles et périodes, packs de noms, carrières (deux modes), pyramide compétitive et tournois, structures (`Organization`), joueurs et staffs (`Player`, `StaffMember`), paramètres du monde (`WorldParams`), ADN et climat d'équipe, intégration des recrues |
 | `EM.Sim.Games.CounterStrike` | `Assets/_Project/Scripts/Sim/Games/CounterStrike` | `EM.Sim.Core` | règles datées par version, économie round par round, décisions d'achat, format des matchs, arbre des technologies tactiques |
-| `EM.Data` | `Assets/_Project/Scripts/Data` | Core, CounterStrike, Newtonsoft.Json | chargement strict et validation de `Data/` et des packs de `UserData/`, écriture (`DataJsonWriter`), migration (`DataMigrator`) |
+| `EM.Data` | `Assets/_Project/Scripts/Data` | Core, CounterStrike, Newtonsoft.Json | chargement strict et validation de `Data/` et des packs de `UserData/`, écriture (`DataJsonWriter`), migration (`DataMigrator`) ; validation entre fichiers dans `Validation/` (`DataValidator`, `PublicDataRules`, `LicenseList` pour la liste de `Data/LICENSES.md`, et `ValidatorCli`, la logique de `Tools/validators`, placée ici pour que SimHarness teste ses codes de sortie) |
 | `EM.Game` | `Assets/_Project/Scripts/Game` | Core, CounterStrike, Data | démarrage, sauvegarde, services Unity (phase 7) ; vide aujourd'hui |
 | `EM.UI` | `Assets/_Project/Scripts/UI` | Game, Core, CounterStrike | présentateurs des écrans UI Toolkit (phases 6 et 7) ; vide aujourd'hui |
 | `EM.DebugTools` | `Assets/_Project/Scripts/DebugTools` | Game, UI, Core, CounterStrike | menu F1 (phase 7) ; vide aujourd'hui |
 | `EM.Editor` | `Assets/_Project/Scripts/Editor` | toutes les assemblies du jeu ; plateforme Editor seulement | outils de l'éditeur ; vide aujourd'hui |
-| `EM.Tests.EditMode` | `Assets/_Project/Tests/EditMode` | Core, CounterStrike, Data + NUnit, Newtonsoft.Json | 87 tests, exécutés aussi hors Unity |
+| `EM.Tests.EditMode` | `Assets/_Project/Tests/EditMode` | Core, CounterStrike, Data + NUnit, Newtonsoft.Json | 663 tests (2026-12-23), exécutés aussi hors Unity |
 | Harnais | `Tools/SimHarness` | | `EM.Sim` (netstandard2.1, C# 9) compile Sim et Data ; `EM.Sim.Tests` (net10.0) lance les tests |
 | Runner | `Tools/runner` | `EM.Sim` (harnais) | `EM.Runner` (net10.0) : rapport de calibration dans `Docs/Calibration/` (skill `simuler-periode`) |
+| Validateurs | `Tools/validators` | `EM.Sim` (harnais) | exécutable (net10.0) qui appelle `ValidatorCli` ; à 0 avant tout commit qui touche `Data/` (ADR-038) |
+| Ingestion | `Tools/ingestion` | `EM.Sim` (harnais) | `EM.Ingestion` (net10.0) : API MediaWiki de Liquipedia, cache, résultats de tournoi, import vers `Data/` (ADR-024, ADR-044 à ADR-046) ; tests dans `EM.Ingestion.Tests` (faux serveur, aucun réseau) |
 
 Le « noyau » désigne `EM.Sim.Core` et `EM.Sim.Games.CounterStrike`. Les dépendances vont toujours vers lui : le noyau et `EM.Data` ne référencent jamais `EM.Game`, `EM.UI`, `EM.DebugTools` ni `EM.Editor`, et `EM.UI` passe par `EM.Game` (instantanés et commandes) au lieu de lire `EM.Data`. Les quatre assemblies vides contiennent chacune un fichier repère `internal`, car Unity ne compile pas une Assembly Definition sans script.
 
@@ -135,6 +137,8 @@ D:\JEUX\CLAUDE\                       racine du dépôt et du projet Unity
 ├─ Tools/SimHarness/                     compilation et tests hors Unity
 ├─ Tools/runner/                         runner headless de calibration (EM.Runner)
 ├─ Tools/migrations/                     migration des données vers la version courante du schéma
+├─ Tools/validators/                     validation entre fichiers de Data/ (ValidatorCli)
+├─ Tools/ingestion/                      import Liquipedia (API MediaWiki) vers Data/
 ├─ Docs/                                 TOOLS.md, STATUS.md, Calibration/, memory/ (ARCHITECTURE, DECISIONS, UI_BENCHMARK)
 ├─ Research/                             recherche sourcée (phase 1, en partie)
 └─ QUESTIONS.md                          arbitrages demandés à l'utilisateur
