@@ -25,7 +25,7 @@ Phase en cours et prochaine action : @Docs/STATUS.md
 
 - **Tu agis seul** sur : code, scènes (via skills et CLI), packages, données, recherche, organisation des fichiers, commits et push sur `origin`.
 - **Dépôt public** (ADR-028, ADR-031) : rien de personnel dans les fichiers versionnés ni dans les commits ; ce dépôt commite avec l'adresse noreply de GitHub (`git config user.email`), à vérifier avant chaque commit.
-- **Tu demandes** : portes des phases 2 et 6 (choix créatifs majeurs), usage de Claude in Chrome, création de compte, toute dépense ou crédit, suppression de travail significatif, push forcé, toute question légale, chaque exécution qui interroge Liquipedia (ADR-048).
+- **Tu demandes** : portes des phases 2 et 6 (choix créatifs majeurs), usage de Claude in Chrome, création de compte, toute dépense ou crédit, suppression de travail significatif, push forcé, toute question légale, chaque exécution qui interroge Liquipedia (ADR-048 : accord explicite, sans option « choisis »).
 - **Sollicitations minimales** : en dehors de ces cas, l'utilisateur n'est sollicité que pour les connexions de compte, les fenêtres UAC et l'acceptation de conditions. Le reste se tranche et se documente en ADR.
 - Questions groupées en un seul message, chacune avec ta recommandation et une option « choisis ». Arbitrages : `QUESTIONS.md` (racine).
 
@@ -33,7 +33,7 @@ Phase en cours et prochaine action : @Docs/STATUS.md
 
 - Séparer strictement **historique** (sourcé) et **simulé ou estimé** (marqué). N'invente jamais un fait réel.
 - Chaque fichier de données porte `provenance.status` : `Sourced`, `Estimated` (avec sa méthode), `Unverified` ou `Design`. Une valeur `Unverified` ne s'affiche jamais comme un fait.
-- En cas de doute : `"uncertain": true` et une entrée dans `Research/questions-ouvertes.md`.
+- En cas de doute : `"uncertain": true` et une entrée dans `Research/questions-ouvertes.md`, sauf sur une personne réelle (notes du bloc de son complément de pack, dans `UserData/`).
 - Jamais de triche, de crime, d'addiction, de santé ni d'accusation pour une personne réelle, et aucun défaut inventé : ses traits de caractère viennent de comportements publics documentés et sourcés, sinon d'un tirage de fiction propre à chaque partie (ADR-015, ADR-035) : pour un joueur réel, ce tirage se fait dans une bande `Design` autour du neutre, avec un plancher sur le fair-play, la maîtrise de soi, la discipline et le professionnalisme, pour ne jamais lui prêter un défaut marqué (ADR-037). Son identité publique, ses équipes et ses résultats sourcés vont dans `Data/` (ADR-039) ; ses traits, ses attributs estimés, les notes et les doutes à son sujet restent dans `UserData/`, jamais dans `Research/` ni `Data/`.
 
 ## 5. Collecte de données (détail : `.claude/rules/data.md`)

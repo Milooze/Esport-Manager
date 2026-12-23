@@ -33,7 +33,7 @@ Architecture : `Docs/memory/ARCHITECTURE.md`. Modèle du monde : `Docs/memory/WO
 ## Joueurs réels (ADR-035, ADR-037, ADR-042)
 
 - Niveau global : `RatingModel` (`Data/world/rating-models/`, `Design`) le calcule depuis les attributs et l'explique au `DecisionLog` ; le moteur de round ne lit jamais le niveau, seulement les attributs.
-- Estimation d'un joueur réel : recalculée à la création de partie depuis les seules données sourcées de `Data/`, toujours présentée comme une estimation ; elle ne vit que dans la sauvegarde, jamais dans un fichier versionné. Jamais de statistique individuelle (HLTV ou autre), de nationalité ni de renommée parmi ses entrées.
+- Estimation d'un joueur réel : recalculée à la création de partie depuis les seules données sourcées de `Data/`, toujours présentée comme une estimation ; elle ne vit que dans la sauvegarde, jamais dans un fichier versionné. Jamais parmi ses entrées : statistique individuelle (HLTV ou autre), nationalité, langue, renommée, audience, âge comme niveau, caractère (personnalité, tempérament, traits de fiction compris) (ADR-042). Les ratings d'un complément de pack (ADR-040), jugement de l'utilisateur, l'emportent sur l'estimation.
 - Traits d'un joueur réel sans bloc documenté : tirés par `DeterministicRng` dans une bande `Design` autour du neutre, avec un plancher sur le fair-play, la maîtrise de soi, la discipline et le professionnalisme ; rangés dans la sauvegarde et signalés comme traits de fiction ; jamais de `Flaw`.
 
 ## Règles datées
@@ -43,6 +43,6 @@ Architecture : `Docs/memory/ARCHITECTURE.md`. Modèle du monde : `Docs/memory/WO
 
 ## Tests
 
-- Chaque mécanique a ses tests EditMode (NUnit) dans `Assets/_Project/Tests/EditMode`, avec des valeurs de test (`TestRules`, `TestWorld`) et non des valeurs historiques non vérifiées. Aucun test ne dépend d'une fiche d'origine `Real` de `Data/` : un test lit au plus la structure du dépôt (règles, écosystèmes, table d'import, entités fictives) ou une racine fictive, si bien qu'un import réel ne change aucun test (ADR-046).
+- Chaque mécanique a ses tests EditMode (NUnit) dans `Assets/_Project/Tests/EditMode`, avec des valeurs de test (`TestRules`, `TestWorld`) et non des valeurs historiques non vérifiées. Aucun test n'attend une fiche `Real` précise de `Data/` : les tests de l'import et de ses voisins n'utilisent que la structure du dépôt (règles, écosystèmes, table d'import, entités fictives) ou une racine fictive, si bien qu'un import réel ne change aucun de leurs résultats (ADR-046). Exception voulue : `DataFilesTests` charge tout `Data/` et exige que chaque fiche, réelle comprise, reste valide et sans contenu privé.
 - Avant tout commit : `dotnet test Tools/SimHarness/EM.Sim.Tests` vert ; dans Unity, les mêmes tests passent dans le Test Runner (EditMode).
 - Le runner headless (`Tools/runner`, skill `simuler-periode`) écrit `Docs/Calibration/<AAAA-MM-JJ>-<sujet>.md`. Depuis la phase 3, il charge `Data/` et parcourt le calendrier sans simuler de saison ; avec le moteur de saison (phase 5), il simulera N années sur plusieurs graines et évaluera les critères chiffrés du GDD. Il ne charge aucun pack : s'il en charge un, ou s'il donne par joueur le niveau, les attributs estimés ou les traits d'un joueur réel, son rapport va dans `UserData/reports/`, jamais dans `Docs/` (ADR-040, ADR-042).
