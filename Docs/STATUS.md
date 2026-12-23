@@ -97,7 +97,7 @@ Mise à jour : 2026-12-23, **première écriture réelle dans `Data/` faite** (a
 2. Import Liquipedia (P0 n°2), complément de pack et noms sourcés faits ; préalables faits (date d'état de `Data/`, ADR-043) : essai borné de trois pages, puis identités, équipes et résultats sourcés dans `Data/` (liste de `Data/LICENSES.md` à tenir), blocs privés dans un pack ; `RatingModel` et méthode d'estimation faits (ADR-042), l'estimateur s'écrit avec l'import.
 3. Personnalités sourcées des joueurs les plus connus (P0 n°3) ; note de collectif et tirage des traits de fiction (P0 n°4, ADR-037).
 4. Utilisateur : activer « Keep my email private » dans GitHub (ADR-031).
-5. Session principale : relecture indépendante de l'alignement des consignes (f512d8d) et de l'ADR-048, reportée : la fenêtre de 5 h était à 79 % le 2026-12-23.
+5. Session principale : relecture des consignes et de l'ADR-048 faite le 2026-12-23 (`Docs/QA/2026-12-23-revue-consignes-adr048.md` : 12 constats, 3 importants ; corrigés dans 73e7118 sauf les suivants). Restent : texte de l'ADR-048 (constats 4 à 8 : accord explicite sans option « choisis », transcription locale, `--no-build`, motif de l'ADR-026, commande réseau jamais lancée par un sous-agent) ; ce fichier, l. 95 à 97 (constats 1 et 12 : première écriture faite, environ 4 à 5 requêtes par import, liste des licences écrite par l'import) ; `--no-build` dans le message de `ContactProvider` et l'aide de `Cli.cs`.
 
 ## Commandes utiles
 
